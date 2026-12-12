@@ -316,7 +316,7 @@
   <div class="keys">
     <div class="key">🕹️ عصا التحكم — تحريك النظر</div>
     <div class="key">⚡ تعزيز الحركة</div>
-    <div class="key">⌨️ WASD / الأسهم</div>
+    <div class="key">⌨️ WASD / الأسهم · F للغوص</div>
     <div class="key">📱 إمالة الهاتف</div>
     <div class="key">🤿 غوص — العصا أعلى تصعد، أسفل تغوص</div>
   </div>
@@ -1089,6 +1089,7 @@
       keys[e.key.toLowerCase()] = true;
       if (e.key === ' ' || e.key === 'Shift') input.boost = true;
       if (e.key === 'p' || e.key === 'Escape') togglePause();
+      if (e.key === 'f' || e.key === 'F') toggleDive();
     });
     window.addEventListener('keyup', (e) => {
       keys[e.key.toLowerCase()] = false;

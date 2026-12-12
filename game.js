@@ -741,6 +741,7 @@
       keys[e.key.toLowerCase()] = true;
       if (e.key === ' ' || e.key === 'Shift') input.boost = true;
       if (e.key === 'p' || e.key === 'Escape') togglePause();
+      if (e.key === 'f' || e.key === 'F') toggleDive();
     });
     window.addEventListener('keyup', (e) => {
       keys[e.key.toLowerCase()] = false;
