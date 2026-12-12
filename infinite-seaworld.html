@@ -361,7 +361,7 @@
 
 <!-- start screen -->
 <div id="splash" class="overlay">
-  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v12</span></div>
+  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v13</span></div>
   <h1>عالم البحار<br>اللانهائي<span>INFINITE SEAWORLD</span></h1>
   <p class="sub">بحر بمقياس <b>1:1 حقيقي</b> — كل وحدة = متر واحد: الموج 1–2 م، عينك على 1.8 م، وعرض الماء 1,392,700 كم. انزل تحت السطح بـ <b>🤿</b>: نافذة سنيل، أشعة الشمس المائلة، أضواء كثافة الماء (caustics)، وفقاعات حقيقية.</p>
   <div class="keys">
@@ -387,7 +387,7 @@
   </div>
 </div>
 
-<div class="credit">مقياس حقيقي 1:1 · 1 وحدة = 1 متر · بحجم الشمس — <span id="ver">v12</span></div>
+<div class="credit">مقياس حقيقي 1:1 · 1 وحدة = 1 متر · بحجم الشمس — <span id="ver">v13</span></div>
 
 <script>
 /**
@@ -894,62 +894,69 @@
         if (!gl_FrontFacing) N = -N;
 
         // ---------- seen from underneath -------------------------------------
-        // Real optics, in the water's own frame:
-        //  * looking up inside the ~48.6 deg critical cone -> Snell's window,
-        //    where the whole sky, the sun and its clouds are compressed
-        //  * outside that cone -> total internal reflection: a mirror of the deep
-        //  * waves tilt the window, so its rim breathes and the sun disc slides
+        // Real optics, worked out in the water's frame:
+        //   * Nup is the surface normal pointing up into the air.
+        //   * A ray that leaves the eye upward (D = -V) only gets out of the water
+        //     if its angle from Nup is under the critical angle, sin^-1(1/1.333)
+        //     = 48.6 deg, i.e. cos > 0.661. Inside that cone you see the whole
+        //     sky, sun and clouds squashed into Snell's window; outside it the
+        //     surface is a mirror of the dark water column (total internal
+        //     reflection).
         if (under) {
-          vec3 Ndown = -N;
-          vec3 Vup = -V;                                   // eye ray, heading up
-          float cosi = clamp(dot(Vup, Ndown), 0.0, 1.0);   // angle from the normal
-          // 48.6 deg: sin(theta_c) = 1/1.333
-          float crit = 0.7489;
-          float win = smoothstep(crit - 0.035, crit + 0.02, cosi);
+          vec3 D = -V;                                  // eye -> surface, upward
+          vec3 Nup = -N;                                // geometric normal, up
+          float cosi = clamp(dot(D, Nup), 0.0, 1.0);    // 1 = straight up
 
-          // what is on the other side of the surface: sky + sun, refracting in
-          vec3 refr = refract(-Vup, Ndown, 1.333);         // water -> air
-          vec3 sky = skyColor(refr);
-          // the sun seen through the window, a bright compressed disc
-          float sunDisc = pow(max(dot(refr, uSunDir), 0.0), 2200.0);
-          float sunHalo = pow(max(dot(refr, uSunDir), 0.0), 22.0);
-          sky += vec3(1.0, 0.96, 0.84) * (sunDisc * 6.0 + sunHalo * 0.35);
+          // eta is derived, never hard-coded: cos(crit) = sqrt(1 - 1/eta^2)
+          const float ETA = 1.333;
+          float critCos = sqrt(1.0 - 1.0 / (ETA * ETA));       // 0.6612
+          float win = smoothstep(critCos - 0.030, critCos + 0.012, cosi);
 
-          // the water just below the surface: turquoise in the light, dark beyond
-          vec3 deep = mix(vec3(0.010, 0.070, 0.098), vec3(0.045, 0.235, 0.255),
-                          clamp(vCrest, 0.0, 1.0));
-          // TIR: the underside mirrors the abyss, with a soft cyan sheen
-          vec3 mirrored = mix(deep * 0.55, uHorizon * 0.30, 0.25);
-          // grazing rays just inside the rim go silver (Fresnel -> 1 at the edge)
-          float graze = smoothstep(crit - 0.16, crit, cosi);
+          // refract the upward ray into the air: this is what you actually see
+          // GLSL refract() wants the normal facing the incoming ray, so pass N
+          // (which points down, into the water) and eta = 1/1.333: water -> air
+          vec3 skyDir = refract(D, N, 1.0 / ETA);
+          if (dot(skyDir, skyDir) < 0.01) skyDir = Nup;        // degenerate guard
+          vec3 sky = skyColor(skyDir) * 0.72;        // the water eats some of it
 
-          vec3 colU = mix(mirrored, sky, win);
-          colU = mix(colU, mix(sky, vec3(0.75, 0.95, 1.0), 0.45), graze * (1.0 - win) * 0.55);
+          // the sun, compressed by the same refraction, plus its bloom
+          float sunDot = max(dot(skyDir, uSunDir), 0.0);
+          sky += vec3(1.0, 0.96, 0.84) * (pow(sunDot, 2400.0) * 9.0 + pow(sunDot, 26.0) * 0.30);
 
-          // metres, clamped to a sane float range for the whole branch
-          float dep = clamp(uDepthM, 0.0, 2.0e6);
+          // a gentle edge: rays just inside the rim come from grazing sky
+          float rim = smoothstep(critCos - 0.10, critCos, cosi) * (1.0 - win);
+          sky = mix(sky, vec3(0.62, 0.86, 0.94), rim * 0.35);
 
-          // --- caustics: bright filaments of light focused by the surface above
-          vec2 cUv = vUv + uSunLocal.xz * 0.9 * clamp(dep * 0.02, 0.0, 1.0);
-          float c1 = texture2D(uCaustic, cUv * 1.6 + vec2(0.013 * uTime, 0.008 * uTime)).r;
-          float c2 = texture2D(uCaustic, cUv * 2.7 - vec2(0.009 * uTime, 0.014 * uTime)).r;
-          float caus = pow(clamp(c1 * c2 * 1.9, 0.0, 1.0), 1.15);
-          // caustics only exist where light gets in: fade with depth
-          float causFade = exp(-dep / 90.0) * win;
-          colU += vec3(0.55, 0.90, 0.92) * caus * causFade * 1.25;
-          // the flat underside catches a lot of the diffuse daylight
-          colU += vec3(0.06, 0.16, 0.18) * win * (0.35 + 0.45 * vCrest);
+          // what is mirrored outside the window: the deep water column
+          vec3 deep = vec3(0.010, 0.060, 0.085);
+          // the body of water between you and every other direction
+          vec3 body = vec3(0.020, 0.130, 0.170) * exp(-clamp(uDepthM, 0.0, 2.0e4) / 70.0);
 
-          // --- absorption: red is gone in a few metres, blue lasts the longest
-          vec3 absorb = exp(-vec3(0.34, 0.075, 0.040) * dep * 0.35);
-          colU *= absorb * 1.05;
-          // and the water body itself glows a little with the light that is left
-          colU += vec3(0.02, 0.10, 0.13) * exp(-dep / 45.0);
+          // --- caustics: focused light filaments, brightest just under the surface
+          vec2 cUv = vUv * 1.6 + uSunLocal.xz * clamp(uDepthM * 0.02, 0.0, 1.0) * 0.9;
+          float c1 = texture2D(uCaustic, cUv + vec2(0.013 * uTime, 0.008 * uTime)).r;
+          float c2 = texture2D(uCaustic, cUv * 1.7 - vec2(0.009 * uTime, 0.014 * uTime)).r;
+          float caus = pow(clamp(c1 * c2 * 1.8, 0.0, 1.0), 1.25);
+          float causFade = exp(-clamp(uDepthM, 0.0, 2.0e4) / 55.0) * win;
 
-          // with the water in the air above you, the volume haze takes over:
-          // at the horizon the surface fades into exactly the haze colour, so no
-          // seam can ever appear where the sea plane ends
-          float gz = 1.0 - clamp(V.y * 6.0, 0.0, 1.0);       // 1 at the grazing horizon
+          vec3 colU = mix(deep + body, sky, win);
+          colU += vec3(0.62, 0.95, 0.98) * caus * causFade * 1.1;
+          colU += body * 0.35;
+
+          // --- absorption. Measured light attenuation: red is killed within a few
+          //     metres, green within ~40 m, blue still carries past 100 m, so the
+          //     water turns cyan then deep blue, never grey.
+          float dd = clamp(uDepthM, 0.0, 2.0e4);
+          vec3 absorb = exp(-vec3(1.0 / 16.0, 1.0 / 55.0, 1.0 / 110.0) * dd);
+          colU *= absorb;
+          // scattered daylight that fills the water after the direct light is gone
+          colU += vec3(0.012, 0.075, 0.105) * exp(-dd / 140.0);
+          // the surface is also lit by everything around it: a soft cyan sheen
+          colU += vec3(0.03, 0.10, 0.12) * win * exp(-dd / 300.0);
+
+          // with the water above you, the volume haze takes over: at the grazing
+          // horizon the surface fades into exactly the haze colour, so no seam
+          float gz = 1.0 - clamp(abs(V.y) * 6.0, 0.0, 1.0);   // 1 at the horizon, 0 looking up
           vec3 hazeCol = mix(uHazeBottom, uHazeTop, 0.55);
           colU = mix(colU, hazeCol, smoothstep(0.55, 1.0, gz) * (0.55 + 0.45 * uHazeAmount));
 
@@ -1896,14 +1903,15 @@
     if (submerged) {
       // how much daylight is left: turquoise in the first 60 m, ink black past ~600
       const lum = Math.exp(-view.depth / 140);
+      const lumFar = Math.exp(-view.depth / 160);   // the haze fades a little slower
       const nearSurface = view.depth < 260;
       underwater.position.set(0, 0, 0);
       // the haze layer behind everything: deep water + the pool of light above
       hazeMat.uniforms.uTop.value.setRGB(
-        lerp(0.184, 0.004, 1 - lum), lerp(0.623, 0.016, 1 - lum), lerp(0.706, 0.028, 1 - lum)
+        lerp(0.212, 0.004, 1 - lumFar), lerp(0.663, 0.014, 1 - lumFar), lerp(0.769, 0.030, 1 - lumFar)
       );
       hazeMat.uniforms.uBottom.value.setRGB(
-        lerp(0.016, 0.0, 1 - lum), lerp(0.125, 0.003, 1 - lum), lerp(0.184, 0.008, 1 - lum)
+        lerp(0.055, 0.0, 1 - lumFar), lerp(0.321, 0.004, 1 - lumFar), lerp(0.435, 0.012, 1 - lumFar)
       );
       hazeMat.uniforms.uGlow.value = lum;
       // shafts: parallel to the refracted sun, breathing slowly, gone below 120 m
