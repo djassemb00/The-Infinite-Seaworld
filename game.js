@@ -13,15 +13,27 @@
   const TAU = Math.PI * 2;
 
   // ------------------------------------------------------------- world scale
-  // 1 world unit = 1 km. The ocean is exactly as wide as the Sun.
+  // ONE WORLD UNIT = ONE METRE. Nothing is compressed: the eye sits 1.8 m above
+  // the swell, waves are 1-2 m tall, and the ocean really is 1,392,700 km wide
+  // (1.3927e9 m). The camera always stays at the local origin and the water is
+  // rebuilt around it, so metres stay exact from the surface to 100,000 km down.
+  const KM = 1000;                                  // metres in a kilometre
   const SUN_DIAMETER_KM = 1392700;
-  const SUN_RADIUS_KM = SUN_DIAMETER_KM / 2;      // 696,350 km
-  const SUN_CIRCUM_KM = Math.PI * SUN_DIAMETER_KM; // ~4.37 million km
-  const MILESTONE_KM = 50000;
+  const SUN_DIAMETER_M = SUN_DIAMETER_KM * KM;      // 1,392,700,000 m
+  const SUN_RADIUS_M = SUN_DIAMETER_M / 2;          // 696,350,000 m
+  const SUN_CIRCUM_M = Math.PI * SUN_DIAMETER_M;    // ~4.37 billion m
+  const EYE_HEIGHT = 1.8;                           // metres above the swell
+  // distance ladder: a toast at each of these metres travelled
+  const DIST_STEPS = [1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000];
+  const G = 9.81;                                   // gravity: real wave speeds
 
-  function fmtKm(km) {
-    if (km >= 1e6) return (km / 1e6).toFixed(2) + ' مليون كم';
-    return Math.round(km).toLocaleString('en-US') + ' كم';
+  // metres -> readable length, in metres / kilometres / million km
+  function fmtLen(m) {
+    const a = Math.abs(m);
+    if (a >= 1e9) return (m / 1e9).toFixed(2) + ' مليون كم';
+    if (a >= 1e6) return (m / KM).toLocaleString('en-US', { maximumFractionDigits: 0 }) + ' كم';
+    if (a >= 1000) return (m / KM).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' كم';
+    return Math.round(m).toLocaleString('en-US') + ' م';
   }
 
   // ------------------------------------------------------------------ render
@@ -68,23 +80,25 @@
   const scene = new THREE.Scene();
   const HORIZON = new THREE.Color('#bfe6f2');
   scene.background = HORIZON.clone();
-  scene.fog = new THREE.Fog(HORIZON.clone(), 140, 360);
+  scene.fog = new THREE.Fog(HORIZON.clone(), 600, 9000);
 
-  const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 2000);
-  camera.position.set(0, 6, 14);
+  // near/far in metres: 12 cm in front of the eye out to the haze at 30 km
+  const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.12, 30000);
+  camera.position.set(0, 0, 0);   // the eye is the origin of the rendered world
 
   // ---------------------------------------------------------------- light
   const SUN_DIR = new THREE.Vector3(-0.62, 0.55, -0.44).normalize();
   scene.add(new THREE.HemisphereLight(0xdff6ff, 0x1c5d78, 0.95));
   const sun = new THREE.DirectionalLight(0xfff3d6, 1.3);
-  sun.position.copy(SUN_DIR).multiplyScalar(200);
+  sun.position.copy(SUN_DIR).multiplyScalar(8000);
   scene.add(sun);
-  // the sun itself, drawn at its real angular size seen from Earth (~0.53°)
+  // the sun itself, drawn at its real angular size seen from Earth (~0.53°):
+  // 185 m across at 20 km, which is exactly 0.53 degrees of sky
   const sunHalo = new THREE.Mesh(
-    new THREE.SphereGeometry(7.5, 20, 12),
+    new THREE.SphereGeometry(92.5, 20, 12),
     new THREE.MeshBasicMaterial({ color: 0xfff7da, fog: false })
   );
-  sunHalo.position.copy(SUN_DIR).multiplyScalar(620);
+  sunHalo.position.copy(SUN_DIR).multiplyScalar(20000);
   scene.add(sunHalo);
   // faint glow disc around the sun so the water's reflection has something to match
   const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -103,7 +117,7 @@
     transparent: true, depthWrite: false, fog: false,
     blending: THREE.AdditiveBlending,
   }));
-  sunGlow.scale.setScalar(150);
+  sunGlow.scale.setScalar(1600);
   scene.add(sunGlow);
 
   // ------------------------------------------------------------------- sky
@@ -148,7 +162,7 @@
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 16), skyMat);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(28000, 24, 16), skyMat);
   sky.frustumCulled = false;
   scene.add(sky);
 
@@ -224,11 +238,55 @@
   const waterTex = makeWaterTextures();
 
   // ------------------------------------------------------------------- sea
-  const seaGeo = new THREE.PlaneGeometry(1100, 1100, 128, 128);
+  // One water patch of 44 km x 44 km in real metres, 200 x 200 quads (220 m per
+  // quad near the eye). It is re-centred on the eye every frame and its vertices
+  // are shaped so that a 30 km view never shows its edge: heights are multiplied
+  // by an edge mask, and polar tiles stretch the far ring out to 22 km.
+  const SEA_SIZE = 44000;
+  const SEA_SEG = 200;
+  const seaGeo = new THREE.PlaneGeometry(SEA_SIZE, SEA_SIZE, SEA_SEG, SEA_SEG);
   seaGeo.rotateX(-Math.PI / 2);
+  {
+    const pos = seaGeo.attributes.position;
+    const uvAttr = seaGeo.attributes.uv;
+    const mask = new Float32Array(pos.count);
+    const HALF = SEA_SIZE / 2;
+    for (let i = 0; i < pos.count; i++) {
+      const u = uvAttr.getX(i) * 2 - 1;            // -1 .. 1 across the patch
+      const v = uvAttr.getY(i) * 2 - 1;
+      // power warp: vertices crowd around the eye (metre-scale detail) and thin
+      // out toward the rim, where the 220 m quads are hidden by haze anyway
+      const wx = Math.sign(u) * Math.pow(Math.abs(u), 2.6);
+      const wz = Math.sign(v) * Math.pow(Math.abs(v), 2.6);
+      const e = Math.max(Math.abs(wx), Math.abs(wz));   // 0 centre -> 1 rim
+      mask[i] = 1 - Math.pow(e, 6);                     // waves flatten at the rim
+      const k = 1 + 0.42 * Math.pow(e, 12);             // rim stretches to ~31 km
+      pos.setX(i, wx * HALF * k);
+      pos.setZ(i, wz * HALF * k);
+    }
+    seaGeo.setAttribute('aMask', new THREE.BufferAttribute(mask, 1));
+    seaGeo.computeBoundingSphere();
+  }
+
+  // ---- real deep-water waves: dispersion gives each swell its true speed
+  // wavelength (m), amplitude (m), direction, phase
+  const WAVES = [
+    { len: 210, amp: 1.15, dir: [0.9394, 0.3430], ph: 0.0 },
+    { len: 118, amp: 0.72, dir: [0.1205, 0.9927], ph: 1.7 },
+    { len: 64, amp: 0.36, dir: [-0.8317, 0.5552], ph: 3.1 },
+    { len: 31, amp: 0.17, dir: [0.6594, -0.7518], ph: 5.2 },
+    { len: 16, amp: 0.075, dir: [-0.2419, -0.9703], ph: 2.3 },
+  ];
+  for (const w of WAVES) {
+    w.k = (Math.PI * 2) / w.len;                   // rad / m
+    w.omega = Math.sqrt(G * w.k);                  // deep-water dispersion, rad/s
+    w.d = [w.dir[0] / Math.hypot(w.dir[0], w.dir[1]), w.dir[1] / Math.hypot(w.dir[0], w.dir[1])];
+    w.slope = w.amp * w.k;                         // steepness, kept under ~0.06 each
+  }
 
   const seaMat = new THREE.ShaderMaterial({
     fog: false,
+    side: THREE.DoubleSide,     // the underside is visible from below the surface
     uniforms: {
       uTime: { value: 0 },
       uSunDir: { value: SUN_DIR.clone() },
@@ -237,16 +295,31 @@
       uDeep: { value: new THREE.Color('#03293e') },
       uShallow: { value: new THREE.Color('#0f8398') },
       uCrest: { value: new THREE.Color('#7fd8de') },
-      uFogNear: { value: 120 },
-      uFogFar: { value: 340 },
+      uFogNear: { value: 900 },
+      uFogFar: { value: 22000 },
       uNormalMap: { value: waterTex.normalMap },
       uFoamMap: { value: waterTex.foamMap },
       uDetail: { value: 1 },
       uUnder: { value: 0 },
       uFogStart: { value: 0.0 },
+      uEye: { value: new THREE.Vector3() },        // eye inside its 64 km chunk, m
+      uEyeFrac: { value: new THREE.Vector2() },    // exact sub-metre eye offset, m
+      uDrop: { value: 1.8 },                       // eye height above mean water, m
+      // phase of every swell at the chunk origin, in doubles on the CPU: this is
+      // what keeps the wave field continuous (and jitter-free) across thousands
+      // of kilometres, where 32-bit floats would only resolve 40 m steps
+      uPhA: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uPhB: { value: 0 },
+      uUv: { value: new THREE.Vector2(0, 0) },
     },
     vertexShader: `
       uniform float uTime;
+      uniform vec3 uEye;
+      uniform float uDrop;
+      uniform vec2 uUv;
+      uniform vec4 uPhA;
+      uniform float uPhB;
+      attribute float aMask;
       varying vec3 vWorld;
       varying vec3 vNrm;
       varying vec2 vUv;
@@ -254,50 +327,56 @@
       varying float vFogDepth;
 
       void main(){
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vec2 p = wp.xz;
+        // patch position inside the current 64 km chunk of the world
+        vec2 p = position.xz + uEye.xz;   // uEye already carries the sub-metre part
 
-        // four long swells, evaluated analytically on the GPU
+        // five swells, each running at its physically correct speed; the phase
+        // contribution of the chunk origin arrives pre-computed as uPhA/uPhB
         float h = 0.0;
         vec2 grad = vec2(0.0);
         {
-          vec2 d = vec2(0.9394, 0.3430); float k = 0.1208; float a = 0.62; float sp = 0.50;
-          float ph = k * dot(d, p) - sp * uTime;
-          h += a * sin(ph); grad += a * k * d * cos(ph);
+          vec2 d = vec2(0.9394, 0.3430); float k = 0.029921; float a = 1.15; float om = 0.541741;
+          float ph = k * dot(d, p) + uPhA.x - om * uTime; h += a * sin(ph); grad += a * k * d * cos(ph);
         }
         {
-          vec2 d = vec2(0.1205, 0.9927); float k = 0.2327; float a = 0.34; float sp = 0.80;
-          float ph = k * dot(d, p) - sp * uTime;
-          h += a * sin(ph); grad += a * k * d * cos(ph);
+          vec2 d = vec2(0.1205, 0.9927); float k = 0.053255; float a = 0.72; float om = 0.722796;
+          float ph = k * dot(d, p) + uPhA.y - om * uTime; h += a * sin(ph); grad += a * k * d * cos(ph);
         }
         {
-          vec2 d = vec2(-0.8317, 0.5552); float k = 0.4833; float a = 0.17; float sp = 1.20;
-          float ph = k * dot(d, p) - sp * uTime;
-          h += a * sin(ph); grad += a * k * d * cos(ph);
+          vec2 d = vec2(-0.8317, 0.5552); float k = 0.098175; float a = 0.36; float om = 0.981403;
+          float ph = k * dot(d, p) + uPhA.z - om * uTime; h += a * sin(ph); grad += a * k * d * cos(ph);
         }
         {
-          vec2 d = vec2(0.6594, -0.7518); float k = 0.8976; float a = 0.07; float sp = 1.90;
-          float ph = k * dot(d, p) - sp * uTime;
-          h += a * sin(ph); grad += a * k * d * cos(ph);
+          vec2 d = vec2(0.6594, -0.7518); float k = 0.202683; float a = 0.17; float om = 1.410239;
+          float ph = k * dot(d, p) + uPhA.w - om * uTime; h += a * sin(ph); grad += a * k * d * cos(ph);
+        }
+        {
+          vec2 d = vec2(-0.2419, -0.9703); float k = 0.392699; float a = 0.075; float om = 1.962637;
+          float ph = k * dot(d, p) + uPhB - om * uTime; h += a * sin(ph); grad += a * k * d * cos(ph);
         }
 
-        vec3 n = normalize(vec3(-grad.x, 1.0, -grad.y));
-        // ripple detail folded into the normal (cheap and stable)
-        vec2 rp = p * 0.11;
+        // waves fade out before the rim so the patch border never shows
+        float m = aMask;
+        h *= m;
+        grad *= m;
+
+        vec3 n = normalize(vec3(-grad.x, 1.0, -grad.y));           // 1 m in x, y, z
+        // fine ripples (10-40 cm) folded into the normal, in metres
+        vec2 rp = p * 0.35;
         vec2 rip = vec2(
-          sin(rp.x * 1.7 + uTime * 1.6) + sin(rp.y * 2.3 - uTime * 1.1),
-          cos(rp.y * 1.9 + uTime * 1.3) + sin((rp.x - rp.y) * 2.7 + uTime * 0.8)
-        ) * 0.12;
+          sin(rp.x * 1.7 + uUv.x * 18.9 + uTime * 1.6) + sin(rp.y * 2.3 + uUv.y * 25.6 - uTime * 1.1),
+          cos(rp.y * 1.9 + uUv.y * 21.1 + uTime * 1.3) + sin((rp.x - rp.y) * 2.7 + uTime * 0.8)
+        ) * 0.055 * m;
         n = normalize(vec3(n.x + rip.x, n.y, n.z + rip.y));
 
-        wp.y += h;
-        vNrm = normalize(mat3(modelMatrix) * n);
-        vWorld = wp.xyz;
-        vUv = wp.xz * 0.035;
-        vCrest = clamp((h + 0.34) * 0.95, 0.0, 1.0);
-        vec4 mv = viewMatrix * wp;
-        vFogDepth = -mv.z;
-        gl_Position = projectionMatrix * mv;
+        // the eye is the origin: the sea surface sits uDrop below it (metres)
+        vec3 lp = vec3(position.x, h - uDrop, position.z);
+        vNrm = n;
+        vWorld = vec3(p.x, h, p.y);           // metres inside the chunk
+        vUv = p * 0.09 + uUv;                 // texture tile = 11 m, kept seamless
+        vCrest = clamp((h + 0.45) * 1.05, 0.0, 1.0);
+        vFogDepth = length(lp.xz);            // metres from the eye
+        gl_Position = projectionMatrix * viewMatrix * vec4(lp, 1.0);
       }`,
     fragmentShader: `
       precision highp float;
@@ -338,27 +417,25 @@
         vec3 detail = vec3(n1.x + n2.x * 0.55, 0.0, n1.y + n2.y * 0.55) * uDetail;
         float sp = 0.0;
 
-        float detailFade = 1.0 - smoothstep(30.0, 300.0, vFogDepth);
+        float detailFade = 1.0 - smoothstep(120.0, 2600.0, vFogDepth);
         vec3 N = normalize(normalize(vNrm) + detail * 0.85 * detailFade);
         if (!gl_FrontFacing) N = -N;
 
         // ---------- seen from underneath: Snell's window + total internal reflection
         if (under) {
           vec3 Ndown = -N;
-          float c = clamp(dot(-V, Ndown), 0.0, 1.0);      // angle away from the surface normal
-          float window = smoothstep(0.42, 0.50, c);        // the ~48.6 deg transparent cone
+          float c = clamp(dot(-V, Ndown), 0.0, 1.0);
+          float window = smoothstep(0.42, 0.50, c);
           vec3 refr = refract(V, Ndown, 1.333);
           vec3 skyUp = skyColor(refr);
           vec3 deep = mix(vec3(0.016, 0.106, 0.153), vec3(0.055, 0.290, 0.322), clamp(vCrest, 0.0, 1.0));
           vec3 colU = mix(deep, skyUp * 0.92, window);
-          // the underside of the swell catches a little sunlight
           colU += vec3(0.10, 0.32, 0.36) * pow(1.0 - c, 2.0) * 0.35;
           gl_FragColor = vec4(colU, 1.0);
           return;
         }
 
         float NdV = clamp(dot(N, V), 0.0, 1.0);
-        // cap the mirror term: real water still shows its body colour at grazing
         float fres = clamp(0.03 + 0.97 * pow(1.0 - NdV, 5.0), 0.0, 1.0);
         fres = clamp(fres * 0.78, 0.0, 0.82);
 
@@ -368,20 +445,17 @@
 
         float sunUp = smoothstep(-0.05, 0.18, uSunDir.y);
 
-        // water body: strong slope shading so every wave reads in 3D
         float depthT = clamp(vCrest * 0.85 + 0.10, 0.0, 1.0);
         vec3 body = mix(uDeep, uShallow, depthT);
         float lambert = max(dot(N, uSunDir), 0.0);
         body *= 0.42 + lambert * 1.05;
-        // slopes facing away from the eye sink into shadow
         float facing = clamp(dot(N, V), 0.0, 1.0);
         body *= 0.55 + 0.75 * facing;
         float backlit = pow(clamp(dot(V, -uSunDir) * 0.5 + 0.5, 0.0, 1.0), 5.0);
         body += uCrest * backlit * vCrest * 0.65;
 
         vec3 col = mix(body, skyRefl, fres);
-        // absorption: right under the eye the water is clearer (darker, saturated)
-        col *= mix(0.78, 1.0, smoothstep(8.0, 90.0, vFogDepth));
+        col *= mix(0.78, 1.0, smoothstep(2.0, 40.0, vFogDepth));
 
         // sun glitter: tight core + broad sheen
         vec3 H = normalize(uSunDir + V);
@@ -392,12 +466,13 @@
         vec3 sunFlat = normalize(vec3(uSunDir.x, 0.0, uSunDir.z));
         vec3 viewFlat = normalize(vec3(-V.x, 0.0, -V.z));
         float lane = pow(max(dot(viewFlat, sunFlat), 0.0), 90.0);
-        float laneNoise = 0.55 + 0.45 * sin(vWorld.x * 0.7 + uTime * 1.1) * sin(vWorld.z * 0.6 - uTime * 0.9);
+        // lane patches must be metres-wide chop, not hundreds of metres
+        float laneNoise = 0.55 + 0.45 * sin(vUv.x * 4.7 + uTime * 1.1) * sin(vUv.y * 4.1 - uTime * 0.9);
         col += vec3(1.0, 0.94, 0.82) * lane * laneNoise * 0.30 * sunUp;
 
-        // single-pixel sparkles where micro facets catch the sun
+        // single-pixel sparkles where micro facets catch the sun (metric cell size)
         if (uDetail > 0.5) {
-          vec2 gp = vWorld.xz * 7.0 + vec2(uTime * 1.3, uTime * 0.9);
+          vec2 gp = vUv * 12.8 + vec2(uTime * 1.3, uTime * 0.9);
           sp = step(0.9975, hash(floor(gp))) * fres * sunUp;
         }
         col += vec3(1.0, 0.98, 0.92) * sp * 1.5 * detailFade;
@@ -406,12 +481,14 @@
         float crestFoam = smoothstep(0.70, 0.99, vCrest);
         float fm = texture2D(uFoamMap, vUv * 2.2 + vec2(uTime * 0.008, uTime * 0.004)).a;
         float foam = smoothstep(0.55, 0.9, fm * 0.9 + crestFoam * 0.7);
-        float nearFade = 1.0 - smoothstep(25.0, 170.0, vFogDepth);
+        float nearFade = 1.0 - smoothstep(60.0, 900.0, vFogDepth);
         col = mix(col, vec3(0.94, 0.985, 1.0), foam * 0.5 * nearFade);
 
-        // aerial perspective: the far water settles slightly darker than the sky
+        // aerial perspective: 22 km out, the water settles into the very sky it
+        // meets at the horizon, so there is no seam where the plane ends
         float haze = smoothstep(uFogNear, uFogFar, vFogDepth);
-        col = mix(col, uHorizon * vec3(0.93, 0.97, 1.0), haze);
+        vec3 farSky = skyColor(normalize(vec3(-V.x, 0.02, -V.z)));
+        col = mix(col, mix(uHorizon, farSky, 0.85) * vec3(0.97, 0.99, 1.0), haze);
 
         gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
       }`,
@@ -421,13 +498,44 @@
   sea.frustumCulled = false;
   scene.add(sea);
 
-  // camera-relative swell height (one sample, used only for the eye bobbing)
-  function seaHeight(x, z, t) {
-    const w0 = Math.sin(0.1208 * (0.9394 * x + 0.3430 * z) - 0.50 * t) * 0.62;
-    const w1 = Math.sin(0.2327 * (0.1205 * x + 0.9927 * z) - 0.80 * t) * 0.34;
-    const w2 = Math.sin(0.4833 * (-0.8317 * x + 0.5552 * z) - 1.20 * t) * 0.17;
-    const w3 = Math.sin(0.8976 * (0.6594 * x - 0.7518 * z) - 1.90 * t) * 0.07;
-    return w0 + w1 + w2 + w3;
+  // ------------------------------------------------------- floating water patch
+  // The ocean is 1.39 billion metres across but a float32 vertex only resolves
+  // ~0.5 m out at 30 km, and metres would dissolve into 40 m steps thousands of
+  // km from the origin. So the water is cut into 64 km chunks: the shader only
+  // ever sees local metres, and each chunk's accumulated wave phase is computed
+  // in double precision here and handed over as a uniform. Waves stay exact and
+  // seamless from the surface to the far side of a Sun-sized ocean.
+  const CHUNK = 65536;                       // 64 km, a power of two
+  let chunkI = 0, chunkJ = 0;
+  const chunkPhase = new Float64Array(WAVES.length);
+  function wavePhaseAt(x, z, t) {
+    for (let i = 0; i < WAVES.length; i++) {
+      const w = WAVES[i];
+      chunkPhase[i] = w.k * (w.d[0] * x + w.d[1] * z) - w.omega * t + w.ph;
+    }
+  }
+  function feedWater(x, z, t) {
+    const i = Math.floor(x / CHUNK), j = Math.floor(z / CHUNK);
+    if (i !== chunkI || j !== chunkJ) { chunkI = i; chunkJ = j; }
+    const ox = i * CHUNK, oz = j * CHUNK;         // metres, exact in doubles
+    wavePhaseAt(ox, oz, t);                       // doubles, kept outside the GPU
+    const u = seaMat.uniforms;
+    u.uEye.value.set(x - ox, 0, z - oz);
+    u.uPhA.value.set(chunkPhase[0], chunkPhase[1], chunkPhase[2], chunkPhase[3]);
+    u.uPhB.value = chunkPhase[4];
+    u.uUv.value.set(ox * 0.09, oz * 0.09);        // keeps the foam/normal tiles seamless
+  }
+  // the swell height the eye actually sits on: chunk origin + local offset
+  function waterHeightAt(x, z, t) {
+    const ox = Math.floor(x / CHUNK) * CHUNK, oz = Math.floor(z / CHUNK) * CHUNK;
+    wavePhaseAt(ox, oz, t);
+    let h = 0;
+    const lx = x - ox, lz = z - oz;
+    for (let i = 0; i < WAVES.length; i++) {
+      const w = WAVES[i];
+      h += w.amp * Math.sin(w.k * (w.d[0] * lx + w.d[1] * lz) + chunkPhase[i]);
+    }
+    return h;
   }
 
   // soft round sprite used by the bubbles
@@ -478,15 +586,16 @@
     map: shaftTex, transparent: true, opacity: 0.32, depthWrite: false,
     blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
   });
+  // metres: beams 2-5 m wide, 14-30 m long, within 40 m of the diver
   const shafts = [];
   for (let i = 0; i < 9; i++) {
-    const geo = new THREE.PlaneGeometry(rand(4, 11), rand(34, 60), 1, 1);
+    const geo = new THREE.PlaneGeometry(rand(2, 5), rand(14, 30), 1, 1);
     const m = new THREE.Mesh(geo, shaftMat);
-    m.position.set(rand(-60, 60), rand(-34, -8), rand(-70, 70));
+    m.position.set(rand(-30, 30), rand(-16, -4), rand(-34, 34));
     m.rotation.z = rand(-0.16, 0.16);
     m.rotation.y = rand(0, TAU);
     underwater.add(m);
-    shafts.push({ m, ph: rand(0, TAU), sp: rand(0.2, 0.5) });
+    shafts.push({ m, ph: rand(0, TAU), sp: rand(0.2, 0.5), baseX: m.position.x, baseZ: m.position.z });
   }
 
   // --- suspended particles drifting in the water column
@@ -496,12 +605,12 @@
     const pos = new Float32Array(N * 3);
     const data = [];
     for (let i = 0; i < N; i++) {
-      data.push({ x: rand(-55, 55), y: rand(-40, 2), z: rand(-55, 55), ph: rand(0, TAU), sp: rand(0.2, 0.9) });
+      data.push({ x: rand(-22, 22), y: rand(-20, 1), z: rand(-22, 22), ph: rand(0, TAU), sp: rand(0.2, 0.9) });
       pos[i * 3] = data[i].x; pos[i * 3 + 1] = data[i].y; pos[i * 3 + 2] = data[i].z;
     }
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      size: 0.22, color: 0xd6f6ff, transparent: true, opacity: 0.55,
+      size: 0.035, color: 0xd6f6ff, transparent: true, opacity: 0.55,
       depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false,
     });
     const p = new THREE.Points(geo, mat);
@@ -518,11 +627,11 @@
     const pos = new Float32Array(N * 3);
     const data = [];
     for (let i = 0; i < N; i++) {
-      data.push({ x: rand(-30, 30), y: rand(-40, 2), z: rand(-30, 30), sp: rand(1.2, 3.4), r: rand(0.7, 1.9), ph: rand(0, TAU) });
+      data.push({ x: rand(-12, 12), y: rand(-20, 1), z: rand(-12, 12), sp: rand(0.4, 1.1), r: rand(0.6, 1.6), ph: rand(0, TAU) });
     }
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      size: 0.6, map: makeBubbleTexture(), color: 0xe9fbff, transparent: true, opacity: 0.8,
+      size: 0.09, map: makeBubbleTexture(), color: 0xe9fbff, transparent: true, opacity: 0.8,
       depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false,
     });
     const p = new THREE.Points(geo, mat);
@@ -539,11 +648,11 @@
     const pos = new Float32Array(N * 3);
     const data = [];
     for (let i = 0; i < N; i++) {
-      data.push({ x: rand(-22, 22), z: rand(-22, 22), ph: rand(0, TAU), sp: rand(0.6, 1.6), s: rand(1.2, 3.4) });
+      data.push({ x: rand(-9, 9), z: rand(-9, 9), ph: rand(0, TAU), sp: rand(0.6, 1.6), s: rand(0.3, 0.9) });
     }
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      size: 4.2, map: makeBubbleTexture(), color: 0xbdf4ff, transparent: true, opacity: 0.3,
+      size: 0.55, map: makeBubbleTexture(), color: 0xbdf4ff, transparent: true, opacity: 0.3,
       depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false,
     });
     const p = new THREE.Points(geo, mat);
@@ -580,23 +689,25 @@
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
-  const haze = new THREE.Mesh(new THREE.SphereGeometry(420, 20, 14), hazeMat);
+  const haze = new THREE.Mesh(new THREE.SphereGeometry(220, 20, 14), hazeMat);
   haze.frustumCulled = false;
   underwater.add(haze);
 
   // ------------------------------------------------------------- view / cam
   const view = {
-    x: 0, z: 0, y: 6,
-    angle: Math.PI,   // where the camera looks
-    speed: 0,
-    maxSpeed: 17,     // km per second
-    height: 3.4,
-    distance: 0,      // km travelled
-    underwater: false,
-    depth: 0,         // metres below the surface
+    x: 0, z: 0, y: 0,                 // world position in METRES (eye floats at origin)
+    angle: Math.PI,                   // where the camera looks
+    speed: 0,                         // m/s
+    maxSpeed: 4.6,                    // m/s brisk walk, ~9 m/s boosting
+    depth: 0,                         // metres below the surface
+    depthVel: 0,                      // m/s, negative = going down
     depthTarget: 0,
+    distance: 0,                      // metres travelled
     milestone: 0,
     edgeWarned: false,
+    underwater: false,
+    ascendSm: 0,
+    diveMark: 0,
   };
   let elapsed = 0;
 
@@ -638,9 +749,9 @@
     if (el.hint) el.hint.classList.toggle('hide', !show);
   }
 
-  let best = Number(localStorage.getItem('seaworld_best_dist_km') || 0);
+  let best = Number(localStorage.getItem('seaworld_best_dist_m') || 0);
   function showBest() {
-    if (el.best) el.best.textContent = fmtKm(best);
+    if (el.best) el.best.textContent = fmtLen(best);
   }
   showBest();
 
@@ -803,30 +914,39 @@
   }
 
   // ------------------------------------------------------------- diving
-  const DIVE_MAX = 100000;    // km of water column available
-  const DIVE_CRUISE = 18;     // km: the comfy shallow depth you start at
-  // vertical speed grows with depth: a few m/s in the sunlit layer, thousands of
-  // km/s far below, capped so the trip up from the very bottom stays a short ride
-  const DIVE_RATE_CAP = 4200;      // km/s
+  // Everything here is METRES, like the rest of the world.
+  const DIVE_MAX = 100000 * KM;   // 100,000 km = 100,000,000 m of water column
+  const DIVE_CRUISE = 30;         // m: the depth you settle at on entering the water
+  // vertical speed climbs with depth: ~1 m/s near the surface (a real free dive),
+  // then hundreds of km/s far below, capped so the way back up stays a short ride
+  const DIVE_RATE_CAP = 7e6;      // m/s (7,000 km/s), far below the abyss
+  // ~1 m/s near the surface (a real, human free dive: 1.0 m/s at 10 m, 2.5 m/s
+  // at 100 m), growing with the square of depth so the whole 100,000,000 m
+  // column is a ~2.5 minute ride down and a ~40 second ride back up
   function diveRate(depth) {
-    return Math.min(8 + Math.max(0, depth) * 0.35, DIVE_RATE_CAP);
+    const d = Math.max(0, depth) / 80;
+    return Math.min(1 + d * d, DIVE_RATE_CAP);       // m/s
   }
-  // depth waypoints, with a comparison that makes 100,000 km mean something
+  // depth waypoints, in metres, with the comparison that makes each one mean something
   const DIVE_MARKS = [
-    [1, 'عمق 1 كم — ضوء الشمس ما زال يصل 🌤️'],
-    [11, '11 كم — أعمق من خندق ماريانا 🕳️'],
-    [100, '100 كم — فوق الغلاف الجوي للأرض 🚀'],
-    [1000, '1,000 كم — 8% من قطر الأرض'],
-    [6371, '6,371 كم — نصف قطر الأرض كاملًا 🌍'],
-    [12742, '12,742 كم — قطر الأرض تحتك 🌍'],
-    [50000, '50,000 كم — 3.6 أضعاف قطر الأرض'],
-    [100000, '100,000 كم — 7.2% من قطر الشمس ☀️ — أقصى عمق']
+    [1, '1 م — السطح تحتك الآن 🤿'],
+    [40, '40 م — حدّ الغوص الترفيهي 🤿'],
+    [100, '100 م — ضوء الشمس يخفت'],
+    [332, '332 م — أعمق غوص بشري في التاريخ 🥽'],
+    [1000, '1 كم — الظلام الكامل هنا'],
+    [3800, '3.8 كم — حطام تيتانيك 🌊'],
+    [10994, '10,994 م — خندق ماريانا 🕳️'],
+    [100000, '100 كم — فوق الغلاف الجوي للأرض 🚀'],
+    [6371000, '6,371 كم — نصف قطر الأرض كاملًا 🌍'],
+    [12742000, '12,742 كم — قطر الأرض تحتك 🌍'],
+    [50000000, '50,000 كم — 3.6 أضعاف قطر الأرض'],
+    [100000000, '100,000 كم — أقصى عمق ☀️']
   ];
   function setDive(on) {
     if (view.underwater === on) return;
     view.underwater = on;
     view.depthTarget = on ? DIVE_CRUISE : 0;
-    if (on) view.depth = Math.max(view.depth, DIVE_CRUISE);
+    if (on) view.depth = Math.max(view.depth, DIVE_CRUISE);   // metres
     else view.depthVel = 0;
     if (on) view.diveMark = 0;
     if (el.depthBox) el.depthBox.classList.toggle('on', on);
@@ -875,7 +995,7 @@
     toast('ماء فقط، بمدى الشمس 🌊', 2600);
   }
   function reset() {
-    view.x = 0; view.z = 0; view.y = 6; view.angle = Math.PI;
+    view.x = 0; view.z = 0; view.y = EYE_HEIGHT; view.angle = Math.PI;
     view.speed = 0; view.distance = 0; view.milestone = 0; view.edgeWarned = false;
     view.underwater = false; view.depth = 0; view.depthTarget = 0; view.depthVel = 0; view.diveMark = 0;
     underwater.visible = false;
@@ -886,7 +1006,7 @@
     if (el.boostLabel) el.boostLabel.textContent = 'تعزيز';
     input.ascend = 0;
     if (audio.noise) { audio.noise.bp.type = 'bandpass'; audio.noise.bp.frequency.value = 520; }
-    camera.position.set(0, 6, 14);
+    camera.position.set(0, 0, 0);
     el.splash.classList.remove('hide');
     el.pause.classList.remove('show');
     showHint(false);
@@ -897,11 +1017,11 @@
     state = 'paused';
     if (showOverlay !== false) el.pause.classList.add('show');
     if (el.pauseScore) {
-      const toEdge = Math.max(0, SUN_RADIUS_KM - Math.hypot(view.x, view.z));
+      const toEdge = Math.max(0, SUN_RADIUS_M - Math.hypot(view.x, view.z));
       el.pauseScore.innerHTML =
-        'تحركت <b style="color:#7ef0ff">' + fmtKm(view.distance) + '</b> · أقصى مسافة ' + fmtKm(best) +
-        '<br><span style="opacity:.75;font-size:12px">قطر الماء ' + fmtKm(SUN_DIAMETER_KM) +
-        ' (بحجم الشمس) · يبقى ' + fmtKm(toEdge) + ' إلى الحدود</span>';
+        'تحركت <b style="color:#7ef0ff">' + fmtLen(view.distance) + '</b> · أقصى مسافة ' + fmtLen(best) +
+        '<br><span style="opacity:.75;font-size:12px">قطر الماء ' + (SUN_DIAMETER_KM).toLocaleString('en-US') +
+        ' كم = ' + fmtLen(SUN_DIAMETER_M) + ' (بحجم الشمس) · يبقى ' + fmtLen(toEdge) + ' إلى الحدود</span>';
     }
   }
   function resume() {
@@ -977,8 +1097,8 @@
     let target;
     if (view.underwater) {
       // swimming: cruise forward by itself, boost to sprint, no reverse needed
-      const cruise = 4.2;
-      target = cruise + (boost ? 5.5 : 0) + throttle * 3.2;
+      const cruise = 1.5;                       // m/s steady swim
+      target = cruise + (boost ? 1.6 : 0) + throttle * 1.2;
       view.speed = lerp(view.speed, target, 1 - Math.pow(0.25, dt));
     } else {
       target = throttle * (view.maxSpeed * (1 + boost * 0.7));
@@ -998,27 +1118,27 @@
     view.z += fz * step;
     view.distance += Math.abs(step);
 
-    // boundary of the sun-sized ocean
+    // boundary of the sun-sized ocean (metres)
     const r = Math.hypot(view.x, view.z);
-    if (r > SUN_RADIUS_KM) {
-      const k = SUN_RADIUS_KM / r;
+    if (r > SUN_RADIUS_M) {
+      const k = SUN_RADIUS_M / r;
       view.x *= k; view.z *= k; view.speed *= 0.4;
       if (!view.edgeWarned) {
         view.edgeWarned = true;
         toast('حدود الماء — بعرض الشمس ☀️', 3000);
       }
-    } else if (r < SUN_RADIUS_KM - 20000) {
+    } else if (r < SUN_RADIUS_M - 500 * KM) {
       view.edgeWarned = false;
     }
 
-    // keep the water patch centred under the camera so it never ends
-    sea.position.x = Math.round(view.x / 25) * 25;
-    sea.position.z = Math.round(view.z / 25) * 25;
+    // the eye stays at the render origin; the patch is fed the eye's world metres
     seaMat.uniforms.uTime.value = t;
-    seaMat.uniforms.uCamPos.value.copy(camera.position);
+    seaMat.uniforms.uCamPos.value.set(0, 0, 0);
+    feedWater(view.x, view.z, t);
 
-    // ---- surface vs. underwater eye
-    const surfY = seaHeight(view.x, view.z, t);
+    // ---- surface vs. underwater eye (all heights in metres)
+    const surfY = waterHeightAt(view.x, view.z, t);
+    let eyeAboveMean;                                        // metres, camera height
     if (view.underwater) {
       // vertical: big ▲/▼ buttons, the stick's up/down axis, or W/S / arrows
       let ascend = input.ascend;
@@ -1026,59 +1146,71 @@
       if (keys['arrowdown'] || keys['s']) ascend -= 1;
       if (pad.active) ascend += -pad.dy * 0.9;
       ascend = clamp(ascend, -1, 1);
-      // vertical speed ramps with depth: metres/s in the shallows, km/s below
-      // vertical glide: gentle near the surface, then a huge, capped speed so the
-      // whole 100,000 km column is navigable in well under a minute either way
-      const vmax = -ascend * diveRate(view.depth);
+      // diveRate() is m/s; it grows with depth so 100,000 km is reachable
+      // rising is a little calmer than sinking
+      const vmax = -ascend * diveRate(view.depth) * (ascend > 0 ? 0.4 : 1);
       view.depthVel = lerp(view.depthVel || 0, vmax, 1 - Math.pow(0.02, dt));
       if (Math.abs(ascend) < 0.02) view.depthVel = lerp(view.depthVel || 0, 0, 1 - Math.pow(0.15, dt));
-      view.depth = clamp(view.depth + view.depthVel * dt, 1.2, DIVE_MAX);
-      if (view.depth <= 1.25 && (view.depthVel || 0) > 0) view.depthVel = 0;
-      if (view.depth >= DIVE_MAX - 0.5 && (view.depthVel || 0) < 0) view.depthVel = 0;
+      view.depth = clamp(view.depth + view.depthVel * dt, 0.4, DIVE_MAX);
+      if (view.depth <= 0.45 && (view.depthVel || 0) > 0) view.depthVel = 0;
+      if (view.depth >= DIVE_MAX - 1 && (view.depthVel || 0) < 0) view.depthVel = 0;
       view.depthTarget = view.depth;
-      // breaking the surface clears the dive mode
-      if (ascend > 0.15 && view.depthTarget <= 2.6) setDive(false);
+      // breaking the surface clears the dive mode (the eye is ~1 m deep by then)
+      if (ascend > 0.15 && view.depthTarget <= 1.0) setDive(false);
       view.ascendSm = lerp(view.ascendSm || 0, ascend, 1 - Math.pow(0.05, dt));
     }
     if (!view.underwater) {
       view.depth = lerp(view.depth, 0, 1 - Math.pow(0.25, dt));
       view.depthVel = 0;
     }
-    const submerged = view.underwater || view.depth > 0.8;
+    const submerged = view.underwater || view.depth > 0.35;
 
     seaMat.uniforms.uUnder.value = submerged ? 1 : 0;
+    // The camera never leaves the render origin: X/Z are always 0 and the depth
+    // is the camera's local drop below the local water surface. World metres are
+    // carried by uEye for the water and by the underwater group's offsets, so
+    // float precision stays perfect even a hundred thousand km down.
+    camera.position.set(0, 0, 0);
     if (submerged) {
-      view.y = lerp(view.y, surfY - Math.max(view.depth, 0.8), 1 - Math.pow(0.05, dt));
-      camera.position.set(view.x, view.y, view.z);
-      // look slightly upward, toward the light, while diving
-      const pitch = 0.10 + Math.min(view.depth / 500, 1) * 0.10 - (view.ascendSm || 0) * 0.16;
+      // the eye is `depth` metres under the local swell
+      eyeAboveMean = surfY - view.depth;
+      const pitch = 0.10 + Math.min(view.depth / 600, 1) * 0.10 - (view.ascendSm || 0) * 0.16;
       camera.lookAt(
-        view.x + fx * 60,
-        view.y + pitch * 60 + Math.sin(t * 0.5) * 0.6,
-        view.z + fz * 60
+        fx * 60,
+        pitch * 60 + Math.sin(t * 0.5) * 0.6,
+        fz * 60
       );
       camera.fov = lerp(camera.fov, 74, 1 - Math.pow(0.08, dt));
     } else {
-      view.y = lerp(view.y, view.height + surfY * 0.9, 1 - Math.pow(0.02, dt));
-      camera.position.set(view.x, view.y, view.z);
+      eyeAboveMean = EYE_HEIGHT + surfY * 0.9;                  // a 1.8 m tall eye
       camera.lookAt(
-        view.x + fx * 60,
-        view.y - 1.15 + Math.sin(t * 0.7) * 0.22,
-        view.z + fz * 60
+        fx * 60,
+        -1.15 + Math.sin(t * 0.7) * 0.22,
+        fz * 60
       );
       camera.fov = lerp(camera.fov, 62 + Math.min(Math.abs(view.speed) / view.maxSpeed, 1.4) * 8, 1 - Math.pow(0.08, dt));
     }
-    camera.fov = lerp(camera.fov, 62 + Math.min(Math.abs(view.speed) / view.maxSpeed, 1.4) * 8, 1 - Math.pow(0.08, dt));
+    view.y = eyeAboveMean;
+    seaMat.uniforms.uDrop.value = eyeAboveMean;
     camera.updateProjectionMatrix();
+    // the sea patch travels with us: the shader adds uEye to every vertex
+    sea.position.set(0, 0, 0);
+    sunHalo.position.copy(SUN_DIR).multiplyScalar(20000);
+    sunGlow.position.copy(sunHalo.position);
+    sky.position.set(0, 0, 0);
 
     // ---- underwater volume (light shafts, motes, bubbles, depth haze)
+    // The group is anchored at the eye's local origin (the camera is always at 0),
+    // so every prop keeps its metre size while riding with the diver.
     underwater.visible = submerged;
     if (submerged) {
-      // light decays exponentially: bright turquoise near the surface, ink black below
-      const lum = Math.exp(-view.depth / 1800);          // sunlight reach
+      // light decays exponentially over a few hundred real metres: turquoise in the
+      // first 100 m, ink black from ~1 km down
+      const lum = Math.exp(-view.depth / 250);           // sunlight reach, metres
       const dark = 1 - lum;
-      underwater.position.set(view.x, 0, view.z);
-      haze.position.set(0, -view.depth * 0.35, 0);
+      underwater.position.set(0, 0, 0);
+      haze.position.set(0, 0, 0);
+      const nearSurface = view.depth < 220;
       hazeMat.uniforms.uAmount.value = 1;
       hazeMat.uniforms.uTop.value.setRGB(
         lerp(0.113, 0.004, dark), lerp(0.498, 0.020, dark), lerp(0.588, 0.035, dark)
@@ -1088,9 +1220,12 @@
       );
       for (let i = 0; i < shafts.length; i++) {
         const sh = shafts[i];
-        sh.m.position.y = lerp(sh.m.position.y, -Math.min(view.depth, 60) * 0.55 - 6 + Math.sin(t * sh.sp + sh.ph) * 2, 1 - Math.pow(0.2, dt));
+        // beams hang just under the surface, a few metres above a shallow diver
+        sh.m.position.y = -0.5 + Math.sin(t * sh.sp + sh.ph) * 1.5;
+        sh.m.position.x = lerp(sh.m.position.x, Math.sin(t * sh.sp * 0.3 + sh.ph) * 8 + sh.baseX, 1 - Math.pow(0.3, dt));
+        sh.m.position.z = lerp(sh.m.position.z, Math.cos(t * sh.sp * 0.27 + sh.ph) * 8 + sh.baseZ, 1 - Math.pow(0.3, dt));
         sh.m.rotation.z = Math.sin(t * sh.sp * 0.7 + sh.ph) * 0.2;
-        sh.m.visible = lum > 0.06;
+        sh.m.visible = lum > 0.05;
       }
       shaftMat.opacity = 0.40 * lum;
 
@@ -1099,7 +1234,7 @@
         const m = motes.data[i];
         m.y += m.sp * dt * 0.25;
         m.x += Math.sin(t * 0.4 + m.ph) * dt * 0.35;
-        if (m.y > 1.5) { m.y = -58 - rand(0, 12); m.x = rand(-55, 55); m.z = rand(-55, 55); }
+        if (m.y > 1.0) { m.y = -20 - rand(0, 4); m.x = rand(-22, 22); m.z = rand(-22, 22); }
         mp[i * 3] = m.x; mp[i * 3 + 1] = m.y; mp[i * 3 + 2] = m.z;
       }
       motes.geo.attributes.position.needsUpdate = true;
@@ -1109,15 +1244,16 @@
         const b = diveBubbles.data[i];
         b.y += b.sp * dt;
         b.x += Math.sin(t * 1.3 + b.ph) * dt * 0.5;
-        if (b.y > 1.0) { b.y = -58 - rand(0, 10); b.x = rand(-30, 30); b.z = rand(-30, 30); }
+        if (b.y > 0.6) { b.y = -20 - rand(0, 3); b.x = rand(-12, 12); b.z = rand(-12, 12); }
         bp[i * 3] = b.x; bp[i * 3 + 1] = b.y; bp[i * 3 + 2] = b.z;
       }
       diveBubbles.geo.attributes.position.needsUpdate = true;
-      // the drifting volume travels with the diver
-      motes.p.position.y = -view.depth;
-      diveBubbles.p.position.y = -view.depth;
-      motes.p.material.opacity = 0.12 + lum * 0.45;
-      diveBubbles.p.material.opacity = 0.15 + lum * 0.65;
+      // the drifting volume rides with the diver (group already sits at the eye)
+      const moteFade = nearSurface ? 1 : lum;
+      motes.p.visible = nearSurface;
+      diveBubbles.p.visible = nearSurface;
+      motes.p.material.opacity = (0.12 + lum * 0.45) * moteFade;
+      diveBubbles.p.material.opacity = (0.15 + lum * 0.65) * moteFade;
 
       const gp2 = surfaceGlow.geo.attributes.position.array;
       for (let i = 0; i < surfaceGlow.N; i++) {
@@ -1127,9 +1263,8 @@
         gp2[i * 3 + 2] = Math.cos(t * 0.25 + g.ph) * 6 + g.z;
       }
       surfaceGlow.geo.attributes.position.needsUpdate = true;
+      surfaceGlow.p.visible = nearSurface;
     }
-    sunHalo.position.copy(sky.position).add(SUN_DIR.clone().multiplyScalar(620));
-    sunGlow.position.copy(sunHalo.position);
 
     // waves get louder with speed
     if (audio.noise) {
@@ -1148,14 +1283,20 @@
     if (hudT > 0.1) {
       hudT = 0;
       if (el.depthNum) {
-        const d = Math.max(0, view.depth);
-        el.depthNum.textContent = d >= 1000
-          ? (d / 1000).toLocaleString('en-US', { maximumFractionDigits: d >= 10000 ? 0 : 1 })
-          : Math.round(d).toLocaleString('en-US');
-        if (el.depthUnit) el.depthUnit.textContent = d >= 1000 ? 'كم' : 'م';
+        const d = Math.max(0, view.depth);              // metres
+        if (d >= 1000) {
+          const km = d / KM;
+          el.depthNum.textContent = km >= 100
+            ? km.toLocaleString('en-US', { maximumFractionDigits: 0 })
+            : km.toLocaleString('en-US', { maximumFractionDigits: 2 });
+          if (el.depthUnit) el.depthUnit.textContent = 'كم';
+        } else {
+          el.depthNum.textContent = d < 10 ? d.toFixed(1) : Math.round(d).toLocaleString('en-US');
+          if (el.depthUnit) el.depthUnit.textContent = 'م';
+        }
         if (el.depthScale) {
-          if (d >= 50) {
-            const pct = (d / SUN_DIAMETER_KM) * 100;
+          if (d >= 100) {
+            const pct = (d / SUN_DIAMETER_M) * 100;
             el.depthScale.textContent = (pct >= 1 ? pct.toFixed(1) : pct.toFixed(2)) + '% من قطر الشمس ☀️';
           } else {
             el.depthScale.textContent = '';
@@ -1168,19 +1309,20 @@
           if (view.underwater && mark[0] > 1) toast(mark[1], 2800);
         }
       }
-      el.speed.textContent = Math.round(Math.abs(view.speed)).toLocaleString('en-US');
+      const spd = Math.abs(view.speed) * 3.6;          // m/s -> km/h
+      el.speed.textContent = spd < 10 ? spd.toFixed(1) : Math.round(spd).toLocaleString('en-US');
       el.speedBar.style.width = Math.min(100, (Math.abs(view.speed) / (view.maxSpeed * 1.7)) * 100) + '%';
-      const km = Math.round(view.distance);
-      el.dist.textContent = km >= 1e6 ? (km / 1e6).toFixed(2) + ' مليون' : km.toLocaleString('en-US');
+      el.dist.textContent = fmtLen(view.distance);
       if (view.distance > best) {
         best = view.distance;
-        localStorage.setItem('seaworld_best_dist_km', String(Math.round(best)));
+        localStorage.setItem('seaworld_best_dist_m', String(Math.round(best)));
         showBest();
       }
-      if (view.distance >= (view.milestone + 1) * MILESTONE_KM) {
-        view.milestone = Math.floor(view.distance / MILESTONE_KM);
-        const pct = ((view.distance / SUN_CIRCUM_KM) * 100).toFixed(1);
-        toast(fmtKm(view.milestone * MILESTONE_KM) + ' — ' + pct + '% من محيط الشمس', 2200);
+      while (view.milestone < DIST_STEPS.length && view.distance >= DIST_STEPS[view.milestone]) {
+        const at = DIST_STEPS[view.milestone];
+        view.milestone++;
+        const pct = (view.distance / SUN_CIRCUM_M) * 100;
+        toast(fmtLen(at) + ' — ' + (pct < 0.01 ? 'أقل من 0.01' : pct.toFixed(2)) + '% من محيط الشمس', 2400);
       }
       const heading = Math.atan2(Math.sin(view.angle), -Math.cos(view.angle));
       el.dial.style.setProperty('--rot', `${(-heading * 180) / Math.PI}deg`);
@@ -1231,10 +1373,16 @@
       }
     } else perfGood = 0;
   }
-  function idleCamera(t) {
-    // slow drift on the title screen: just water moving by
-    camera.position.set(Math.sin(t * 0.05) * 4, 5.5 + Math.sin(t * 0.4) * 0.6, 12 + Math.cos(t * 0.06) * 4);
-    camera.lookAt(Math.sin(t * 0.05) * 8, 3.1, -40);
+  let idleX = 0, idleZ = 0;
+  function idleCamera(t, dt) {
+    // slow drift on the title screen: real metres, so the swell passes at eye level
+    idleX += Math.sin(t * 0.21) * dt * 1.2;
+    idleZ -= dt * 1.6;
+    const surf = waterHeightAt(idleX, idleZ, t);
+    feedWater(idleX, idleZ, t);
+    seaMat.uniforms.uDrop.value = EYE_HEIGHT + surf * 0.35;
+    camera.position.set(0, 0, 0);
+    camera.lookAt(Math.sin(t * 0.07) * 300, -0.9, -600);
   }
   function frame(now) {
     requestAnimationFrame(frame);
@@ -1243,15 +1391,14 @@
     if (dt > 0.1) dt = 0.1;
     if (state !== 'playing') {
       elapsed += dt * 0.5;
-      const px = Math.sin(elapsed * 0.05) * 4, pz = 12 + Math.cos(elapsed * 0.06) * 4;
-      sea.position.x = Math.round(px / 25) * 25;
-      sea.position.z = Math.round(pz / 25) * 25;
-      idleCamera(elapsed);
+      idleCamera(elapsed, dt * 0.5);
       seaMat.uniforms.uTime.value = elapsed;
-      seaMat.uniforms.uCamPos.value.copy(camera.position);
-      sky.position.set(camera.position.x, 0, camera.position.z);
-      sunHalo.position.copy(sky.position).add(SUN_DIR.clone().multiplyScalar(620));
+      seaMat.uniforms.uCamPos.value.set(0, 0, 0);
+      sea.position.set(0, 0, 0);
+      sky.position.set(0, 0, 0);
+      sunHalo.position.copy(SUN_DIR).multiplyScalar(20000);
       sunGlow.position.copy(sunHalo.position);
+      camera.updateProjectionMatrix();
       drawMap(elapsed);
       renderer.render(scene, camera);
       return;

@@ -285,7 +285,7 @@
 <div id="hud">
   <!-- speed -->
   <div id="speedBox" class="panel glass">
-    <div class="row"><span id="speedNum">0</span><small>كم/ث</small></div>
+    <div class="row"><span id="speedNum">0</span><small>كم/س</small></div>
     <div id="speedTrack"><div id="speedBar"></div></div>
   </div>
 
@@ -300,7 +300,7 @@
       </div>
       <div id="needle"></div>
     </div>
-    <div id="distWrap" class="glass">المسافة <span id="dist">0</span> كم</div>
+    <div id="distWrap" class="glass">المسافة <span id="dist">0</span></div>
   </div>
 
   <!-- tools -->
@@ -349,15 +349,16 @@
 
 <!-- start screen -->
 <div id="splash" class="overlay">
-  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v8</span></div>
+  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v9</span></div>
   <h1>عالم البحار<br>اللانهائي<span>INFINITE SEAWORLD</span></h1>
-  <p class="sub">بحر بحجم الشمس بسطح واقعي — وانزل تحته: زر <b>🤿</b> يغمرك في الماء، حيث أشعة الشمس والفقاعات والضباب الأزرق.</p>
+  <p class="sub">بحر بمقياس <b>1:1 حقيقي</b> — كل وحدة = متر واحد: الموج 1–2 م، عينك على 1.8 م، وعرض الماء 1,392,700 كم. زر <b>🤿</b> يغمرك تحت السطح.</p>
   <div class="keys">
     <div class="key">🕹️ عصا التحكم — تحريك النظر</div>
     <div class="key">⚡ تعزيز الحركة</div>
     <div class="key">⌨️ WASD / الأسهم · F للغوص</div>
     <div class="key">📱 إمالة الهاتف</div>
     <div class="key">🤿 غوص — ▲ صعود · ▼ غوص · العصا للتوجيه</div>
+    <div class="key">📏 مقاييس حقيقية: عين 1.8 م · موجة 1–2 م · عمق حتى 100,000 كم</div>
   </div>
   <button class="btn" id="startBtn">انظر إلى الماء</button>
   <div class="best">أقصى مسافة: <b id="best">0 كم</b></div>
@@ -373,7 +374,7 @@
   </div>
 </div>
 
-<div class="credit">ماء فقط · بقطر 1,392,700 كم · بحجم الشمس — <span id="ver">v8</span></div>
+<div class="credit">مقياس حقيقي 1:1 · 1 وحدة = 1 متر · بحجم الشمس — <span id="ver">v9</span></div>
 
 <script src="vendor/three.min.js?v=wateronly"></script>
 <script src="game.js?v=wateronly"></script>
