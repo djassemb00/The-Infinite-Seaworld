@@ -49,6 +49,22 @@
   if ('outputEncoding' in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.shadowMap.enabled = false;
 
+  // surface GLSL problems loudly instead of rendering a blank surface
+  window.__shaderErrors = [];
+  if (!renderer.debug) renderer.debug = {};
+  renderer.debug.checkShaderErrors = true;
+  const onShaderError = (gl, program, vs, fs, msg) => {
+    const text = String(msg || 'shader error');
+    window.__shaderErrors.push(text);
+    console.error('[sea shader]', text);
+    const box = document.getElementById('shaderError');
+    if (box) {
+      box.style.display = 'block';
+      box.textContent = 'خطأ في شادر الماء — ' + text.slice(0, 220);
+    }
+  };
+  if (renderer.debug.onShaderError !== undefined) renderer.debug.onShaderError = onShaderError;
+
   const scene = new THREE.Scene();
   const HORIZON = new THREE.Color('#bfe6f2');
   scene.background = HORIZON.clone();
@@ -92,14 +108,13 @@
 
   // ------------------------------------------------------------------- sky
   const skyGLSL = `
-    uniform vec3 uSunDir;
     vec3 skyColor(vec3 dir){
       dir = normalize(dir);
       float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
       // zenith (deep blue) -> horizon (pale, hazy) with a warm band near the sun
-      vec3 zenith  = vec3(0.106, 0.376, 0.659);
-      vec3 mid     = vec3(0.427, 0.690, 0.855);
-      vec3 horizon = vec3(0.827, 0.925, 0.961);
+      vec3 zenith  = vec3(0.086, 0.337, 0.612);
+      vec3 mid     = vec3(0.365, 0.647, 0.831);
+      vec3 horizon = vec3(0.729, 0.867, 0.918);
       vec3 col = mix(horizon, mid, smoothstep(0.5, 0.75, h));
       col = mix(col, zenith, smoothstep(0.72, 1.0, h));
       float s = max(dot(dir, uSunDir), 0.0);
@@ -168,7 +183,8 @@
         const w = wavesDef[i];
         h += w.amp * Math.sin(TAU * (w.fx * u + w.fy * v) + w.ph);
       }
-      return h;
+      // sharper crests: push the field through a soft ridge function
+      return h + 0.55 * Math.sin(h * 2.3);
     };
     const e = 1 / N;
     for (let y = 0; y < N; y++) {
@@ -176,8 +192,10 @@
         const u = x / N, v = y / N;
         const hL = heightAt(u - e, v), hR = heightAt(u + e, v);
         const hD = heightAt(u, v - e), hU = heightAt(u, v + e);
-        const nx = -(hR - hL);
-        const nz = -(hU - hD);
+        // amplify the slope so the ripples actually show at a distance
+        const K = 9.0;
+        const nx = -(hR - hL) * K;
+        const nz = -(hU - hD) * K;
         const len = Math.hypot(nx, 1, nz) || 1;
         const i4 = (y * N + x) * 4;
         imgN.data[i4] = clamp((nx / len) * 0.5 + 0.5, 0, 1) * 255;
@@ -215,7 +233,7 @@
       uTime: { value: 0 },
       uSunDir: { value: SUN_DIR.clone() },
       uCamPos: { value: new THREE.Vector3() },
-      uHorizon: { value: new THREE.Color('#d3ecf3') },
+      uHorizon: { value: new THREE.Color('#a9cede') },
       uDeep: { value: new THREE.Color('#03293e') },
       uShallow: { value: new THREE.Color('#0d6f86') },
       uCrest: { value: new THREE.Color('#7fd8de') },
@@ -320,7 +338,9 @@
         if (!gl_FrontFacing) N = -N;
 
         float NdV = clamp(dot(N, V), 0.0, 1.0);
-        float fres = clamp(0.02 + 0.98 * pow(1.0 - NdV, 5.0), 0.0, 1.0);
+        // cap the mirror term: real water still shows its body colour at grazing
+        float fres = clamp(0.03 + 0.97 * pow(1.0 - NdV, 5.0), 0.0, 1.0);
+        fres = clamp(fres * 0.78, 0.0, 0.82);
 
         vec3 R = reflect(-V, N);
         R.y = abs(R.y) + 0.015;
@@ -328,12 +348,16 @@
 
         float sunUp = smoothstep(-0.05, 0.18, uSunDir.y);
 
-        // water body + light scattering in the crests
+        // water body: strong slope shading so every wave reads in 3D
         float depthT = clamp(vCrest * 0.85 + 0.10, 0.0, 1.0);
         vec3 body = mix(uDeep, uShallow, depthT);
-        body += body * max(dot(N, uSunDir), 0.0) * 0.45;
+        float lambert = max(dot(N, uSunDir), 0.0);
+        body *= 0.42 + lambert * 1.05;
+        // slopes facing away from the eye sink into shadow
+        float facing = clamp(dot(N, V), 0.0, 1.0);
+        body *= 0.55 + 0.75 * facing;
         float backlit = pow(clamp(dot(V, -uSunDir) * 0.5 + 0.5, 0.0, 1.0), 5.0);
-        body += uCrest * backlit * vCrest * 0.5;
+        body += uCrest * backlit * vCrest * 0.65;
 
         vec3 col = mix(body, skyRefl, fres);
         // absorption: right under the eye the water is clearer (darker, saturated)
@@ -840,5 +864,17 @@
   drawMap(0);
   requestAnimationFrame(frame);
 
-  window.SeaWorld = { view, scene, camera, renderer, reset };
+  window.SeaWorld = {
+    view, scene, camera, renderer, reset,
+    // diagnostic helpers (used by the automated check)
+    diagnostics: {
+      shaderErrors: () => (window.__shaderErrors || []),
+      sampleWater: () => ({
+        time: seaMat.uniforms.uTime.value,
+        cam: seaMat.uniforms.uCamPos.value,
+        detail: seaMat.uniforms.uDetail.value,
+        horizon: '#' + seaMat.uniforms.uHorizon.value.getHexString(),
+      }),
+    },
+  };
 })();
