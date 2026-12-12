@@ -391,7 +391,7 @@
     angle: Math.PI,   // where the camera looks
     speed: 0,
     maxSpeed: 17,     // km per second
-    height: 6,
+    height: 3.4,
     distance: 0,      // km travelled
     milestone: 0,
     edgeWarned: false,
@@ -706,7 +706,7 @@
     camera.position.set(view.x, view.y, view.z);
     camera.lookAt(
       view.x + fx * 60,
-      view.y - 2.2 + Math.sin(t * 0.7) * 0.3,
+      view.y - 1.15 + Math.sin(t * 0.7) * 0.22,
       view.z + fz * 60
     );
     camera.fov = lerp(camera.fov, 62 + Math.min(Math.abs(view.speed) / view.maxSpeed, 1.4) * 8, 1 - Math.pow(0.08, dt));
@@ -793,7 +793,7 @@
   function idleCamera(t) {
     // slow drift on the title screen: just water moving by
     camera.position.set(Math.sin(t * 0.05) * 4, 5.5 + Math.sin(t * 0.4) * 0.6, 12 + Math.cos(t * 0.06) * 4);
-    camera.lookAt(Math.sin(t * 0.05) * 8, 1.4, -40);
+    camera.lookAt(Math.sin(t * 0.05) * 8, 3.1, -40);
   }
   function frame(now) {
     requestAnimationFrame(frame);

@@ -286,9 +286,9 @@
 
 <!-- start screen -->
 <div id="splash" class="overlay">
-  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v3</span></div>
+  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v4</span></div>
   <h1>عالم البحار<br>اللانهائي<span>INFINITE SEAWORLD</span></h1>
-  <p class="sub">ماء فقط. لا قارب، لا كائنات، لا شيء على الإطلاق — مساحة من الماء بقطر <b>1,392,700 كم</b> (قطر الشمس). أنت تنظر وتتحرك فوق الموج.</p>
+  <p class="sub">ماء فقط، بسطح بحري واقعي: موج حقيقي وانعكاس سماء ولمعان شمس. مساحة من الماء بقطر <b>1,392,700 كم</b> (قطر الشمس).</p>
   <div class="keys">
     <div class="key">🕹️ عصا التحكم — تحريك النظر</div>
     <div class="key">⚡ تعزيز الحركة</div>
@@ -309,7 +309,7 @@
   </div>
 </div>
 
-<div class="credit">ماء فقط · بقطر 1,392,700 كم · بحجم الشمس — <span id="ver">v3</span></div>
+<div class="credit">ماء فقط · بقطر 1,392,700 كم · بحجم الشمس — <span id="ver">v4</span></div>
 
 <script>
 /**
@@ -714,7 +714,7 @@
     angle: Math.PI,   // where the camera looks
     speed: 0,
     maxSpeed: 17,     // km per second
-    height: 6,
+    height: 3.4,
     distance: 0,      // km travelled
     milestone: 0,
     edgeWarned: false,
@@ -1029,7 +1029,7 @@
     camera.position.set(view.x, view.y, view.z);
     camera.lookAt(
       view.x + fx * 60,
-      view.y - 2.2 + Math.sin(t * 0.7) * 0.3,
+      view.y - 1.15 + Math.sin(t * 0.7) * 0.22,
       view.z + fz * 60
     );
     camera.fov = lerp(camera.fov, 62 + Math.min(Math.abs(view.speed) / view.maxSpeed, 1.4) * 8, 1 - Math.pow(0.08, dt));
@@ -1116,7 +1116,7 @@
   function idleCamera(t) {
     // slow drift on the title screen: just water moving by
     camera.position.set(Math.sin(t * 0.05) * 4, 5.5 + Math.sin(t * 0.4) * 0.6, 12 + Math.cos(t * 0.06) * 4);
-    camera.lookAt(Math.sin(t * 0.05) * 8, 1.4, -40);
+    camera.lookAt(Math.sin(t * 0.05) * 8, 3.1, -40);
   }
   function frame(now) {
     requestAnimationFrame(frame);
