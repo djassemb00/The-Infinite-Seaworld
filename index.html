@@ -192,6 +192,7 @@
   #depthBox .dVal{ font-size:22px; font-weight:900; color:#9fe9ff; line-height:1.1; font-variant-numeric:tabular-nums; }
   #depthBox .dVal small{ font-size:10px; font-weight:700; opacity:.7; margin-inline-start:3px; }
   #depthBox .dHint{ font-size:9px; opacity:.55; margin-top:2px; }
+  #depthBox .dScale{ font-size:10px; font-weight:700; color:#ffd9a0; opacity:.85; margin-top:2px; min-height:13px; }
   #pad.dive{ background:radial-gradient(circle at 50% 45%, rgba(126,240,255,.30), rgba(2,26,44,.55) 68%); border-color:rgba(126,240,255,.6); }
   .tool.on{ background:rgba(126,240,255,.24); border-color:rgba(126,240,255,.7); }
 
@@ -339,15 +340,16 @@
   <div id="shaderError" style="position:absolute;left:12px;right:12px;bottom:130px;display:none;padding:10px 14px;border-radius:12px;background:rgba(120,20,20,.86);color:#fff;font:600 12px system-ui;line-height:1.6;z-index:9"></div>
   <div id="depthBox">
     <div class="dLabel">العمق</div>
-    <div class="dVal"><span id="depthNum">0</span><small>م</small></div>
-    <div class="dHint">◀ ▶ توجيه · ▲ صعود · ▼ غوص · ⚡ سباحة</div>
+    <div class="dVal"><span id="depthNum">0</span><small id="depthUnit">م</small></div>
+    <div class="dScale" id="depthScale"></div>
+    <div class="dHint">◀ ▶ توجيه · ▲ صعود · ▼ غوص حتى 100,000 كم · ⚡ سباحة</div>
   </div>
   <div id="toast"></div>
 </div>
 
 <!-- start screen -->
 <div id="splash" class="overlay">
-  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v7</span></div>
+  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v8</span></div>
   <h1>عالم البحار<br>اللانهائي<span>INFINITE SEAWORLD</span></h1>
   <p class="sub">بحر بحجم الشمس بسطح واقعي — وانزل تحته: زر <b>🤿</b> يغمرك في الماء، حيث أشعة الشمس والفقاعات والضباب الأزرق.</p>
   <div class="keys">
@@ -371,7 +373,7 @@
   </div>
 </div>
 
-<div class="credit">ماء فقط · بقطر 1,392,700 كم · بحجم الشمس — <span id="ver">v7</span></div>
+<div class="credit">ماء فقط · بقطر 1,392,700 كم · بحجم الشمس — <span id="ver">v8</span></div>
 
 <script src="vendor/three.min.js?v=wateronly"></script>
 <script src="game.js?v=wateronly"></script>

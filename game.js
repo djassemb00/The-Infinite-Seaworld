@@ -620,6 +620,8 @@
     hint: $('hint'),
     depthBox: $('depthBox'),
     depthNum: $('depthNum'),
+    depthUnit: $('depthUnit'),
+    depthScale: $('depthScale'),
     diveBtn: $('diveBtn'),
     diveCtrl: $('diveCtrl'),
     boostLabel: $('boostLabel'),
@@ -801,11 +803,32 @@
   }
 
   // ------------------------------------------------------------- diving
-  const DIVE_MAX = 46;        // metres of water column available
+  const DIVE_MAX = 100000;    // km of water column available
+  const DIVE_CRUISE = 18;     // km: the comfy shallow depth you start at
+  // vertical speed grows with depth: a few m/s in the sunlit layer, thousands of
+  // km/s far below, capped so the trip up from the very bottom stays a short ride
+  const DIVE_RATE_CAP = 4200;      // km/s
+  function diveRate(depth) {
+    return Math.min(8 + Math.max(0, depth) * 0.35, DIVE_RATE_CAP);
+  }
+  // depth waypoints, with a comparison that makes 100,000 km mean something
+  const DIVE_MARKS = [
+    [1, 'عمق 1 كم — ضوء الشمس ما زال يصل 🌤️'],
+    [11, '11 كم — أعمق من خندق ماريانا 🕳️'],
+    [100, '100 كم — فوق الغلاف الجوي للأرض 🚀'],
+    [1000, '1,000 كم — 8% من قطر الأرض'],
+    [6371, '6,371 كم — نصف قطر الأرض كاملًا 🌍'],
+    [12742, '12,742 كم — قطر الأرض تحتك 🌍'],
+    [50000, '50,000 كم — 3.6 أضعاف قطر الأرض'],
+    [100000, '100,000 كم — 7.2% من قطر الشمس ☀️ — أقصى عمق']
+  ];
   function setDive(on) {
     if (view.underwater === on) return;
     view.underwater = on;
-    view.depthTarget = on ? 18 : 0;
+    view.depthTarget = on ? DIVE_CRUISE : 0;
+    if (on) view.depth = Math.max(view.depth, DIVE_CRUISE);
+    else view.depthVel = 0;
+    if (on) view.diveMark = 0;
     if (el.depthBox) el.depthBox.classList.toggle('on', on);
     if (el.diveBtn) el.diveBtn.classList.toggle('on', on);
     if (el.pad) el.pad.classList.toggle('dive', on);
@@ -854,7 +877,7 @@
   function reset() {
     view.x = 0; view.z = 0; view.y = 6; view.angle = Math.PI;
     view.speed = 0; view.distance = 0; view.milestone = 0; view.edgeWarned = false;
-    view.underwater = false; view.depth = 0; view.depthTarget = 0;
+    view.underwater = false; view.depth = 0; view.depthTarget = 0; view.depthVel = 0; view.diveMark = 0;
     underwater.visible = false;
     if (el.depthBox) el.depthBox.classList.remove('on');
     if (el.diveBtn) el.diveBtn.classList.remove('on');
@@ -934,7 +957,9 @@
 
   // ----------------------------------------------------------------- update
   let hudT = 0;
+  let frameId = 0;
   function update(dt, t) {
+    frameId++;
     // steering
     let steer = 0, throttle = 0;
     if (pad.active) {
@@ -1001,13 +1026,24 @@
       if (keys['arrowdown'] || keys['s']) ascend -= 1;
       if (pad.active) ascend += -pad.dy * 0.9;
       ascend = clamp(ascend, -1, 1);
-      view.depthTarget = clamp(view.depthTarget - ascend * 7.5 * dt, 2.0, DIVE_MAX);
+      // vertical speed ramps with depth: metres/s in the shallows, km/s below
+      // vertical glide: gentle near the surface, then a huge, capped speed so the
+      // whole 100,000 km column is navigable in well under a minute either way
+      const vmax = -ascend * diveRate(view.depth);
+      view.depthVel = lerp(view.depthVel || 0, vmax, 1 - Math.pow(0.02, dt));
+      if (Math.abs(ascend) < 0.02) view.depthVel = lerp(view.depthVel || 0, 0, 1 - Math.pow(0.15, dt));
+      view.depth = clamp(view.depth + view.depthVel * dt, 1.2, DIVE_MAX);
+      if (view.depth <= 1.25 && (view.depthVel || 0) > 0) view.depthVel = 0;
+      if (view.depth >= DIVE_MAX - 0.5 && (view.depthVel || 0) < 0) view.depthVel = 0;
+      view.depthTarget = view.depth;
       // breaking the surface clears the dive mode
       if (ascend > 0.15 && view.depthTarget <= 2.6) setDive(false);
       view.ascendSm = lerp(view.ascendSm || 0, ascend, 1 - Math.pow(0.05, dt));
     }
-    const depthGoal = view.underwater ? view.depthTarget : 0;
-    view.depth = lerp(view.depth, depthGoal, 1 - Math.pow(0.02, dt));
+    if (!view.underwater) {
+      view.depth = lerp(view.depth, 0, 1 - Math.pow(0.25, dt));
+      view.depthVel = 0;
+    }
     const submerged = view.underwater || view.depth > 0.8;
 
     seaMat.uniforms.uUnder.value = submerged ? 1 : 0;
@@ -1015,7 +1051,7 @@
       view.y = lerp(view.y, surfY - Math.max(view.depth, 0.8), 1 - Math.pow(0.05, dt));
       camera.position.set(view.x, view.y, view.z);
       // look slightly upward, toward the light, while diving
-      const pitch = 0.10 + Math.min(view.depth / DIVE_MAX, 1) * 0.12 - (view.ascendSm || 0) * 0.16;
+      const pitch = 0.10 + Math.min(view.depth / 500, 1) * 0.10 - (view.ascendSm || 0) * 0.16;
       camera.lookAt(
         view.x + fx * 60,
         view.y + pitch * 60 + Math.sin(t * 0.5) * 0.6,
@@ -1038,26 +1074,32 @@
     // ---- underwater volume (light shafts, motes, bubbles, depth haze)
     underwater.visible = submerged;
     if (submerged) {
-      const d01 = clamp(view.depth / DIVE_MAX, 0, 1);
+      // light decays exponentially: bright turquoise near the surface, ink black below
+      const lum = Math.exp(-view.depth / 1800);          // sunlight reach
+      const dark = 1 - lum;
       underwater.position.set(view.x, 0, view.z);
       haze.position.set(0, -view.depth * 0.35, 0);
       hazeMat.uniforms.uAmount.value = 1;
       hazeMat.uniforms.uTop.value.setRGB(
-        lerp(0.113, 0.043, d01), lerp(0.498, 0.235, d01), lerp(0.588, 0.290, d01)
+        lerp(0.113, 0.004, dark), lerp(0.498, 0.020, dark), lerp(0.588, 0.035, dark)
+      );
+      hazeMat.uniforms.uBottom.value.setRGB(
+        lerp(0.020, 0.0, dark), lerp(0.145, 0.004, dark), lerp(0.227, 0.010, dark)
       );
       for (let i = 0; i < shafts.length; i++) {
         const sh = shafts[i];
-        sh.m.position.y = lerp(sh.m.position.y, -view.depth * 0.55 - 6 + Math.sin(t * sh.sp + sh.ph) * 2, 1 - Math.pow(0.2, dt));
+        sh.m.position.y = lerp(sh.m.position.y, -Math.min(view.depth, 60) * 0.55 - 6 + Math.sin(t * sh.sp + sh.ph) * 2, 1 - Math.pow(0.2, dt));
         sh.m.rotation.z = Math.sin(t * sh.sp * 0.7 + sh.ph) * 0.2;
+        sh.m.visible = lum > 0.06;
       }
-      shaftMat.opacity = 0.16 + (1 - d01) * 0.24;
+      shaftMat.opacity = 0.40 * lum;
 
       const mp = motes.geo.attributes.position.array;
       for (let i = 0; i < motes.N; i++) {
         const m = motes.data[i];
         m.y += m.sp * dt * 0.25;
         m.x += Math.sin(t * 0.4 + m.ph) * dt * 0.35;
-        if (m.y > 1.5) { m.y = -DIVE_MAX - rand(0, 12); m.x = rand(-55, 55); m.z = rand(-55, 55); }
+        if (m.y > 1.5) { m.y = -58 - rand(0, 12); m.x = rand(-55, 55); m.z = rand(-55, 55); }
         mp[i * 3] = m.x; mp[i * 3 + 1] = m.y; mp[i * 3 + 2] = m.z;
       }
       motes.geo.attributes.position.needsUpdate = true;
@@ -1067,10 +1109,15 @@
         const b = diveBubbles.data[i];
         b.y += b.sp * dt;
         b.x += Math.sin(t * 1.3 + b.ph) * dt * 0.5;
-        if (b.y > 1.0) { b.y = -DIVE_MAX - rand(0, 10); b.x = rand(-30, 30); b.z = rand(-30, 30); }
+        if (b.y > 1.0) { b.y = -58 - rand(0, 10); b.x = rand(-30, 30); b.z = rand(-30, 30); }
         bp[i * 3] = b.x; bp[i * 3 + 1] = b.y; bp[i * 3 + 2] = b.z;
       }
       diveBubbles.geo.attributes.position.needsUpdate = true;
+      // the drifting volume travels with the diver
+      motes.p.position.y = -view.depth;
+      diveBubbles.p.position.y = -view.depth;
+      motes.p.material.opacity = 0.12 + lum * 0.45;
+      diveBubbles.p.material.opacity = 0.15 + lum * 0.65;
 
       const gp2 = surfaceGlow.geo.attributes.position.array;
       for (let i = 0; i < surfaceGlow.N; i++) {
@@ -1100,7 +1147,27 @@
     hudT += dt;
     if (hudT > 0.1) {
       hudT = 0;
-      if (el.depthNum) el.depthNum.textContent = Math.max(0, Math.round(view.depth));
+      if (el.depthNum) {
+        const d = Math.max(0, view.depth);
+        el.depthNum.textContent = d >= 1000
+          ? (d / 1000).toLocaleString('en-US', { maximumFractionDigits: d >= 10000 ? 0 : 1 })
+          : Math.round(d).toLocaleString('en-US');
+        if (el.depthUnit) el.depthUnit.textContent = d >= 1000 ? 'كم' : 'م';
+        if (el.depthScale) {
+          if (d >= 50) {
+            const pct = (d / SUN_DIAMETER_KM) * 100;
+            el.depthScale.textContent = (pct >= 1 ? pct.toFixed(1) : pct.toFixed(2)) + '% من قطر الشمس ☀️';
+          } else {
+            el.depthScale.textContent = '';
+          }
+        }
+        // depth waypoints: only going down, only once each, never on the way up
+        while (view.diveMark < DIVE_MARKS.length && d >= DIVE_MARKS[view.diveMark][0]) {
+          const mark = DIVE_MARKS[view.diveMark];
+          view.diveMark++;
+          if (view.underwater && mark[0] > 1) toast(mark[1], 2800);
+        }
+      }
       el.speed.textContent = Math.round(Math.abs(view.speed)).toLocaleString('en-US');
       el.speedBar.style.width = Math.min(100, (Math.abs(view.speed) / (view.maxSpeed * 1.7)) * 100) + '%';
       const km = Math.round(view.distance);
