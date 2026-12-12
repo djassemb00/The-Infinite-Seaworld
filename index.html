@@ -143,6 +143,18 @@
   }
   .tool.on{ background:rgba(126,240,255,.24); border-color:rgba(126,240,255,.7); }
 
+  #hint{
+    position:absolute; top:50%; left:50%; transform:translate(-50%, -50%);
+    text-align:center; font-size:12px; font-weight:700; line-height:1.9;
+    color:rgba(235,252,255,.85); text-shadow:0 2px 10px rgba(0,20,35,.6);
+    transition:opacity .6s ease; pointer-events:none;
+  }
+  #hint.hide{ opacity:0; }
+  #hint .k{
+    display:inline-block; margin:0 3px; padding:2px 7px; border-radius:7px;
+    background:rgba(6,32,50,.5); border:1px solid rgba(150,232,255,.28);
+  }
+
   #toast{
     position:absolute; top:calc(env(safe-area-inset-top, 0px) + 128px); left:50%; transform:translate(-50%, 0) scale(.94);
     padding:10px 18px; border-radius:999px; font-size:13px; font-weight:700;
@@ -251,7 +263,7 @@
   <!-- minimap -->
   <div id="mapWrap" class="glass">
     <canvas id="map" width="180" height="180"></canvas>
-    <div class="cap">البحر</div>
+    <div class="cap">الماء</div>
   </div>
 
   <!-- joystick -->
@@ -264,6 +276,10 @@
   <!-- boost -->
   <div id="boostBtn">⚡<small>تعزيز</small></div>
 
+  <div id="hint" class="hide">
+    عصا التحكم للتوجيه والإبحار<br>
+    <span class="k">⚡</span> تعزيز · <span class="k">⏸</span> إيقاف · <span class="k">📱</span> إمالة
+  </div>
   <div id="toast"></div>
 </div>
 
@@ -271,14 +287,14 @@
 <div id="splash" class="overlay">
   <div class="kicker">بحر لا نهائي</div>
   <h1>عالم البحار<br>اللانهائي<span>INFINITE SEAWORLD</span></h1>
-  <p class="sub">بحر فقط، بحجم الشمس: قطر العالم <b>1,392,700 كم</b> (قطر الشمس)، ومحيطه 4.37 مليون كم. لا جزر ولا كنوز — أنت وقاربك والموج.</p>
+  <p class="sub">ماء فقط. لا قارب، لا كائنات، لا شيء على الإطلاق — مساحة من الماء بقطر <b>1,392,700 كم</b> (قطر الشمس). أنت تنظر وتتحرك فوق الموج.</p>
   <div class="keys">
-    <div class="key">🕹️ عصا التحكم — توجيه</div>
-    <div class="key">⚡ زر التعزيز — سرعة فائقة (حتى 28 كم/ث)</div>
+    <div class="key">🕹️ عصا التحكم — تحريك النظر</div>
+    <div class="key">⚡ تعزيز الحركة</div>
     <div class="key">⌨️ WASD / الأسهم</div>
-    <div class="key">📱 إمالة الهاتف للتوجيه</div>
+    <div class="key">📱 إمالة الهاتف</div>
   </div>
-  <button class="btn" id="startBtn">ابدأ الإبحار</button>
+  <button class="btn" id="startBtn">انظر إلى الماء</button>
   <div class="best">أقصى مسافة: <b id="best">0 كم</b></div>
 </div>
 
@@ -292,7 +308,7 @@
   </div>
 </div>
 
-<div class="credit">Three.js · low-poly · بحر بقطر 1,392,700 كم · بحجم الشمس</div>
+<div class="credit">Three.js · ماء فقط · بقطر 1,392,700 كم · بحجم الشمس</div>
 
 <script src="vendor/three.min.js"></script>
 <script src="game.js"></script>

@@ -144,6 +144,18 @@
   }
   .tool.on{ background:rgba(126,240,255,.24); border-color:rgba(126,240,255,.7); }
 
+  #hint{
+    position:absolute; top:50%; left:50%; transform:translate(-50%, -50%);
+    text-align:center; font-size:12px; font-weight:700; line-height:1.9;
+    color:rgba(235,252,255,.85); text-shadow:0 2px 10px rgba(0,20,35,.6);
+    transition:opacity .6s ease; pointer-events:none;
+  }
+  #hint.hide{ opacity:0; }
+  #hint .k{
+    display:inline-block; margin:0 3px; padding:2px 7px; border-radius:7px;
+    background:rgba(6,32,50,.5); border:1px solid rgba(150,232,255,.28);
+  }
+
   #toast{
     position:absolute; top:calc(env(safe-area-inset-top, 0px) + 128px); left:50%; transform:translate(-50%, 0) scale(.94);
     padding:10px 18px; border-radius:999px; font-size:13px; font-weight:700;
@@ -252,7 +264,7 @@
   <!-- minimap -->
   <div id="mapWrap" class="glass">
     <canvas id="map" width="180" height="180"></canvas>
-    <div class="cap">البحر</div>
+    <div class="cap">الماء</div>
   </div>
 
   <!-- joystick -->
@@ -265,6 +277,10 @@
   <!-- boost -->
   <div id="boostBtn">⚡<small>تعزيز</small></div>
 
+  <div id="hint" class="hide">
+    عصا التحكم للتوجيه والإبحار<br>
+    <span class="k">⚡</span> تعزيز · <span class="k">⏸</span> إيقاف · <span class="k">📱</span> إمالة
+  </div>
   <div id="toast"></div>
 </div>
 
@@ -272,14 +288,14 @@
 <div id="splash" class="overlay">
   <div class="kicker">بحر لا نهائي</div>
   <h1>عالم البحار<br>اللانهائي<span>INFINITE SEAWORLD</span></h1>
-  <p class="sub">بحر فقط، بحجم الشمس: قطر العالم <b>1,392,700 كم</b> (قطر الشمس)، ومحيطه 4.37 مليون كم. لا جزر ولا كنوز — أنت وقاربك والموج.</p>
+  <p class="sub">ماء فقط. لا قارب، لا كائنات، لا شيء على الإطلاق — مساحة من الماء بقطر <b>1,392,700 كم</b> (قطر الشمس). أنت تنظر وتتحرك فوق الموج.</p>
   <div class="keys">
-    <div class="key">🕹️ عصا التحكم — توجيه</div>
-    <div class="key">⚡ زر التعزيز — سرعة فائقة (حتى 28 كم/ث)</div>
+    <div class="key">🕹️ عصا التحكم — تحريك النظر</div>
+    <div class="key">⚡ تعزيز الحركة</div>
     <div class="key">⌨️ WASD / الأسهم</div>
-    <div class="key">📱 إمالة الهاتف للتوجيه</div>
+    <div class="key">📱 إمالة الهاتف</div>
   </div>
-  <button class="btn" id="startBtn">ابدأ الإبحار</button>
+  <button class="btn" id="startBtn">انظر إلى الماء</button>
   <div class="best">أقصى مسافة: <b id="best">0 كم</b></div>
 </div>
 
@@ -293,7 +309,7 @@
   </div>
 </div>
 
-<div class="credit">Three.js · low-poly · بحر بقطر 1,392,700 كم · بحجم الشمس</div>
+<div class="credit">Three.js · ماء فقط · بقطر 1,392,700 كم · بحجم الشمس</div>
 
 <script>
 /**
@@ -307,8 +323,8 @@
 <script>
 /* =========================================================================
    The Infinite Seaworld — عالم البحار اللانهائي
-   Open world of pure ocean for mobile browsers: just you, the boat and an
-   endless sea. Pure HTML + Three.js (r149, bundled locally). No assets.
+   Nothing but water. An ocean the size of the Sun, and a free camera.
+   Pure HTML + Three.js (r149, bundled locally). No assets, no objects.
    ========================================================================= */
 (function () {
   'use strict';
@@ -319,19 +335,19 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const TAU = Math.PI * 2;
 
-  // ------------------------------------------------------- world scale
-  // 1 world unit = 1 km. The sailable disc is exactly the size of the Sun.
-  const SUN_DIAMETER_KM = 1392700;               // ~1.39 million km
-  const SUN_RADIUS_KM = SUN_DIAMETER_KM / 2;     // 696,350 km
+  // ------------------------------------------------------------- world scale
+  // 1 world unit = 1 km. The ocean is exactly as wide as the Sun.
+  const SUN_DIAMETER_KM = 1392700;
+  const SUN_RADIUS_KM = SUN_DIAMETER_KM / 2;      // 696,350 km
   const SUN_CIRCUM_KM = Math.PI * SUN_DIAMETER_KM; // ~4.37 million km
-  const MILESTONE_KM = 50000;                    // toast every 50,000 km
+  const MILESTONE_KM = 50000;
 
   function fmtKm(km) {
     if (km >= 1e6) return (km / 1e6).toFixed(2) + ' مليون كم';
     return Math.round(km).toLocaleString('en-US') + ' كم';
   }
 
-  // ---------------------------------------------------------------- setup
+  // ------------------------------------------------------------------ render
   const canvas = $('scene');
   let renderer;
   try {
@@ -349,9 +365,8 @@
     document.body.appendChild(box);
     return;
   }
-  let DPR = 1;
-  let quality = 1; // adaptive resolution scale
-  DPR = Math.min(Math.min(window.devicePixelRatio || 1, screen.width > 900 ? 1.75 : 2), 1.6);
+  let DPR = Math.min(Math.min(window.devicePixelRatio || 1, screen.width > 900 ? 1.75 : 2), 1.6);
+  let quality = 1;
   renderer.setPixelRatio(DPR);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   if ('outputEncoding' in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
@@ -360,16 +375,17 @@
   const scene = new THREE.Scene();
   const HORIZON = new THREE.Color('#bfe6f2');
   scene.background = HORIZON.clone();
-  scene.fog = new THREE.Fog(HORIZON.clone(), 130, 340);
+  scene.fog = new THREE.Fog(HORIZON.clone(), 140, 360);
 
-  const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.3, 1600);
+  const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 2000);
+  camera.position.set(0, 6, 14);
 
-  // --------------------------------------------------------------- lights
+  // ---------------------------------------------------------------- light
   scene.add(new THREE.HemisphereLight(0xdff6ff, 0x1c5d78, 0.95));
-  const sun = new THREE.DirectionalLight(0xfff3d6, 1.25);
+  const sun = new THREE.DirectionalLight(0xfff3d6, 1.3);
   sun.position.set(-0.55, 0.72, -0.42).multiplyScalar(200);
   scene.add(sun);
-  // the sun in the sky is drawn at its real angular size seen from Earth (~0.53°)
+  // the sun itself, drawn at its real angular size seen from Earth (~0.53°)
   const sunHalo = new THREE.Mesh(
     new THREE.SphereGeometry(7.5, 20, 12),
     new THREE.MeshBasicMaterial({ color: 0xfff7da, fog: false })
@@ -377,7 +393,7 @@
   sunHalo.position.copy(sun.position).normalize().multiplyScalar(620);
   scene.add(sunHalo);
 
-  // ------------------------------------------------------------ sky dome
+  // ------------------------------------------------------------------- sky
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -409,7 +425,7 @@
   sky.frustumCulled = false;
   scene.add(sky);
 
-  // ------------------------------------------------------------------ sea
+  // ------------------------------------------------------------------- sea
   const seaGeo = new THREE.PlaneGeometry(1000, 1000, 88, 88);
   seaGeo.rotateX(-Math.PI / 2);
   const seaBase = Float32Array.from(seaGeo.attributes.position.array);
@@ -419,7 +435,7 @@
     shininess: 110,
     flatShading: true,
     transparent: true,
-    opacity: 0.93,
+    opacity: 0.94,
     depthWrite: true,
   });
   const sea = new THREE.Mesh(seaGeo, seaMat);
@@ -443,12 +459,8 @@
     sp.needsUpdate = true;
     if ((seaFrame++ & 1) === 0) seaGeo.computeVertexNormals();
   }
-  function wrapTile() {
-    sea.position.x = Math.round(ship.x / 25) * 25;
-    sea.position.z = Math.round(ship.z / 25) * 25;
-  }
 
-  // ---------------------------------------------------------- foam texture
+  // --------------------------------------------------------- foam texture
   let foamTex = null;
   function makeFoamTexture() {
     if (foamTex) return foamTex;
@@ -474,7 +486,7 @@
     return t;
   }
 
-  // scattered whitecaps resting on the water
+  // whitecaps: the only "thing" left in the world, and it is water too
   const foamMat = new THREE.PointsMaterial({
     size: 16,
     map: makeFoamTexture(),
@@ -498,169 +510,23 @@
   foam.frustumCulled = false;
   scene.add(foam);
 
-  // ----------------------------------------------------------------- boat
-  const boat = new THREE.Group();
-  scene.add(boat);
-  const woodMat = new THREE.MeshPhongMaterial({ color: 0x9c6136, flatShading: true, shininess: 12 });
-  const deckMat = new THREE.MeshPhongMaterial({ color: 0xc98f56, flatShading: true, shininess: 10 });
-  const trimMat = new THREE.MeshPhongMaterial({ color: 0xf2f4f5, flatShading: true });
-  const darkWood = new THREE.MeshPhongMaterial({ color: 0x6d3f21, flatShading: true });
-
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.1, 5.4, 1, 1, 1), woodMat);
-  hull.position.y = 0.1;
-  boat.add(hull);
-  const bowGeo = new THREE.ConeGeometry(1.72, 2.2, 4, 1);
-  bowGeo.rotateX(Math.PI / 2);
-  bowGeo.rotateY(Math.PI / 4);
-  const bow = new THREE.Mesh(bowGeo, woodMat);
-  bow.scale.set(1, 0.52, 1);
-  bow.position.set(0, 0.1, 3.45);
-  boat.add(bow);
-  const stern = bow.clone();
-  stern.position.z = -3.45;
-  stern.rotation.y = Math.PI;
-  boat.add(stern);
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.18, 4.6), deckMat);
-  deck.position.y = 0.72;
-  boat.add(deck);
-  const railL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 5.4), trimMat);
-  railL.position.set(1.22, 1.0, 0);
-  boat.add(railL);
-  const railR = railL.clone();
-  railR.position.x = -1.22;
-  boat.add(railR);
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 5.6, 6), darkWood);
-  mast.position.y = 3.2;
-  boat.add(mast);
-  const sail = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.0, 3.6, 1, 3),
-    new THREE.MeshPhongMaterial({ color: 0xfdfaf2, side: THREE.DoubleSide, flatShading: true, shininess: 4 })
-  );
-  sail.position.set(0, 3.5, 0.05);
-  sail.rotation.y = Math.PI / 2 + 0.5;
-  boat.add(sail);
-  const boom = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 0.1), darkWood);
-  boom.position.set(0, 1.75, 0);
-  boat.add(boom);
-  const flag = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.9, 0.5, 1, 1),
-    new THREE.MeshPhongMaterial({ color: 0xff5a3c, side: THREE.DoubleSide, flatShading: true })
-  );
-  flag.position.set(0.5, 5.75, 0);
-  boat.add(flag);
-
-  const lantern = new THREE.Mesh(
-    new THREE.SphereGeometry(0.16, 8, 6),
-    new THREE.MeshBasicMaterial({ color: 0xffd27a })
-  );
-  lantern.position.set(0, 1.15, 3.1);
-  boat.add(lantern);
-  const lanternLight = new THREE.PointLight(0xffb84d, 0.9, 16, 2);
-  lanternLight.position.copy(lantern.position);
-  boat.add(lanternLight);
-
-  // captain
-  const captain = new THREE.Group();
-  const bodyMat = new THREE.MeshPhongMaterial({ color: 0x2f4f7a, flatShading: true });
-  const skinMat = new THREE.MeshPhongMaterial({ color: 0xe6b48c, flatShading: true });
-  const hatMat = new THREE.MeshPhongMaterial({ color: 0x1d2b45, flatShading: true });
-  const kickerMat = new THREE.MeshPhongMaterial({ color: 0xffffff, flatShading: true });
-  const capBody = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.95, 7), bodyMat);
-  capBody.position.y = 0.5;
-  captain.add(capBody);
-  const capHead = new THREE.Mesh(new THREE.SphereGeometry(0.28, 9, 7), skinMat);
-  capHead.position.y = 1.22;
-  captain.add(capHead);
-  const capHat = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.16, 8), hatMat);
-  capHat.position.y = 1.45;
-  captain.add(capHat);
-  const capCrown = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 5, 0, TAU, 0, Math.PI / 2), hatMat);
-  capCrown.position.y = 1.5;
-  captain.add(capCrown);
-  const brim = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.3), hatMat);
-  brim.position.set(0, 1.42, 0.26);
-  captain.add(brim);
-  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.07, 4, 8), kickerMat);
-  scarf.rotation.x = Math.PI / 2;
-  scarf.position.y = 0.98;
-  captain.add(scarf);
-  const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.62, 5), bodyMat);
-  armL.position.set(0.36, 0.85, 0.02);
-  armL.rotation.z = -0.5;
-  captain.add(armL);
-  const armR = armL.clone();
-  armR.position.x = -0.36;
-  armR.rotation.z = 0.5;
-  captain.add(armR);
-  captain.position.set(0, 0.8, -1.6);
-  captain.scale.setScalar(1.06);
-  boat.add(captain);
-
-  // ------------------------------------------------------------- wake
-  const wake = (function () {
-    const N = 70;
-    const geo = new THREE.BufferGeometry();
-    const pos = new Float32Array(N * 3);
-    for (let i = 0; i < N; i++) pos[i * 3 + 1] = -999;
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.PointsMaterial({
-      size: 3.4, map: makeFoamTexture(), transparent: true, opacity: 0.62,
-      depthWrite: false, color: 0xffffff, sizeAttenuation: true,
-    });
-    const points = new THREE.Points(geo, mat);
-    points.frustumCulled = false;
-    points.renderOrder = 3;
-    scene.add(points);
-    const parts = [];
-    for (let i = 0; i < N; i++) parts.push({ life: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0 });
-    return { geo, parts, N, cursor: 0, acc: 0 };
-  })();
-
-  let elapsed = 0;
-  function emitWake(sternX, sternY, sternZ, fx, fz, side) {
-    const p = wake.parts[wake.cursor];
-    wake.cursor = (wake.cursor + 1) % wake.N;
-    p.life = rand(0.9, 1.6);
-    const px = -fz, pz = fx;
-    p.x = sternX + px * side * 0.9;
-    p.z = sternZ + pz * side * 0.9;
-    p.y = sternY + 0.15;
-    p.vx = px * side * rand(1.4, 3.0) - fx * 1.2;
-    p.vz = pz * side * rand(1.4, 3.0) - fz * 1.2;
-  }
-  function updateWake(dt) {
-    const pos = wake.geo.attributes.position.array;
-    for (let i = 0; i < wake.N; i++) {
-      const p = wake.parts[i];
-      if (p.life > 0) {
-        p.life -= dt;
-        p.x += p.vx * dt; p.z += p.vz * dt;
-        p.vx *= 0.985; p.vz *= 0.985;
-        p.y = wave(p.x, p.z, elapsed) + 0.2;
-        pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
-      } else {
-        pos[i * 3 + 1] = -999;
-      }
-    }
-    wake.geo.attributes.position.needsUpdate = true;
-  }
-
-  // ----------------------------------------------------------------- ship
-  const ship = {
-    x: 0, z: 0,
-    vx: 0, vz: 0,
-    angle: Math.PI, // heading
+  // ------------------------------------------------------------- view / cam
+  const view = {
+    x: 0, z: 0, y: 6,
+    angle: Math.PI,   // where the camera looks
     speed: 0,
-    maxSpeed: 17,
-    bob: 0,
+    maxSpeed: 17,     // km per second
+    height: 6,
+    distance: 0,      // km travelled
+    milestone: 0,
+    edgeWarned: false,
   };
-  const anchor = { x: 0, z: 0 };
+  let elapsed = 0;
 
-  const input = { boost: false };
   const keys = {};
-  let tilt = null;
+  const input = { boost: false };
 
-  // ---------------------------------------------------------------- UI
+  // ------------------------------------------------------------------- UI
   const el = {
     speed: $('speedNum'),
     speedBar: $('speedBar'),
@@ -674,6 +540,7 @@
     pause: $('pause'),
     pauseScore: $('pauseScore'),
     best: $('best'),
+    hint: $('hint'),
   };
   function toast(msg, ms) {
     el.toast.textContent = msg;
@@ -681,8 +548,17 @@
     clearTimeout(el.toast._t);
     el.toast._t = setTimeout(() => el.toast.classList.remove('show'), ms || 1600);
   }
+  function showHint(show) {
+    if (el.hint) el.hint.classList.toggle('hide', !show);
+  }
 
-  // ------------------------------------------------------------- joystick
+  let best = Number(localStorage.getItem('seaworld_best_dist_km') || 0);
+  function showBest() {
+    if (el.best) el.best.textContent = fmtKm(best);
+  }
+  showBest();
+
+  // --------------------------------------------------------------- joystick
   const pad = { active: false, id: null, cx: 0, cy: 0, dx: 0, dy: 0, radius: 56 };
   function padStart(e) {
     const t = e.changedTouches ? e.changedTouches[0] : e;
@@ -719,8 +595,8 @@
     el.knob.style.transform = 'translate(0px, 0px)';
   }
 
-  // --------------------------------------------------------------- audio
-  const audio = { ctx: null, master: null, engine: null, noise: null, on: true };
+  // ---------------------------------------------------------------- audio
+  const audio = { ctx: null, master: null, noise: null, gain: null, on: true };
   function initAudio() {
     if (audio.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -732,30 +608,15 @@
     master.connect(ctx.destination);
     audio.master = master;
 
-    const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.value = 52;
-    const osc2 = ctx.createOscillator();
-    osc2.type = 'triangle';
-    osc2.frequency.value = 78;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 340;
-    lp.Q.value = 4;
-    const g = ctx.createGain();
-    g.gain.value = 0;
-    osc.connect(lp); osc2.connect(lp); lp.connect(g); g.connect(master);
-    osc.start(); osc2.start();
-    audio.engine = { osc, osc2, lp, gain: g };
-
+    // waves: filtered noise, slowly breathed
     const len = ctx.sampleRate * 2;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = buf.getChannelData(0);
-    let lastNoise = 0;
+    let last = 0;
     for (let i = 0; i < len; i++) {
       const white = Math.random() * 2 - 1;
-      lastNoise = (lastNoise + 0.02 * white) / 1.02;
-      d[i] = lastNoise * 3.2;
+      last = (last + 0.02 * white) / 1.02;
+      d[i] = last * 3.2;
     }
     const src = ctx.createBufferSource();
     src.buffer = buf;
@@ -764,11 +625,11 @@
     bp.type = 'bandpass';
     bp.frequency.value = 520;
     bp.Q.value = 0.6;
-    const ng = ctx.createGain();
-    ng.gain.value = 0.16;
-    src.connect(bp); bp.connect(ng); ng.connect(master);
+    const g = ctx.createGain();
+    g.gain.value = 0.20;
+    src.connect(bp); bp.connect(g); g.connect(master);
     src.start();
-    audio.noise = { gain: ng, bp };
+    audio.noise = { gain: g, bp, src };
   }
   function toggleSound() {
     audio.on = !audio.on;
@@ -777,7 +638,8 @@
     toast(audio.on ? 'الصوت مفعّل' : 'الصوت مكتوم');
   }
 
-  // ------------------------------------------------------------- controls
+  // -------------------------------------------------------------- controls
+  let tilt = null;
   function setupControls() {
     el.pad.addEventListener('touchstart', (e) => { e.preventDefault(); padStart(e); }, { passive: false });
     el.pad.addEventListener('touchmove', (e) => { e.preventDefault(); padMove(e); }, { passive: false });
@@ -819,206 +681,62 @@
       } catch (err) { toast('هذا الجهاز لا يدعم المستشعر'); }
     });
 
-    $('startBtn').addEventListener('click', startGame);
+    $('startBtn').addEventListener('click', start);
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
-    document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
-    $('resumeBtn').addEventListener('click', resumeGame);
-    $('newBtn').addEventListener('click', () => { pauseGame(false); resetGame(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+    $('resumeBtn').addEventListener('click', resume);
+    $('newBtn').addEventListener('click', () => { pause(false); reset(); });
     $('soundBtn').addEventListener('click', toggleSound);
     $('pauseBtn').addEventListener('click', () => togglePause());
   }
 
   // ------------------------------------------------------------ game state
   let state = 'splash'; // splash | playing | paused
-  let best = Number(localStorage.getItem('seaworld_best_dist_km') || 0);
-  let distance = 0;          // km travelled
-  let milestone = 0;         // last announced milestone
-  let edgeWarned = false;
-  function showBest() {
-    if (el.best) el.best.textContent = fmtKm(best);
-  }
-  showBest();
+  let hintTimer = 0;
 
-  function startGame() {
+  function start() {
     el.splash.classList.add('hide');
     state = 'playing';
     initAudio();
     if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
-    toast('أبحر حيث تشاء — البحر كله لك 🌊', 2600);
+    showHint(true);
+    hintTimer = 6;
+    toast('ماء فقط، بمدى الشمس 🌊', 2600);
   }
-  function resetGame() {
-    ship.x = 0; ship.z = 0; ship.vx = ship.vz = 0; ship.speed = 0; ship.angle = Math.PI;
-    anchor.x = 0; anchor.z = 0;
-    distance = 0;
-    milestone = 0;
-    edgeWarned = false;
-    wake.parts.forEach((p) => { p.life = 0; });
+  function reset() {
+    view.x = 0; view.z = 0; view.y = 6; view.angle = Math.PI;
+    view.speed = 0; view.distance = 0; view.milestone = 0; view.edgeWarned = false;
+    camera.position.set(0, 6, 14);
     el.splash.classList.remove('hide');
     el.pause.classList.remove('show');
+    showHint(false);
     state = 'splash';
   }
-  function pauseGame(show) {
+  function pause(showOverlay) {
     if (state !== 'playing') return;
     state = 'paused';
-    el.pause.classList.add('show');
+    if (showOverlay !== false) el.pause.classList.add('show');
     if (el.pauseScore) {
-      const fromEdge = Math.max(0, SUN_RADIUS_KM - Math.hypot(ship.x, ship.z));
+      const toEdge = Math.max(0, SUN_RADIUS_KM - Math.hypot(view.x, view.z));
       el.pauseScore.innerHTML =
-        'قطعت <b style="color:#7ef0ff">' + fmtKm(distance) + '</b> · أقصى مسافة ' + fmtKm(best) +
-        '<br><span style="opacity:.75;font-size:12px">قطر العالم ' + fmtKm(SUN_DIAMETER_KM) +
-        ' (بحجم الشمس) · يبقى لك ' + fmtKm(fromEdge) + ' إلى الحدود</span>';
+        'تحركت <b style="color:#7ef0ff">' + fmtKm(view.distance) + '</b> · أقصى مسافة ' + fmtKm(best) +
+        '<br><span style="opacity:.75;font-size:12px">قطر الماء ' + fmtKm(SUN_DIAMETER_KM) +
+        ' (بحجم الشمس) · يبقى ' + fmtKm(toEdge) + ' إلى الحدود</span>';
     }
-    if (audio.engine) audio.engine.gain.gain.value = 0;
   }
-  function resumeGame() {
+  function resume() {
     if (state !== 'paused') return;
     state = 'playing';
     el.pause.classList.remove('show');
     if (audio.ctx) audio.ctx.resume();
   }
   function togglePause() {
-    if (state === 'playing') pauseGame();
-    else if (state === 'paused') resumeGame();
+    if (state === 'playing') pause();
+    else if (state === 'paused') resume();
   }
 
-  // ---------------------------------------------------------------- update
-  let hudT = 0;
-  const tmpV = new THREE.Vector3();
-  const camLook = new THREE.Vector3();
-
-  function update(dt, t) {
-    // ------- steering
-    let steer = 0, throttle = 0;
-    if (pad.active) {
-      steer = -pad.dx;
-      throttle = clamp(-pad.dy, 0, 1);
-    }
-    if (keys['arrowleft'] || keys['a']) steer -= 1;
-    if (keys['arrowright'] || keys['d']) steer += 1;
-    if (keys['arrowup'] || keys['w']) throttle = 1;
-    if (keys['arrowdown'] || keys['s']) throttle = -0.55;
-    if (tilt !== null) steer = clamp(steer + tilt * 1.4, -1, 1);
-
-    const boost = input.boost ? 1 : 0;
-    const targetSpeed = throttle * (ship.maxSpeed * (1 + boost * 0.7));
-    ship.speed = lerp(ship.speed, targetSpeed, 1 - Math.pow(0.02, dt));
-    if (throttle === 0) ship.speed = lerp(ship.speed, 0, 1 - Math.pow(0.28, dt));
-
-    const steerPower = 0.55 + Math.min(Math.abs(ship.speed) / ship.maxSpeed, 1.2) * 1.45;
-    ship.angle += steer * steerPower * dt * (ship.speed < -0.4 ? -1 : 1);
-
-    const bankTarget = steer * (0.10 + Math.min(Math.abs(ship.speed) / ship.maxSpeed, 1) * 0.22);
-    boat.rotation.z = lerp(boat.rotation.z, bankTarget, 1 - Math.pow(0.02, dt));
-
-    // ------- position
-    const fx = Math.sin(ship.angle), fz = Math.cos(ship.angle);
-    const step = ship.speed * dt;
-    ship.x += fx * step;
-    ship.z += fz * step;
-    // circular boundary: the sailable ocean is a disc the size of the Sun
-    const r = Math.hypot(ship.x, ship.z);
-    if (r > SUN_RADIUS_KM) {
-      const k = SUN_RADIUS_KM / r;
-      ship.x *= k;
-      ship.z *= k;
-      ship.speed *= 0.4;
-      if (!edgeWarned) {
-        edgeWarned = true;
-        toast('وصلت إلى حدود العالم — بحجم الشمس ☀️', 3000);
-      }
-    } else if (r < SUN_RADIUS_KM - 20000) {
-      edgeWarned = false;
-    }
-    distance += Math.abs(step);
-
-    // ------- pass over the waves
-    const wy = wave(ship.x, ship.z, t);
-    ship.bob = lerp(ship.bob, wy, 1 - Math.pow(0.05, dt));
-    boat.position.set(ship.x, ship.bob * 0.85 + 0.05, ship.z);
-    boat.rotation.y = ship.angle;
-    boat.rotation.x = Math.sin(t * 1.3 + 0.4) * 0.025 + ship.speed * 0.0016;
-
-    sail.scale.z = 1 + Math.sin(t * 6) * 0.06 + Math.sin(t * 2.3) * 0.06;
-    sail.rotation.y = Math.PI / 2 + 0.5 + Math.sin(t * 3.1) * 0.06;
-    flag.rotation.y = Math.sin(t * 8) * 0.35;
-    flag.rotation.z = Math.sin(t * 7.2) * 0.18;
-
-    captain.rotation.y = Math.sin(t * 0.9) * 0.18 + steer * 0.3;
-    capHead.rotation.z = Math.sin(t * 1.6) * 0.05;
-
-    // ------- wake
-    if (Math.abs(ship.speed) > 1.2) {
-      wake.acc += dt * Math.min(Math.abs(ship.speed) * 2.4, 42);
-      const sternX = ship.x - fx * 3.2, sternZ = ship.z - fz * 3.2;
-      while (wake.acc >= 1) {
-        wake.acc -= 1;
-        emitWake(sternX, ship.bob, sternZ, fx, fz, Math.random() < 0.5 ? -1 : 1);
-      }
-    }
-    updateWake(dt);
-
-    // ------- the endless sea follows the boat
-    wrapTile();
-    updateSea(t);
-    foam.position.set(sea.position.x, 0, sea.position.z);
-    foam.rotation.y = Math.sin(t * 0.05) * 0.04;
-    foamMat.opacity = 0.55 + Math.sin(t * 1.7) * 0.12;
-
-    // ------- chase camera
-    const back = 9.2 + Math.abs(ship.speed) * 0.16;
-    const up = 4.6 + Math.abs(ship.speed) * 0.045;
-    tmpV.set(ship.x - fx * back, up + ship.bob * 0.4, ship.z - fz * back);
-    camera.position.lerp(tmpV, 1 - Math.pow(0.0015, dt));
-    camera.position.y = lerp(camera.position.y, tmpV.y, 1 - Math.pow(0.002, dt));
-    camLook.set(ship.x + fx * 9, 1.9 + ship.bob * 0.3, ship.z + fz * 9);
-    camera.lookAt(camLook);
-    camera.fov = lerp(camera.fov, 62 + Math.min(Math.abs(ship.speed) / ship.maxSpeed, 1.4) * 10, 1 - Math.pow(0.08, dt));
-    camera.updateProjectionMatrix();
-    sky.position.set(camera.position.x, 0, camera.position.z);
-    sunHalo.position.copy(sky.position).add(
-      new THREE.Vector3().copy(sun.position).normalize().multiplyScalar(620)
-    );
-
-    // ------- engine sound
-    if (audio.engine) {
-      const sp01 = Math.min(Math.abs(ship.speed) / ship.maxSpeed, 1.4);
-      audio.engine.gain.gain.value = lerp(audio.engine.gain.gain.value, 0.05 + sp01 * 0.13, dt * 4);
-      audio.engine.osc.frequency.value = 46 + sp01 * 50;
-      audio.engine.osc2.frequency.value = 68 + sp01 * 72;
-      audio.engine.lp.frequency.value = 280 + sp01 * 700;
-      audio.noise.gain.gain.value = 0.10 + sp01 * 0.12;
-    }
-
-    // ------- HUD
-    hudT += dt;
-    if (hudT > 0.1) {
-      hudT = 0;
-      // 1 unit = 1 km, ship.maxSpeed = 17 km/s -> show km/s like a comet
-      el.speed.textContent = Math.round(Math.abs(ship.speed)).toLocaleString('en-US');
-      el.speedBar.style.width = Math.min(100, (Math.abs(ship.speed) / (ship.maxSpeed * 1.7)) * 100) + '%';
-      anchor.x = lerp(anchor.x, ship.x, 0.12);
-      anchor.z = lerp(anchor.z, ship.z, 0.12);
-      const km = Math.round(distance);
-      el.dist.textContent = km >= 1e6 ? (km / 1e6).toFixed(2) + ' مليون' : km.toLocaleString('en-US');
-      if (distance > best) {
-        best = distance;
-        localStorage.setItem('seaworld_best_dist_km', String(Math.round(best)));
-        showBest();
-      }
-      if (distance >= (milestone + 1) * MILESTONE_KM) {
-        milestone = Math.floor(distance / MILESTONE_KM);
-        const pct = ((distance / SUN_CIRCUM_KM) * 100).toFixed(1);
-        toast(fmtKm(milestone * MILESTONE_KM) + ' — ' + pct + '% من محيط الشمس', 2200);
-      }
-      const heading = Math.atan2(Math.sin(ship.angle), -Math.cos(ship.angle));
-      el.dial.style.setProperty('--rot', `${(-heading * 180) / Math.PI}deg`);
-    }
-
-    drawMap(t);
-  }
-
-  // --------------------------------------------------------------- minimap
+  // ---------------------------------------------------------------- minimap
   const mapCanvas = $('map');
   const mctx = mapCanvas.getContext('2d');
   function drawMap(t) {
@@ -1031,7 +749,6 @@
     mctx.clip('evenodd');
     mctx.fillStyle = 'rgba(8,45,70,0.72)';
     mctx.fillRect(0, 0, W, H);
-    // drifting swell lines: nothing but water
     mctx.strokeStyle = 'rgba(130,220,255,0.10)';
     mctx.lineWidth = 1.5;
     for (let i = 0; i < 7; i++) {
@@ -1044,7 +761,6 @@
       mctx.stroke();
     }
     mctx.restore();
-    // boat arrow, always centred and pointing up
     mctx.save();
     mctx.translate(W / 2, H / 2);
     mctx.fillStyle = '#7ef0ff';
@@ -1060,7 +776,111 @@
     mctx.stroke();
   }
 
-  // ------------------------------------------------------------------ loop
+  // ----------------------------------------------------------------- update
+  let hudT = 0;
+  function update(dt, t) {
+    // steering
+    let steer = 0, throttle = 0;
+    if (pad.active) {
+      steer = -pad.dx;
+      throttle = clamp(-pad.dy, 0, 1);
+    }
+    if (keys['arrowleft'] || keys['a']) steer -= 1;
+    if (keys['arrowright'] || keys['d']) steer += 1;
+    if (keys['arrowup'] || keys['w']) throttle = 1;
+    if (keys['arrowdown'] || keys['s']) throttle = -0.55;
+    if (tilt !== null) steer = clamp(steer + tilt * 1.4, -1, 1);
+
+    const boost = input.boost ? 1 : 0;
+    const target = throttle * (view.maxSpeed * (1 + boost * 0.7));
+    view.speed = lerp(view.speed, target, 1 - Math.pow(0.02, dt));
+    if (throttle === 0) view.speed = lerp(view.speed, 0, 1 - Math.pow(0.28, dt));
+
+    const steerPower = 0.55 + Math.min(Math.abs(view.speed) / view.maxSpeed, 1.2) * 1.45;
+    view.angle += steer * steerPower * dt * (view.speed < -0.4 ? -1 : 1);
+
+    // move the viewpoint (it is the camera that roams, nothing else exists)
+    const fx = Math.sin(view.angle), fz = Math.cos(view.angle);
+    const step = view.speed * dt;
+    view.x += fx * step;
+    view.z += fz * step;
+    view.distance += Math.abs(step);
+
+    // boundary of the sun-sized ocean
+    const r = Math.hypot(view.x, view.z);
+    if (r > SUN_RADIUS_KM) {
+      const k = SUN_RADIUS_KM / r;
+      view.x *= k; view.z *= k; view.speed *= 0.4;
+      if (!view.edgeWarned) {
+        view.edgeWarned = true;
+        toast('حدود الماء — بعرض الشمس ☀️', 3000);
+      }
+    } else if (r < SUN_RADIUS_KM - 20000) {
+      view.edgeWarned = false;
+    }
+
+    // keep the water patch centred under the camera so it never ends
+    sea.position.x = Math.round(view.x / 25) * 25;
+    sea.position.z = Math.round(view.z / 25) * 25;
+    updateSea(t);
+    foam.position.set(sea.position.x, 0, sea.position.z);
+    foam.rotation.y = Math.sin(t * 0.05) * 0.04;
+    foamMat.opacity = 0.55 + Math.sin(t * 1.7) * 0.12;
+
+    // eye glides just above the swell, looking into the distance
+    const targetY = view.height + wave(view.x, view.z, t) * 0.9;
+    view.y = lerp(view.y, targetY, 1 - Math.pow(0.02, dt));
+    camera.position.set(view.x, view.y, view.z);
+    camera.lookAt(
+      view.x + fx * 60,
+      view.y - 2.2 + Math.sin(t * 0.7) * 0.3,
+      view.z + fz * 60
+    );
+    camera.fov = lerp(camera.fov, 62 + Math.min(Math.abs(view.speed) / view.maxSpeed, 1.4) * 8, 1 - Math.pow(0.08, dt));
+    camera.updateProjectionMatrix();
+
+    sky.position.set(camera.position.x, 0, camera.position.z);
+    sunHalo.position.copy(sky.position).add(
+      new THREE.Vector3().copy(sun.position).normalize().multiplyScalar(620)
+    );
+
+    // waves get louder with speed
+    if (audio.noise) {
+      const s01 = Math.min(Math.abs(view.speed) / view.maxSpeed, 1.4);
+      audio.noise.gain.gain.value = 0.16 + s01 * 0.14;
+      audio.noise.bp.frequency.value = 420 + s01 * 380;
+    }
+
+    // ---- HUD
+    hudT += dt;
+    if (hudT > 0.1) {
+      hudT = 0;
+      el.speed.textContent = Math.round(Math.abs(view.speed)).toLocaleString('en-US');
+      el.speedBar.style.width = Math.min(100, (Math.abs(view.speed) / (view.maxSpeed * 1.7)) * 100) + '%';
+      const km = Math.round(view.distance);
+      el.dist.textContent = km >= 1e6 ? (km / 1e6).toFixed(2) + ' مليون' : km.toLocaleString('en-US');
+      if (view.distance > best) {
+        best = view.distance;
+        localStorage.setItem('seaworld_best_dist_km', String(Math.round(best)));
+        showBest();
+      }
+      if (view.distance >= (view.milestone + 1) * MILESTONE_KM) {
+        view.milestone = Math.floor(view.distance / MILESTONE_KM);
+        const pct = ((view.distance / SUN_CIRCUM_KM) * 100).toFixed(1);
+        toast(fmtKm(view.milestone * MILESTONE_KM) + ' — ' + pct + '% من محيط الشمس', 2200);
+      }
+      const heading = Math.atan2(Math.sin(view.angle), -Math.cos(view.angle));
+      el.dial.style.setProperty('--rot', `${(-heading * 180) / Math.PI}deg`);
+    }
+
+    if (hintTimer > 0) {
+      hintTimer -= dt;
+      if (hintTimer <= 0) showHint(false);
+    }
+    drawMap(t);
+  }
+
+  // ------------------------------------------------------------------- loop
   let last = performance.now();
   let perfAcc = 0, perfFrames = 0, perfGood = 0;
   function monitorPerf(dt) {
@@ -1083,21 +903,24 @@
       }
     } else perfGood = 0;
   }
+  function idleCamera(t) {
+    // slow drift on the title screen: just water moving by
+    camera.position.set(Math.sin(t * 0.05) * 4, 5.5 + Math.sin(t * 0.4) * 0.6, 12 + Math.cos(t * 0.06) * 4);
+    camera.lookAt(Math.sin(t * 0.05) * 8, 1.4, -40);
+  }
   function frame(now) {
     requestAnimationFrame(frame);
     let dt = (now - last) / 1000;
     last = now;
     if (dt > 0.1) dt = 0.1;
     if (state !== 'playing') {
-      // keep the ocean alive on the title / pause screens
-      elapsed += dt * 0.35;
-      wrapTile();
+      elapsed += dt * 0.5;
+      const px = Math.sin(elapsed * 0.05) * 4, pz = 12 + Math.cos(elapsed * 0.06) * 4;
+      sea.position.x = Math.round(px / 25) * 25;
+      sea.position.z = Math.round(pz / 25) * 25;
       updateSea(elapsed);
       foam.position.set(sea.position.x, 0, sea.position.z);
-      boat.position.set(ship.x, Math.sin(elapsed * 1.2) * 0.2, ship.z);
-      boat.rotation.y = ship.angle + Math.sin(elapsed * 0.25) * 0.06;
-      camera.position.set(ship.x - Math.sin(ship.angle) * 11, 6.2, ship.z - Math.cos(ship.angle) * 11);
-      camera.lookAt(ship.x, 2.2, ship.z + 4);
+      idleCamera(elapsed);
       sky.position.set(camera.position.x, 0, camera.position.z);
       drawMap(elapsed);
       renderer.render(scene, camera);
@@ -1109,7 +932,7 @@
     renderer.render(scene, camera);
   }
 
-  // --------------------------------------------------------------- resize
+  // ---------------------------------------------------------------- resize
   function onResize() {
     const w = window.innerWidth, h = window.innerHeight;
     camera.aspect = w / h;
@@ -1121,16 +944,15 @@
     map.width = map.height = Math.round(cssSize * Math.min(window.devicePixelRatio || 1, 2));
   }
 
-  // ----------------------------------------------------------------- boot
+  // ------------------------------------------------------------------ boot
   setupControls();
   onResize();
-  wrapTile();
+  sea.position.set(0, 0, 0);
   updateSea(0);
   drawMap(0);
   requestAnimationFrame(frame);
 
-  // small debug handle (handy on phones / for tinkering)
-  window.SeaWorld = { ship, scene, camera, renderer, resetGame };
+  window.SeaWorld = { view, scene, camera, renderer, reset };
 })();
 
 </script>
