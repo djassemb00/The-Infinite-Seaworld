@@ -143,6 +143,15 @@
   }
   .tool.on{ background:rgba(126,240,255,.24); border-color:rgba(126,240,255,.7); }
 
+  /* camera hint: shown until the first drag */
+  #camHint{
+    position:absolute; left:50%; bottom:calc(env(safe-area-inset-bottom, 0px) + 78px);
+    transform:translateX(-50%); padding:6px 12px; border-radius:999px;
+    font-size:10px; font-weight:800; letter-spacing:.2px; white-space:nowrap;
+    background:rgba(3,28,45,.55); border:1px solid rgba(150,232,255,.28);
+    color:#cdf6ff; opacity:.9; transition:opacity .4s ease; pointer-events:none;
+  }
+  #camHint.hide{ opacity:0; }
   #hint{
     position:absolute; top:50%; left:50%; transform:translate(-50%, -50%);
     text-align:center; font-size:12px; font-weight:700; line-height:1.9;
@@ -309,6 +318,7 @@
     <div class="tool" id="soundBtn" title="الصوت">🔊</div>
     <div class="tool" id="gyro" title="إمالة الهاتف">📱</div>
     <div class="tool" id="diveBtn" title="غوص / صعود">🤿</div>
+    <div class="tool" id="recenterBtn" title="إعادة الكاميرا">🎯</div>
   </div>
 
   <!-- minimap -->
@@ -333,6 +343,7 @@
     <div class="vbtn down" id="descendBtn"><span>▼</span><small>غوص</small></div>
   </div>
 
+  <div id="camHint">🖐️ اسحب لتدوير الكاميرا · 📌 إصبعان/عجلة للتكبير · 🎯 إعادة التوجيه</div>
   <div id="hint" class="hide">
     عصا التحكم للتوجيه والإبحار<br>
     <span class="k">⚡</span> تعزيز · <span class="k">⏸</span> إيقاف · <span class="k">📱</span> إمالة
@@ -349,13 +360,14 @@
 
 <!-- start screen -->
 <div id="splash" class="overlay">
-  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v9</span></div>
+  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v10</span></div>
   <h1>عالم البحار<br>اللانهائي<span>INFINITE SEAWORLD</span></h1>
   <p class="sub">بحر بمقياس <b>1:1 حقيقي</b> — كل وحدة = متر واحد: الموج 1–2 م، عينك على 1.8 م، وعرض الماء 1,392,700 كم. زر <b>🤿</b> يغمرك تحت السطح.</p>
   <div class="keys">
     <div class="key">🕹️ عصا التحكم — تحريك النظر</div>
     <div class="key">⚡ تعزيز الحركة</div>
     <div class="key">⌨️ WASD / الأسهم · F للغوص</div>
+    <div class="key">🖐️ اسحب بالماوس أو الإصبع — حرّك الكاميرا · عجلة/إصبعان للتقريب · Q/E للدوران</div>
     <div class="key">📱 إمالة الهاتف</div>
     <div class="key">🤿 غوص — ▲ صعود · ▼ غوص · العصا للتوجيه</div>
     <div class="key">📏 مقاييس حقيقية: عين 1.8 م · موجة 1–2 م · عمق حتى 100,000 كم</div>
@@ -374,7 +386,7 @@
   </div>
 </div>
 
-<div class="credit">مقياس حقيقي 1:1 · 1 وحدة = 1 متر · بحجم الشمس — <span id="ver">v9</span></div>
+<div class="credit">مقياس حقيقي 1:1 · 1 وحدة = 1 متر · بحجم الشمس — <span id="ver">v10</span></div>
 
 <script src="vendor/three.min.js?v=wateronly"></script>
 <script src="game.js?v=wateronly"></script>
