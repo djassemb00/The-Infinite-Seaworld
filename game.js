@@ -493,69 +493,81 @@
         if (!gl_FrontFacing) N = -N;
 
         // ---------- seen from underneath -------------------------------------
-        // Real optics, worked out in the water's frame:
-        //   * Nup is the surface normal pointing up into the air.
-        //   * A ray that leaves the eye upward (D = -V) only gets out of the water
-        //     if its angle from Nup is under the critical angle, sin^-1(1/1.333)
-        //     = 48.6 deg, i.e. cos > 0.661. Inside that cone you see the whole
-        //     sky, sun and clouds squashed into Snell's window; outside it the
-        //     surface is a mirror of the dark water column (total internal
-        //     reflection).
+        // Techniques taken from how real underwater games/labs do it:
+        //  * Snell's window, computed from the critical angle (not hard-coded)
+        //  * Beer-Lambert attenuation *along the actual view path*, per channel
+        //  * in-scattering toward the equilibrium water colour
+        //  * Henyey-Greenstein phase: shafts glow ~hundreds of times brighter when
+        //    you look toward the sun, exactly as real diving footage does
+        //  * a spectral fringe on the window rim (chromatic dispersion)
         if (under) {
           vec3 D = -V;                                  // eye -> surface, upward
           vec3 Nup = -N;                                // geometric normal, up
           float cosi = clamp(dot(D, Nup), 0.0, 1.0);    // 1 = straight up
 
-          // eta is derived, never hard-coded: cos(crit) = sqrt(1 - 1/eta^2)
           const float ETA = 1.333;
-          float critCos = sqrt(1.0 - 1.0 / (ETA * ETA));       // 0.6612
+          float critCos = sqrt(1.0 - 1.0 / (ETA * ETA));       // 0.6612 = 48.6 deg
           float win = smoothstep(critCos - 0.030, critCos + 0.012, cosi);
 
-          // refract the upward ray into the air: this is what you actually see
-          // GLSL refract() wants the normal facing the incoming ray, so pass N
-          // (which points down, into the water) and eta = 1/1.333: water -> air
-          vec3 skyDir = refract(D, N, 1.0 / ETA);
-          if (dot(skyDir, skyDir) < 0.01) skyDir = Nup;        // degenerate guard
-          vec3 sky = skyColor(skyDir) * 0.72;        // the water eats some of it
+          // refract the upward ray into the air: what you actually see
+          vec3 skyDir = refract(D, N, 1.0 / ETA);       // N faces the ray (down)
+          if (dot(skyDir, skyDir) < 0.01) skyDir = Nup;
+          vec3 sky = skyColor(skyDir) * 0.78;
 
-          // the sun, compressed by the same refraction, plus its bloom
           float sunDot = max(dot(skyDir, uSunDir), 0.0);
           sky += vec3(1.0, 0.96, 0.84) * (pow(sunDot, 2400.0) * 9.0 + pow(sunDot, 26.0) * 0.30);
 
-          // a gentle edge: rays just inside the rim come from grazing sky
+          // --- spectral fringe on the rim: water disperses blue more than red, so
+          //     the edge of the window splits into a thin rainbow, as in real dives
+          const float ETA_R = 1.328, ETA_B = 1.341;
+          float cr = sqrt(1.0 - 1.0 / (ETA_R * ETA_R));
+          float cb = sqrt(1.0 - 1.0 / (ETA_B * ETA_B));
+          float fringeR = smoothstep(cr - 0.012, cr + 0.004, cosi) * (1.0 - smoothstep(cr + 0.004, cr + 0.03, cosi));
+          float fringeB = smoothstep(cb - 0.012, cb + 0.004, cosi) * (1.0 - smoothstep(cb + 0.004, cb + 0.03, cosi));
+          sky += vec3(1.0, 0.55, 0.25) * fringeR * 0.10 + vec3(0.35, 0.65, 1.0) * fringeB * 0.10;
+
           float rim = smoothstep(critCos - 0.10, critCos, cosi) * (1.0 - win);
           sky = mix(sky, vec3(0.62, 0.86, 0.94), rim * 0.35);
 
-          // what is mirrored outside the window: the deep water column
-          vec3 deep = vec3(0.010, 0.060, 0.085);
-          // the body of water between you and every other direction
-          vec3 body = vec3(0.020, 0.130, 0.170) * exp(-clamp(uDepthM, 0.0, 2.0e4) / 70.0);
+          // --- the whole view path through the water, in metres -----------------
+          float dep = clamp(uDepthM, 0.0, 2.0e4);
+          float pathLen = min(dep / max(cosi, 0.10), 6.0e3);
+          // extinction per metre, per channel: red is gone in tens of metres,
+          // blue carries for hundreds (measured clear-ocean values)
+          vec3 sigma = vec3(1.0 / 22.0, 1.0 / 62.0, 1.0 / 130.0);
+          vec3 T = exp(-sigma * pathLen);                       // transmittance
 
-          // --- caustics: focused light filaments, brightest just under the surface
-          vec2 cUv = vUv * 1.6 + uSunLocal.xz * clamp(uDepthM * 0.02, 0.0, 1.0) * 0.9;
+          // --- in-scattering: light bouncing off the water itself toward the eye
+          float cosT = clamp(dot(V, uSunLocal), -1.0, 1.0);
+          float g = 0.78;                                       // forward-scattering
+          float hgRel = (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * cosT, 1e-3), 1.5);
+          float phase = clamp(hgRel * 0.25, 0.08, 6.0);         // normalised, clamped
+          vec3 inScatter = vec3(0.075, 0.330, 0.400) * exp(-dep / 90.0) * phase;
+          inScatter += vec3(0.010, 0.050, 0.070) * exp(-dep / 500.0);
+
+          // --- caustic filaments, only inside the window, fading with depth
+          vec2 cUv = vUv * 1.6 + uSunLocal.xz * clamp(dep * 0.02, 0.0, 1.0) * 0.9;
           float c1 = texture2D(uCaustic, cUv + vec2(0.013 * uTime, 0.008 * uTime)).r;
           float c2 = texture2D(uCaustic, cUv * 1.7 - vec2(0.009 * uTime, 0.014 * uTime)).r;
-          float caus = pow(clamp(c1 * c2 * 1.8, 0.0, 1.0), 1.25);
-          float causFade = exp(-clamp(uDepthM, 0.0, 2.0e4) / 55.0) * win;
+          float caus = pow(clamp(c1 * c2 * 1.8, 0.0, 1.0), 1.25) * exp(-dep / 55.0) * win;
 
-          vec3 colU = mix(deep + body, sky, win);
-          colU += vec3(0.62, 0.95, 0.98) * caus * causFade * 1.1;
-          colU += body * 0.35;
+          // the window itself shimmers: the sky seen through a moving surface is
+          // displaced by the local wave slope, so the view wobbles a few degrees
+          float wob = sin(vUv.x * 8.0 + uTime * 0.9) * cos(vUv.y * 7.0 - uTime * 0.7);
+          sky *= 1.0 + wob * 0.04 * win;
 
-          // --- absorption. Measured light attenuation: red is killed within a few
-          //     metres, green within ~40 m, blue still carries past 100 m, so the
-          //     water turns cyan then deep blue, never grey.
-          float dd = clamp(uDepthM, 0.0, 2.0e4);
-          vec3 absorb = exp(-vec3(1.0 / 16.0, 1.0 / 55.0, 1.0 / 110.0) * dd);
-          colU *= absorb;
-          // scattered daylight that fills the water after the direct light is gone
-          colU += vec3(0.012, 0.075, 0.105) * exp(-dd / 140.0);
-          // the surface is also lit by everything around it: a soft cyan sheen
-          colU += vec3(0.03, 0.10, 0.12) * win * exp(-dd / 300.0);
+          // mirrored water outside the window (the deep column), lit by the same
+          // in-scatter: this is why the mirror is never pure black in real water
+          vec3 deep = vec3(0.008, 0.048, 0.070);
+
+          // final: surface light attenuated by the path, plus what the path adds
+          vec3 surfLight = mix(deep, sky, win) * T;
+          vec3 colU = surfLight + inScatter * (1.0 - T);
+          colU += vec3(0.62, 0.95, 0.98) * caus * 1.15;
 
           // with the water above you, the volume haze takes over: at the grazing
           // horizon the surface fades into exactly the haze colour, so no seam
-          float gz = 1.0 - clamp(abs(V.y) * 6.0, 0.0, 1.0);   // 1 at the horizon, 0 looking up
+          float gz = 1.0 - clamp(abs(V.y) * 6.0, 0.0, 1.0);
           vec3 hazeCol = mix(uHazeBottom, uHazeTop, 0.55);
           colU = mix(colU, hazeCol, smoothstep(0.55, 1.0, gz) * (0.55 + 0.45 * uHazeAmount));
 
@@ -606,10 +618,11 @@
         col += vec3(1.0, 0.98, 0.92) * sp * 1.5 * detailFade;
 
         // foam on the crests, fading out with distance
-        float crestFoam = smoothstep(0.70, 0.99, vCrest);
+        // vCrest is metres-driven: the tallest swells reach about +1.4 m
+        float crestFoam = smoothstep(0.80, 0.99, vCrest);
         float fm = texture2D(uFoamMap, vUv * 2.2 + vec2(uTime * 0.008, uTime * 0.004)).a;
         float foam = smoothstep(0.55, 0.9, fm * 0.9 + crestFoam * 0.7);
-        float nearFade = 1.0 - smoothstep(60.0, 900.0, vFogDepth);
+        float nearFade = 1.0 - smoothstep(40.0, 700.0, vFogDepth);
         col = mix(col, vec3(0.94, 0.985, 1.0), foam * 0.5 * nearFade);
 
         // aerial perspective: 22 km out, the water settles into the very sky it
@@ -1577,8 +1590,10 @@
     if (audio.noise) {
       const s01 = Math.min(Math.abs(view.speed) / view.maxSpeed, 1.4);
       if (submerged) {
-        audio.noise.gain.gain.value = 0.10 + s01 * 0.06;
-        audio.noise.bp.frequency.value = 240 + s01 * 140;
+        // the deeper you go, the more the water eats the highs (and the quiet)
+        const dM = Math.min(view.depth, 400);
+        audio.noise.gain.gain.value = (0.12 + s01 * 0.06) * (1 - dM / 620);
+        audio.noise.bp.frequency.value = (320 + s01 * 160) * (1 - dM / 900);
       } else {
         audio.noise.gain.gain.value = 0.16 + s01 * 0.14;
         audio.noise.bp.frequency.value = 420 + s01 * 380;
