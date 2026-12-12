@@ -156,6 +156,29 @@
   }
 
   /* ------------------------------------------------------------ underwater */
+  #diveCtrl{
+    position:absolute; right:20px;
+    bottom:calc(env(safe-area-inset-bottom, 0px) + 150px);
+    display:none; flex-direction:column; gap:10px; align-items:center;
+    pointer-events:none;
+  }
+  #diveCtrl.on{ display:flex; }
+  .vbtn{
+    width:64px; height:64px; border-radius:50%; pointer-events:auto; touch-action:none;
+    display:grid; place-items:center; gap:0; line-height:1;
+    color:#eafcff; font-weight:900;
+    border:1px solid rgba(140,240,255,.42);
+    background:radial-gradient(circle at 40% 30%, rgba(120,230,255,.28), rgba(3,32,50,.6));
+    box-shadow:0 6px 18px rgba(0,20,35,.35), inset 0 1px 0 rgba(255,255,255,.18);
+    backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    transition:transform .1s ease, box-shadow .12s ease, background .12s ease;
+  }
+  .vbtn span{ font-size:22px; }
+  .vbtn small{ font-size:9px; font-weight:800; opacity:.75; }
+  .vbtn.on{ transform:scale(.93); background:radial-gradient(circle at 40% 30%, rgba(160,245,255,.55), rgba(4,50,74,.7)); box-shadow:0 0 24px rgba(126,240,255,.6); }
+  .vbtn.up{ border-color:rgba(255,235,160,.5); }
+  .vbtn.up.on{ box-shadow:0 0 26px rgba(255,224,120,.7); }
+
   #depthBox{
     position:absolute; left:50%; bottom:calc(env(safe-area-inset-bottom, 0px) + 26px);
     transform:translateX(-50%); text-align:center; padding:8px 16px 9px;
@@ -171,6 +194,14 @@
   #depthBox .dHint{ font-size:9px; opacity:.55; margin-top:2px; }
   #pad.dive{ background:radial-gradient(circle at 50% 45%, rgba(126,240,255,.30), rgba(2,26,44,.55) 68%); border-color:rgba(126,240,255,.6); }
   .tool.on{ background:rgba(126,240,255,.24); border-color:rgba(126,240,255,.7); }
+
+  /* water surge when the eye crosses the surface */
+  #surge{
+    position:fixed; inset:0; z-index:8; pointer-events:none; opacity:0;
+    background:radial-gradient(120% 90% at 50% 50%, rgba(210,250,255,.85), rgba(90,190,235,.65) 55%, rgba(20,90,130,.75));
+    transition:opacity .18s ease-out;
+  }
+  #surge.go{ opacity:1; transition:none; }
 
   #toast{
     position:absolute; top:calc(env(safe-area-inset-top, 0px) + 128px); left:50%; transform:translate(-50%, 0) scale(.94);
@@ -248,6 +279,7 @@
 </head>
 <body>
 <canvas id="scene"></canvas>
+<div id="surge"></div>
 
 <div id="hud">
   <!-- speed -->
@@ -292,7 +324,13 @@
   </div>
 
   <!-- boost -->
-  <div id="boostBtn">⚡<small>تعزيز</small></div>
+  <div id="boostBtn">⚡<small id="boostLabel">تعزيز</small></div>
+
+  <!-- dive: vertical control, only shown underwater -->
+  <div id="diveCtrl">
+    <div class="vbtn up" id="ascendBtn"><span>▲</span><small>صعود</small></div>
+    <div class="vbtn down" id="descendBtn"><span>▼</span><small>غوص</small></div>
+  </div>
 
   <div id="hint" class="hide">
     عصا التحكم للتوجيه والإبحار<br>
@@ -302,14 +340,14 @@
   <div id="depthBox">
     <div class="dLabel">العمق</div>
     <div class="dVal"><span id="depthNum">0</span><small>م</small></div>
-    <div class="dHint">اسحب لأعلى للصعود · ⚡ تعزيز</div>
+    <div class="dHint">◀ ▶ توجيه · ▲ صعود · ▼ غوص · ⚡ سباحة</div>
   </div>
   <div id="toast"></div>
 </div>
 
 <!-- start screen -->
 <div id="splash" class="overlay">
-  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v6</span></div>
+  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v7</span></div>
   <h1>عالم البحار<br>اللانهائي<span>INFINITE SEAWORLD</span></h1>
   <p class="sub">بحر بحجم الشمس بسطح واقعي — وانزل تحته: زر <b>🤿</b> يغمرك في الماء، حيث أشعة الشمس والفقاعات والضباب الأزرق.</p>
   <div class="keys">
@@ -317,7 +355,7 @@
     <div class="key">⚡ تعزيز الحركة</div>
     <div class="key">⌨️ WASD / الأسهم · F للغوص</div>
     <div class="key">📱 إمالة الهاتف</div>
-    <div class="key">🤿 غوص — العصا أعلى تصعد، أسفل تغوص</div>
+    <div class="key">🤿 غوص — ▲ صعود · ▼ غوص · العصا للتوجيه</div>
   </div>
   <button class="btn" id="startBtn">انظر إلى الماء</button>
   <div class="best">أقصى مسافة: <b id="best">0 كم</b></div>
@@ -333,7 +371,7 @@
   </div>
 </div>
 
-<div class="credit">ماء فقط · بقطر 1,392,700 كم · بحجم الشمس — <span id="ver">v6</span></div>
+<div class="credit">ماء فقط · بقطر 1,392,700 كم · بحجم الشمس — <span id="ver">v7</span></div>
 
 <script src="vendor/three.min.js?v=wateronly"></script>
 <script src="game.js?v=wateronly"></script>

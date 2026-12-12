@@ -601,7 +601,7 @@
   let elapsed = 0;
 
   const keys = {};
-  const input = { boost: false };
+  const input = { boost: false, ascend: 0 };
 
   // ------------------------------------------------------------------- UI
   const el = {
@@ -621,6 +621,10 @@
     depthBox: $('depthBox'),
     depthNum: $('depthNum'),
     diveBtn: $('diveBtn'),
+    diveCtrl: $('diveCtrl'),
+    boostLabel: $('boostLabel'),
+    ascendBtn: $('ascendBtn'),
+    descendBtn: $('descendBtn'),
   };
   function toast(msg, ms) {
     el.toast.textContent = msg;
@@ -764,6 +768,28 @@
 
     $('diveBtn').addEventListener('click', () => toggleDive());
 
+    // big vertical buttons: hold to rise / sink while swimming
+    const pressV = (btn, dir) => {
+      const down = (e) => {
+        if (e) e.preventDefault();
+        input.ascend = dir;
+        btn.classList.add('on');
+      };
+      const up = (e) => {
+        if (e) e.preventDefault();
+        input.ascend = 0;
+        btn.classList.remove('on');
+      };
+      btn.addEventListener('touchstart', down, { passive: false });
+      btn.addEventListener('touchend', up, { passive: false });
+      btn.addEventListener('touchcancel', up);
+      btn.addEventListener('mousedown', down);
+      window.addEventListener('mouseup', up);
+      return { down, up };
+    };
+    pressV(el.ascendBtn, 1);
+    pressV(el.descendBtn, -1);
+
     $('startBtn').addEventListener('click', start);
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
@@ -783,13 +809,24 @@
     if (el.depthBox) el.depthBox.classList.toggle('on', on);
     if (el.diveBtn) el.diveBtn.classList.toggle('on', on);
     if (el.pad) el.pad.classList.toggle('dive', on);
+    if (el.diveCtrl) el.diveCtrl.classList.toggle('on', on);
+    if (el.boostLabel) el.boostLabel.textContent = on ? 'سباحة' : 'تعزيز';
+    input.ascend = 0;
     underwater.visible = true; // fade handled by depth, hide again at the surface
     // duck / lift the audio: the world goes muffled once the head is under
     if (audio.noise) {
       audio.noise.bp.type = on ? 'lowpass' : 'bandpass';
       audio.noise.bp.frequency.value = on ? 300 : 520;
     }
-    toast(on ? 'غوص 🤿 — اسحب العصا لأعلى للصعود' : 'عودة إلى السطح ☀️', 2200);
+    // water surge flash across the screen as the eye pierces the surface
+    const surge = document.getElementById('surge');
+    if (surge) {
+      surge.classList.add('go');
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => surge.classList.remove('go'));
+      });
+    }
+    toast(on ? 'غوص 🤿 — ▲ صعود · ▼ غوص' : 'عودة إلى السطح ☀️', 2200);
     if (on && audio.ctx && audio.bubble) {
       audio.bubble.gain.gain.cancelScheduledValues(audio.ctx.currentTime);
       audio.bubble.gain.gain.setValueAtTime(0.12, audio.ctx.currentTime);
@@ -822,6 +859,9 @@
     if (el.depthBox) el.depthBox.classList.remove('on');
     if (el.diveBtn) el.diveBtn.classList.remove('on');
     if (el.pad) el.pad.classList.remove('dive');
+    if (el.diveCtrl) el.diveCtrl.classList.remove('on');
+    if (el.boostLabel) el.boostLabel.textContent = 'تعزيز';
+    input.ascend = 0;
     if (audio.noise) { audio.noise.bp.type = 'bandpass'; audio.noise.bp.frequency.value = 520; }
     camera.position.set(0, 6, 14);
     el.splash.classList.remove('hide');
@@ -899,7 +939,8 @@
     let steer = 0, throttle = 0;
     if (pad.active) {
       steer = -pad.dx;
-      throttle = clamp(-pad.dy, 0, 1);
+      // underwater the stick's vertical axis drives depth, not throttle
+      throttle = view.underwater ? 0 : clamp(-pad.dy, 0, 1);
     }
     if (keys['arrowleft'] || keys['a']) steer -= 1;
     if (keys['arrowright'] || keys['d']) steer += 1;
@@ -908,11 +949,21 @@
     if (tilt !== null) steer = clamp(steer + tilt * 1.4, -1, 1);
 
     const boost = input.boost ? 1 : 0;
-    const target = throttle * (view.maxSpeed * (1 + boost * 0.7));
-    view.speed = lerp(view.speed, target, 1 - Math.pow(0.02, dt));
-    if (throttle === 0) view.speed = lerp(view.speed, 0, 1 - Math.pow(0.28, dt));
+    let target;
+    if (view.underwater) {
+      // swimming: cruise forward by itself, boost to sprint, no reverse needed
+      const cruise = 4.2;
+      target = cruise + (boost ? 5.5 : 0) + throttle * 3.2;
+      view.speed = lerp(view.speed, target, 1 - Math.pow(0.25, dt));
+    } else {
+      target = throttle * (view.maxSpeed * (1 + boost * 0.7));
+      view.speed = lerp(view.speed, target, 1 - Math.pow(0.02, dt));
+      if (throttle === 0) view.speed = lerp(view.speed, 0, 1 - Math.pow(0.28, dt));
+    }
 
-    const steerPower = 0.55 + Math.min(Math.abs(view.speed) / view.maxSpeed, 1.2) * 1.45;
+    const steerPower = view.underwater
+      ? 1.75                                   // finning turns tighter
+      : 0.55 + Math.min(Math.abs(view.speed) / view.maxSpeed, 1.2) * 1.45;
     view.angle += steer * steerPower * dt * (view.speed < -0.4 ? -1 : 1);
 
     // move the viewpoint (it is the camera that roams, nothing else exists)
@@ -944,14 +995,16 @@
     // ---- surface vs. underwater eye
     const surfY = seaHeight(view.x, view.z, t);
     if (view.underwater) {
-      // vertical control: stick/keys up = ascend toward the light, down = dive
-      let ascend = 0;
+      // vertical: big ▲/▼ buttons, the stick's up/down axis, or W/S / arrows
+      let ascend = input.ascend;
       if (keys['arrowup'] || keys['w']) ascend += 1;
       if (keys['arrowdown'] || keys['s']) ascend -= 1;
-      if (pad.active) ascend += -pad.dy;
-      view.depthTarget = clamp(view.depthTarget - ascend * 6.5 * dt, 2.0, DIVE_MAX);
+      if (pad.active) ascend += -pad.dy * 0.9;
+      ascend = clamp(ascend, -1, 1);
+      view.depthTarget = clamp(view.depthTarget - ascend * 7.5 * dt, 2.0, DIVE_MAX);
       // breaking the surface clears the dive mode
       if (ascend > 0.15 && view.depthTarget <= 2.6) setDive(false);
+      view.ascendSm = lerp(view.ascendSm || 0, ascend, 1 - Math.pow(0.05, dt));
     }
     const depthGoal = view.underwater ? view.depthTarget : 0;
     view.depth = lerp(view.depth, depthGoal, 1 - Math.pow(0.02, dt));
@@ -962,7 +1015,7 @@
       view.y = lerp(view.y, surfY - Math.max(view.depth, 0.8), 1 - Math.pow(0.05, dt));
       camera.position.set(view.x, view.y, view.z);
       // look slightly upward, toward the light, while diving
-      const pitch = 0.10 + Math.min(view.depth / DIVE_MAX, 1) * 0.12;
+      const pitch = 0.10 + Math.min(view.depth / DIVE_MAX, 1) * 0.12 - (view.ascendSm || 0) * 0.16;
       camera.lookAt(
         view.x + fx * 60,
         view.y + pitch * 60 + Math.sin(t * 0.5) * 0.6,
