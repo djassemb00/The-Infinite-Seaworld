@@ -12,6 +12,18 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const TAU = Math.PI * 2;
 
+  // ------------------------------------------------------- world scale
+  // 1 world unit = 1 km. The sailable disc is exactly the size of the Sun.
+  const SUN_DIAMETER_KM = 1392700;               // ~1.39 million km
+  const SUN_RADIUS_KM = SUN_DIAMETER_KM / 2;     // 696,350 km
+  const SUN_CIRCUM_KM = Math.PI * SUN_DIAMETER_KM; // ~4.37 million km
+  const MILESTONE_KM = 50000;                    // toast every 50,000 km
+
+  function fmtKm(km) {
+    if (km >= 1e6) return (km / 1e6).toFixed(2) + ' مليون كم';
+    return Math.round(km).toLocaleString('en-US') + ' كم';
+  }
+
   // ---------------------------------------------------------------- setup
   const canvas = $('scene');
   let renderer;
@@ -50,8 +62,9 @@
   const sun = new THREE.DirectionalLight(0xfff3d6, 1.25);
   sun.position.set(-0.55, 0.72, -0.42).multiplyScalar(200);
   scene.add(sun);
+  // the sun in the sky is drawn at its real angular size seen from Earth (~0.53°)
   const sunHalo = new THREE.Mesh(
-    new THREE.SphereGeometry(26, 20, 12),
+    new THREE.SphereGeometry(7.5, 20, 12),
     new THREE.MeshBasicMaterial({ color: 0xfff7da, fog: false })
   );
   sunHalo.position.copy(sun.position).normalize().multiplyScalar(620);
@@ -511,10 +524,12 @@
 
   // ------------------------------------------------------------ game state
   let state = 'splash'; // splash | playing | paused
-  let best = Number(localStorage.getItem('seaworld_best_dist') || 0);
-  let distance = 0;
+  let best = Number(localStorage.getItem('seaworld_best_dist_km') || 0);
+  let distance = 0;          // km travelled
+  let milestone = 0;         // last announced milestone
+  let edgeWarned = false;
   function showBest() {
-    if (el.best) el.best.textContent = Math.round(best).toLocaleString('en-US');
+    if (el.best) el.best.textContent = fmtKm(best);
   }
   showBest();
 
@@ -529,6 +544,8 @@
     ship.x = 0; ship.z = 0; ship.vx = ship.vz = 0; ship.speed = 0; ship.angle = Math.PI;
     anchor.x = 0; anchor.z = 0;
     distance = 0;
+    milestone = 0;
+    edgeWarned = false;
     wake.parts.forEach((p) => { p.life = 0; });
     el.splash.classList.remove('hide');
     el.pause.classList.remove('show');
@@ -539,8 +556,11 @@
     state = 'paused';
     el.pause.classList.add('show');
     if (el.pauseScore) {
-      el.pauseScore.innerHTML = 'المسافة: <b style="color:#7ef0ff">' + Math.round(distance).toLocaleString('en-US') +
-        '</b> م &nbsp;·&nbsp; أقصى مسافة ' + Math.round(best).toLocaleString('en-US') + ' م';
+      const fromEdge = Math.max(0, SUN_RADIUS_KM - Math.hypot(ship.x, ship.z));
+      el.pauseScore.innerHTML =
+        'قطعت <b style="color:#7ef0ff">' + fmtKm(distance) + '</b> · أقصى مسافة ' + fmtKm(best) +
+        '<br><span style="opacity:.75;font-size:12px">قطر العالم ' + fmtKm(SUN_DIAMETER_KM) +
+        ' (بحجم الشمس) · يبقى لك ' + fmtKm(fromEdge) + ' إلى الحدود</span>';
     }
     if (audio.engine) audio.engine.gain.gain.value = 0;
   }
@@ -587,8 +607,22 @@
     // ------- position
     const fx = Math.sin(ship.angle), fz = Math.cos(ship.angle);
     const step = ship.speed * dt;
-    ship.x = clamp(ship.x + fx * step, -5000, 5000);
-    ship.z = clamp(ship.z + fz * step, -5000, 5000);
+    ship.x += fx * step;
+    ship.z += fz * step;
+    // circular boundary: the sailable ocean is a disc the size of the Sun
+    const r = Math.hypot(ship.x, ship.z);
+    if (r > SUN_RADIUS_KM) {
+      const k = SUN_RADIUS_KM / r;
+      ship.x *= k;
+      ship.z *= k;
+      ship.speed *= 0.4;
+      if (!edgeWarned) {
+        edgeWarned = true;
+        toast('وصلت إلى حدود العالم — بحجم الشمس ☀️', 3000);
+      }
+    } else if (r < SUN_RADIUS_KM - 20000) {
+      edgeWarned = false;
+    }
     distance += Math.abs(step);
 
     // ------- pass over the waves
@@ -653,16 +687,22 @@
     hudT += dt;
     if (hudT > 0.1) {
       hudT = 0;
-      const knots = Math.round(Math.abs(ship.speed) * 3.4);
-      el.speed.textContent = knots;
+      // 1 unit = 1 km, ship.maxSpeed = 17 km/s -> show km/s like a comet
+      el.speed.textContent = Math.round(Math.abs(ship.speed)).toLocaleString('en-US');
       el.speedBar.style.width = Math.min(100, (Math.abs(ship.speed) / (ship.maxSpeed * 1.7)) * 100) + '%';
       anchor.x = lerp(anchor.x, ship.x, 0.12);
       anchor.z = lerp(anchor.z, ship.z, 0.12);
-      el.dist.textContent = Math.round(distance * 12.4).toLocaleString('en-US');
-      if (distance * 12.4 > best) {
-        best = distance * 12.4;
-        localStorage.setItem('seaworld_best_dist', String(Math.round(best)));
+      const km = Math.round(distance);
+      el.dist.textContent = km >= 1e6 ? (km / 1e6).toFixed(2) + ' مليون' : km.toLocaleString('en-US');
+      if (distance > best) {
+        best = distance;
+        localStorage.setItem('seaworld_best_dist_km', String(Math.round(best)));
         showBest();
+      }
+      if (distance >= (milestone + 1) * MILESTONE_KM) {
+        milestone = Math.floor(distance / MILESTONE_KM);
+        const pct = ((distance / SUN_CIRCUM_KM) * 100).toFixed(1);
+        toast(fmtKm(milestone * MILESTONE_KM) + ' — ' + pct + '% من محيط الشمس', 2200);
       }
       const heading = Math.atan2(Math.sin(ship.angle), -Math.cos(ship.angle));
       el.dial.style.setProperty('--rot', `${(-heading * 180) / Math.PI}deg`);
