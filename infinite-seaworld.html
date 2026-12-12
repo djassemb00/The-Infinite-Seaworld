@@ -557,9 +557,9 @@
       uTime: { value: 0 },
       uSunDir: { value: SUN_DIR.clone() },
       uCamPos: { value: new THREE.Vector3() },
-      uHorizon: { value: new THREE.Color('#a9cede') },
+      uHorizon: { value: new THREE.Color('#8fb8c9') },
       uDeep: { value: new THREE.Color('#03293e') },
-      uShallow: { value: new THREE.Color('#0d6f86') },
+      uShallow: { value: new THREE.Color('#0f8398') },
       uCrest: { value: new THREE.Color('#7fd8de') },
       uFogNear: { value: 120 },
       uFogFar: { value: 340 },
@@ -713,8 +713,9 @@
         float nearFade = 1.0 - smoothstep(25.0, 170.0, vFogDepth);
         col = mix(col, vec3(0.94, 0.985, 1.0), foam * 0.5 * nearFade);
 
-        // aerial perspective into the horizon colour
-        col = mix(col, uHorizon, smoothstep(uFogNear, uFogFar, vFogDepth));
+        // aerial perspective: the far water settles slightly darker than the sky
+        float haze = smoothstep(uFogNear, uFogFar, vFogDepth);
+        col = mix(col, uHorizon * vec3(0.93, 0.97, 1.0), haze);
 
         gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
       }`,
