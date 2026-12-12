@@ -361,7 +361,7 @@
 
 <!-- start screen -->
 <div id="splash" class="overlay">
-  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v14</span></div>
+  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v15</span></div>
   <h1>عالم البحار<br>اللانهائي<span>INFINITE SEAWORLD</span></h1>
   <p class="sub">بحر بمقياس <b>1:1 حقيقي</b> — كل وحدة = متر واحد: الموج 1–2 م، عينك على 1.8 م، وعرض الماء 1,392,700 كم. انزل تحت السطح بـ <b>🤿</b>: نافذة سنيل، أشعة الشمس المائلة، أضواء كثافة الماء (caustics)، وفقاعات حقيقية.</p>
   <div class="keys">
@@ -387,7 +387,7 @@
   </div>
 </div>
 
-<div class="credit">مقياس حقيقي 1:1 · 1 وحدة = 1 متر · بحجم الشمس — <span id="ver">v14</span></div>
+<div class="credit">مقياس حقيقي 1:1 · 1 وحدة = 1 متر · بحجم الشمس — <span id="ver">v15</span></div>
 
 <script>
 /**
@@ -459,7 +459,9 @@
   let quality = 1;
   renderer.setPixelRatio(DPR);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
-  if ('outputEncoding' in renderer) renderer.outputEncoding = THREE.sRGBEncoding;
+  // the post chain tone-maps and sRGB-encodes in one place, so the scene pass
+  // writes linear light into a half-float target
+  if ('outputEncoding' in renderer) renderer.outputEncoding = THREE.LinearEncoding;
   renderer.shadowMap.enabled = false;
 
   // surface GLSL problems loudly instead of rendering a blank surface
@@ -1670,6 +1672,296 @@
     setDive(!view.underwater);
   }
 
+  // ===================================================================== post
+  // A three-step chain that the research says matters most and that a phone GPU
+  // can still afford:
+  //   1. bright-pass  -> only the sun, the window and the caustics survive
+  //   2. blurred bloom (two cheap separable passes at quarter resolution)
+  //   3. composite: bloom + underwater refraction wobble + chromatic fringe +
+  //      vignette + filmic (ACES-ish) tone curve + sRGB encode
+  // Plus the half-submerged waterline: split the screen, render the above-water
+  // scene in the top half and the under-water one in the bottom half.
+  const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const postScene = new THREE.Scene();
+  const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null);
+  postQuad.frustumCulled = false;
+  postScene.add(postQuad);
+  const quadGeo = postQuad.geometry;
+
+  const RT_OPTS = {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat,
+    depthBuffer: true,
+    stencilBuffer: false,
+  };
+  let rtScene = null, rtBrightA = null, rtBrightB = null;
+  function makeTargets() {
+    const w = Math.max(2, Math.floor(renderer.domElement.width / 4));
+    const h = Math.max(2, Math.floor(renderer.domElement.height / 4));
+    if (rtScene) { rtScene.dispose(); rtBrightA.dispose(); rtBrightB.dispose(); }
+    rtScene = new THREE.WebGLRenderTarget(
+      Math.max(2, renderer.domElement.width), Math.max(2, renderer.domElement.height), RT_OPTS
+    );
+    rtBrightA = new THREE.WebGLRenderTarget(w, h, { ...RT_OPTS, depthBuffer: false });
+    rtBrightB = new THREE.WebGLRenderTarget(w, h, { ...RT_OPTS, depthBuffer: false });
+  }
+
+  const brightMat = new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false,
+    uniforms: {
+      uTex: { value: null },
+      uThreshold: { value: 0.72 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: `
+      precision mediump float;
+      uniform sampler2D uTex;
+      uniform float uThreshold;
+      varying vec2 vUv;
+      void main(){
+        vec3 c = texture2D(uTex, vUv).rgb;
+        float l = max(max(c.r, c.g), c.b);
+        float k = max(l - uThreshold, 0.0) / max(l, 1e-4);
+        gl_FragColor = vec4(c * k, 1.0);
+      }`,
+  });
+
+  const blurMat = new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false,
+    uniforms: {
+      uTex: { value: null },
+      uDir: { value: new THREE.Vector2(1, 0) },   // texel step, per pass
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: `
+      precision mediump float;
+      uniform sampler2D uTex;
+      uniform vec2 uDir;
+      varying vec2 vUv;
+      void main(){
+        // 9 taps, gaussian-ish weights: cheap and smooth enough at 1/4 res
+        vec3 s = texture2D(uTex, vUv).rgb * 0.227;
+        s += (texture2D(uTex, vUv + uDir * 1.3846).rgb + texture2D(uTex, vUv - uDir * 1.3846).rgb) * 0.316;
+        s += (texture2D(uTex, vUv + uDir * 3.2308).rgb + texture2D(uTex, vUv - uDir * 3.2308).rgb) * 0.070;
+        gl_FragColor = vec4(s, 1.0);
+      }`,
+  });
+
+  const compMat = new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false,
+    uniforms: {
+      uColor: { value: null },
+      uBloom: { value: null },
+      uBloomAmt: { value: 0.55 },
+      uTime: { value: 0 },
+      uUnder: { value: 0 },        // 0 = above water, 1 = under
+      uDepthM: { value: 0 },
+      uVignette: { value: 0.22 },
+      uWaterline: { value: -1 },     // >=0 draws the half-submerged surface line
+      uRes: { value: new THREE.Vector2(1, 1) },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: `
+      precision highp float;
+      uniform sampler2D uColor;
+      uniform sampler2D uBloom;
+      uniform float uBloomAmt;
+      uniform float uTime;
+      uniform float uUnder;
+      uniform float uDepthM;
+      uniform float uVignette;
+      uniform float uWaterline;
+      uniform vec2 uRes;
+      varying vec2 vUv;
+
+      // ACES-style filmic curve: keeps highlights from clipping to white
+      vec3 tone(vec3 x){
+        const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+        return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+      }
+
+      void main(){
+        vec2 uv = vUv;
+
+        // ---- underwater optical wobble: the view is refracted by the moving
+        //      water in front of the lens (very small: 1-2 px, motion-safe)
+        vec2 wob = vec2(0.0);
+        if (uUnder > 0.5) {
+          float t = uTime;
+          wob = vec2(
+            sin(uv.y * 18.0 + t * 1.1) + 0.5 * sin(uv.y * 37.0 - t * 1.7),
+            cos(uv.x * 16.0 - t * 0.9) + 0.5 * cos(uv.x * 31.0 + t * 1.3)
+          );
+          // turbulence grows with depth, then fades as the water goes black
+          float amt = (0.9 + min(uDepthM, 120.0) * 0.02) * exp(-uDepthM / 900.0);
+          uv += wob * amt / uRes * 0.9;
+        }
+
+        // ---- chromatic fringe: water disperses, so the channels read slightly
+        //      different positions (only under water, and only at the edges)
+        vec3 col;
+        if (uUnder > 0.5) {
+          vec2 dir = (uv - 0.5) * 0.0035;
+          col.r = texture2D(uColor, clamp(uv + dir, 0.001, 0.999)).r;
+          col.g = texture2D(uColor, uv).g;
+          col.b = texture2D(uColor, clamp(uv - dir, 0.001, 0.999)).b;
+        } else {
+          col = texture2D(uColor, uv).rgb;
+        }
+
+        // the waterline: a soft strip of light where the surface cuts the lens
+        if (uWaterline >= 0.0) {
+          float d = abs(vUv.y - uWaterline);
+          col += vec3(0.55, 0.85, 0.95) * exp(-d * 260.0) * 0.55;
+          col *= 1.0 - smoothstep(0.06, 0.0, d) * 0.12;
+        }
+
+        // ---- turbidity: light is scattered on its way to the eye, so distant
+        //      detail softens. 5 taps, only under water, radius grows with depth.
+        if (uUnder > 0.5) {
+          float rad = (1.2 + min(uDepthM, 200.0) * 0.02) / uRes.y * 0.004;
+          vec3 acc = col;
+          acc += texture2D(uColor, clamp(uv + vec2(rad, 0.0), 0.001, 0.999)).rgb;
+          acc += texture2D(uColor, clamp(uv - vec2(rad, 0.0), 0.001, 0.999)).rgb;
+          acc += texture2D(uColor, clamp(uv + vec2(0.0, rad), 0.001, 0.999)).rgb;
+          acc += texture2D(uColor, clamp(uv - vec2(0.0, rad), 0.001, 0.999)).rgb;
+          col = mix(col, acc / 5.0, 0.55);
+        }
+
+        vec3 bloom = texture2D(uBloom, uv).rgb;
+        col += bloom * uBloomAmt;
+
+        // vignette
+        vec2 q = uv - 0.5;
+        float vig = 1.0 - uVignette * dot(q, q) * 1.8;
+        col *= vig;
+
+        col = tone(col * 1.06);
+        // sRGB encode (the renderer is drawing to a linear target now)
+        col = pow(col, vec3(1.0 / 2.2));
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+
+  function drawQuad(mat) {
+    postQuad.material = mat;
+    if (mat.uniforms && mat.uniforms.uColor && rtScene) mat.uniforms.uColor.value = rtScene.texture;
+    renderer.setRenderTarget(null);
+    renderer.render(postScene, postCam);
+  }
+
+  function renderPost() {
+    // 1) the scene itself into an HDR-ish target
+    renderer.setRenderTarget(rtScene);
+    renderer.clear();
+    renderer.render(scene, camera);
+
+    // 2) bright pass at quarter resolution
+    postQuad.material = brightMat;
+    brightMat.uniforms.uTex.value = rtScene.texture;
+    renderer.setRenderTarget(rtBrightA);
+    renderer.clear();
+    renderer.render(postScene, postCam);
+
+    // 3) two separable blur passes
+    postQuad.material = blurMat;
+    blurMat.uniforms.uTex.value = rtBrightA.texture;
+    blurMat.uniforms.uDir.value.set(1 / Math.max(1, rtBrightA.width), 0);
+    renderer.setRenderTarget(rtBrightB);
+    renderer.clear();
+    renderer.render(postScene, postCam);
+    blurMat.uniforms.uTex.value = rtBrightB.texture;
+    blurMat.uniforms.uDir.value.set(0, 1 / Math.max(1, rtBrightB.height));
+    renderer.setRenderTarget(rtBrightA);
+    renderer.clear();
+    renderer.render(postScene, postCam);
+
+    // 4) composite to the screen
+    compMat.uniforms.uBloom.value = rtBrightA.texture;
+    compMat.uniforms.uRes.value.set(renderer.domElement.width, renderer.domElement.height);
+    postQuad.material = compMat;
+    compMat.uniforms.uColor.value = rtScene.texture;
+    renderer.setRenderTarget(null);
+    renderer.render(postScene, postCam);
+  }
+
+  // ---------------------------------------------------- half-submerged view
+  // When the eye sits within a few centimetres of the surface the frame is
+  // really two worlds: air above the waterline, water below it. We render the
+  // scene twice with opposite water shading (above / below), split at the
+  // waterline and stitch the halves together.
+  let splitAmount = 0;      // 0 = fully above, 1 = fully under, in between = straddling
+  function renderSplit(wlTop, wlBottom) {
+    const W = renderer.domElement.width, H = renderer.domElement.height;
+    const yTop = Math.round(clamp(wlTop, 0, 1) * H);
+    const yBot = Math.round(clamp(wlBottom, 0, 1) * H);
+    renderer.setRenderTarget(rtScene);
+    renderer.setScissorTest(true);
+
+    // ---- above the waterline: the camera sits just above the surface
+    seaMat.uniforms.uUnder.value = 0;
+    seaMat.uniforms.uDrop.value = 0.12;
+    underwater.visible = false;
+    haze.visible = false;
+    renderer.setViewport(0, yTop, W, Math.max(0, H - yTop));
+    renderer.setScissor(0, yTop, W, Math.max(0, H - yTop));
+    renderer.render(scene, camera);
+
+    // ---- below the waterline: an eye 12 cm under the surface
+    seaMat.uniforms.uUnder.value = 1;
+    seaMat.uniforms.uDrop.value = -0.12;
+    seaMat.uniforms.uDepthM.value = 0.12;
+    underwater.visible = true;
+    haze.visible = true;
+    for (let i = 0; i < shafts.length; i++) shafts[i].m.visible = true;
+    if (motes.p) motes.p.visible = true;
+    renderer.setViewport(0, 0, W, Math.max(0, yBot));
+    renderer.setScissor(0, 0, W, Math.max(0, yBot));
+    renderer.render(scene, camera);
+
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, W, H);
+    // leave the materials in the state the next frame's update() expects
+    seaMat.uniforms.uUnder.value = 0;
+
+    // ---- bright pass + bloom + composite (with a thin bright waterline)
+    postQuad.material = brightMat;
+    brightMat.uniforms.uTex.value = rtScene.texture;
+    renderer.setRenderTarget(rtBrightA);
+    renderer.clear();
+    renderer.render(postScene, postCam);
+    postQuad.material = blurMat;
+    blurMat.uniforms.uTex.value = rtBrightA.texture;
+    blurMat.uniforms.uDir.value.set(1 / Math.max(1, rtBrightA.width), 0);
+    renderer.setRenderTarget(rtBrightB);
+    renderer.clear();
+    renderer.render(postScene, postCam);
+    blurMat.uniforms.uTex.value = rtBrightB.texture;
+    blurMat.uniforms.uDir.value.set(0, 1 / Math.max(1, rtBrightB.height));
+    renderer.setRenderTarget(rtBrightA);
+    renderer.clear();
+    renderer.render(postScene, postCam);
+
+    compMat.uniforms.uBloom.value = rtBrightA.texture;
+    compMat.uniforms.uRes.value.set(W, H);
+    compMat.uniforms.uUnder.value = 0;               // the wobble would break the line
+    compMat.uniforms.uDepthM.value = 0;
+    compMat.uniforms.uBloomAmt.value = 0.5;
+    compMat.uniforms.uWaterline.value = clamp(wlTop, 0, 1);
+    postQuad.material = compMat;
+    compMat.uniforms.uColor.value = rtScene.texture;
+    renderer.setRenderTarget(null);
+    renderer.render(postScene, postCam);
+    compMat.uniforms.uWaterline.value = -1;
+  }
+
   // ------------------------------------------------------------ game state
   let state = 'splash'; // splash | playing | paused
   let hintTimer = 0;
@@ -1900,6 +2192,11 @@
     sunHalo.position.copy(SUN_DIR).multiplyScalar(20000);
     sunGlow.position.copy(sunHalo.position);
     sky.position.set(0, 0, 0);
+
+    // ---- straddling the surface: within ~50 cm, the frame is split in two.
+    // eyeAboveMean is the camera's height above mean water, so the waterline
+    // sits that fraction up the frame and rides the swell as you bob.
+    splitAmount = Math.abs(eyeAboveMean) < 0.5 ? 1 - Math.abs(eyeAboveMean) / 0.5 : 0;
 
     // ---- underwater volume (shafts, caustics, marine snow, bubbles, haze)
     // The group is anchored at the eye's local origin (the camera is always at 0),
@@ -2138,7 +2435,12 @@
       sunGlow.position.copy(sunHalo.position);
       camera.updateProjectionMatrix();
       try { drawMap(elapsed); } catch (err) { loopFault('map', err); }
-      try { renderer.render(scene, camera); } catch (err) { loopFault('render', err); }
+      try {
+        compMat.uniforms.uTime.value = elapsed;
+        compMat.uniforms.uUnder.value = 0;
+        compMat.uniforms.uDepthM.value = 0;
+        renderPost();
+      } catch (err) { loopFault('render', err); }
       return;
     }
     elapsed += dt;
@@ -2147,7 +2449,18 @@
     } catch (err) { loopFault('update', err); }
     try { monitorPerf(dt); } catch (err) { loopFault('perf', err); }
     try {
-      renderer.render(scene, camera);
+      compMat.uniforms.uTime.value = elapsed;
+      compMat.uniforms.uUnder.value = view.underwater ? 1 : 0;
+      compMat.uniforms.uDepthM.value = Math.max(0, view.depth);
+      compMat.uniforms.uBloomAmt.value = view.underwater ? 0.30 + 0.25 * Math.exp(-view.depth / 200) : 0.55;
+      if (splitAmount > 0.02 && state === 'playing') {
+        // half in, half out: the waterline rides the swell as the eye bobs
+        const halfTan = Math.tan((camera.fov * Math.PI) / 360);
+        const wl = 0.5 + clamp(view.y / Math.max(0.25, halfTan * 2), -0.45, 0.45);
+        renderSplit(wl, wl - 0.004);
+      } else {
+        renderPost();
+      }
     } catch (err) { loopFault('render', err); }
   }
 
@@ -2158,6 +2471,7 @@
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(DPR * quality);
     renderer.setSize(w, h, false);
+    makeTargets();
     const map = $('map');
     const cssSize = map.clientWidth || 96;
     map.width = map.height = Math.round(cssSize * Math.min(window.devicePixelRatio || 1, 2));
