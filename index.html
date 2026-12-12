@@ -40,11 +40,6 @@
     display:flex; align-items:center; gap:8px; padding:8px 12px;
     font-size:13px; font-weight:700; letter-spacing:.2px;
   }
-  #score{ left:12px; }
-  #score .ico{ font-size:15px; filter:drop-shadow(0 0 6px rgba(255,215,94,.8)); }
-  #score .val{ color:var(--gold); font-size:18px; font-variant-numeric:tabular-nums; }
-  #score .lbl{ opacity:.7; font-size:10px; font-weight:600; }
-
   #speedBox{
     right:12px; flex-direction:column; align-items:stretch; gap:5px;
     min-width:96px; padding:8px 11px 9px;
@@ -226,15 +221,6 @@
 <canvas id="scene"></canvas>
 
 <div id="hud">
-  <!-- treasure counter -->
-  <div id="score" class="panel glass">
-    <span class="ico">💎</span>
-    <div style="display:flex;flex-direction:column;line-height:1.05">
-      <span class="val" id="gold">0</span>
-      <span class="lbl">كنوز</span>
-    </div>
-  </div>
-
   <!-- speed -->
   <div id="speedBox" class="panel glass">
     <div class="row"><span id="speedNum">0</span><small>عقدة</small></div>
@@ -265,7 +251,7 @@
   <!-- minimap -->
   <div id="mapWrap" class="glass">
     <canvas id="map" width="180" height="180"></canvas>
-    <div class="cap">خريطة العالم</div>
+    <div class="cap">البحر</div>
   </div>
 
   <!-- joystick -->
@@ -283,9 +269,9 @@
 
 <!-- start screen -->
 <div id="splash" class="overlay">
-  <div class="kicker">مغامرة مفتوحة</div>
+  <div class="kicker">بحر لا نهائي</div>
   <h1>عالم البحار<br>اللانهائي<span>INFINITE SEAWORLD</span></h1>
-  <p class="sub">أبحر بقاربك في محيط لا ينتهي، اجمع الكنوز المضيئة، اكتشف الجزر، وراقب الدلافين وطيور النورس.</p>
+  <p class="sub">بحر فقط، إلى ما لا نهاية. لا جزر ولا كنوز — أنت وقاربك والموج. أبحر حيث تشاء وامدد مسافتك.</p>
   <div class="keys">
     <div class="key">🕹️ عصا التحكم — توجيه</div>
     <div class="key">⚡ زر التعزيز — سرعة فائقة</div>
@@ -293,7 +279,7 @@
     <div class="key">📱 إمالة الهاتف للتوجيه</div>
   </div>
   <button class="btn" id="startBtn">ابدأ الإبحار</button>
-  <div class="best">أفضل نتيجة: <b id="best">0</b> 💎</div>
+  <div class="best">أقصى مسافة: <b id="best">0</b> م</div>
 </div>
 
 <!-- pause screen -->
@@ -306,7 +292,7 @@
   </div>
 </div>
 
-<div class="credit">Three.js · low-poly · 60 FPS · صُنع للهواتف</div>
+<div class="credit">Three.js · low-poly · 60 FPS · بحر فقط</div>
 
 <script src="vendor/three.min.js"></script>
 <script src="game.js"></script>
