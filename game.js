@@ -166,6 +166,16 @@
   sky.frustumCulled = false;
   scene.add(sky);
 
+  // where the sun's rays go once they cross the surface (Snell, air -> water)
+  const SUN_LOCAL = SUN_DIR.clone().normalize();
+  {
+    const n = 1.0 / 1.333;
+    const cosi = Math.abs(SUN_LOCAL.y);
+    const k = 1 - n * n * (1 - cosi * cosi);
+    const cost = Math.sqrt(Math.max(k, 0));
+    SUN_LOCAL.set(SUN_LOCAL.x * n, -cost, SUN_LOCAL.z * n);   // travelling downward
+  }
+
   // --------------------------------------------------------------- textures
   // tileable normal map (ripple detail, packed xz in rg) + foam mask
   function makeWaterTextures() {
@@ -237,6 +247,53 @@
   }
   const waterTex = makeWaterTextures();
 
+  // -------------------------------------------------------------- caustics
+  // two crossing voronoi-ish cells, baked once, scrolled and multiplied
+  function makeCausticTexture(size) {
+    const N = size || 256;
+    const c = document.createElement('canvas');
+    c.width = c.height = N;
+    const g = c.getContext('2d');
+    const img = g.createImageData(N, N);
+    // jittered lattice points
+    const P = [];
+    const G2 = 8;
+    const cell = N / G2;
+    let seed = 20260101;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let j = 0; j < G2; j++) for (let i = 0; i < G2; i++) {
+      P.push({ x: (i + 0.15 + rnd() * 0.7) * cell, y: (j + 0.15 + rnd() * 0.7) * cell });
+    }
+    const wrapDist = (x, y, p) => {
+      let dx = Math.abs(x - p.x); if (dx > N / 2) dx = N - dx;
+      let dy = Math.abs(y - p.y); if (dy > N / 2) dy = N - dy;
+      return Math.hypot(dx, dy);
+    };
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        // distance to the two nearest sites: ridges form where they meet
+        let d1 = 1e9, d2 = 1e9;
+        for (let k = 0; k < P.length; k++) {
+          const d = wrapDist(x, y, P[k]);
+          if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+        }
+        const edge = (d2 - d1);                       // 0 on the cell boundaries
+        const ridge = Math.pow(1 - Math.min(edge / (cell * 0.55), 1), 2.6);
+        const i4 = (y * N + x) * 4;
+        const v = Math.min(255, ridge * 255 + 12);
+        img.data[i4] = img.data[i4 + 1] = img.data[i4 + 2] = v;
+        img.data[i4 + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+  const causticTex = makeCausticTexture(256);
+
+
+
   // ------------------------------------------------------------------- sea
   // One water patch of 44 km x 44 km in real metres, 200 x 200 quads (220 m per
   // quad near the eye). It is re-centred on the eye every frame and its vertices
@@ -299,6 +356,13 @@
       uFogFar: { value: 22000 },
       uNormalMap: { value: waterTex.normalMap },
       uFoamMap: { value: waterTex.foamMap },
+      uCaustic: { value: causticTex },
+      uSunLocal: { value: new THREE.Vector3(-0.62, -0.55, -0.44).normalize() }, // set after refraction
+      uAwake: { value: 0 },                      // 0 = just under, 1 = fully underwater
+      uDepthM: { value: 0 },                     // metres below the surface
+      uHazeTop: { value: new THREE.Color('#2f9fb4') },
+      uHazeBottom: { value: new THREE.Color('#04202f') },
+      uHazeAmount: { value: 0 },
       uDetail: { value: 1 },
       uUnder: { value: 0 },
       uFogStart: { value: 0.0 },
@@ -391,6 +455,13 @@
       uniform float uFogFar;
       uniform sampler2D uNormalMap;
       uniform sampler2D uFoamMap;
+      uniform sampler2D uCaustic;
+      uniform vec3 uSunLocal;
+      uniform float uAwake;
+      uniform float uDepthM;
+      uniform vec3 uHazeTop;
+      uniform vec3 uHazeBottom;
+      uniform float uHazeAmount;
       uniform float uDetail;
       uniform float uUnder;
       uniform float uFogStart;
@@ -421,17 +492,64 @@
         vec3 N = normalize(normalize(vNrm) + detail * 0.85 * detailFade);
         if (!gl_FrontFacing) N = -N;
 
-        // ---------- seen from underneath: Snell's window + total internal reflection
+        // ---------- seen from underneath -------------------------------------
+        // Real optics, in the water's own frame:
+        //  * looking up inside the ~48.6 deg critical cone -> Snell's window,
+        //    where the whole sky, the sun and its clouds are compressed
+        //  * outside that cone -> total internal reflection: a mirror of the deep
+        //  * waves tilt the window, so its rim breathes and the sun disc slides
         if (under) {
           vec3 Ndown = -N;
-          float c = clamp(dot(-V, Ndown), 0.0, 1.0);
-          float window = smoothstep(0.42, 0.50, c);
-          vec3 refr = refract(V, Ndown, 1.333);
-          vec3 skyUp = skyColor(refr);
-          vec3 deep = mix(vec3(0.016, 0.106, 0.153), vec3(0.055, 0.290, 0.322), clamp(vCrest, 0.0, 1.0));
-          vec3 colU = mix(deep, skyUp * 0.92, window);
-          colU += vec3(0.10, 0.32, 0.36) * pow(1.0 - c, 2.0) * 0.35;
-          gl_FragColor = vec4(colU, 1.0);
+          vec3 Vup = -V;                                   // eye ray, heading up
+          float cosi = clamp(dot(Vup, Ndown), 0.0, 1.0);   // angle from the normal
+          // 48.6 deg: sin(theta_c) = 1/1.333
+          float crit = 0.7489;
+          float win = smoothstep(crit - 0.035, crit + 0.02, cosi);
+
+          // what is on the other side of the surface: sky + sun, refracting in
+          vec3 refr = refract(-Vup, Ndown, 1.333);         // water -> air
+          vec3 sky = skyColor(refr);
+          // the sun seen through the window, a bright compressed disc
+          float sunDisc = pow(max(dot(refr, uSunDir), 0.0), 2200.0);
+          float sunHalo = pow(max(dot(refr, uSunDir), 0.0), 22.0);
+          sky += vec3(1.0, 0.96, 0.84) * (sunDisc * 6.0 + sunHalo * 0.35);
+
+          // the water just below the surface: turquoise in the light, dark beyond
+          vec3 deep = mix(vec3(0.010, 0.070, 0.098), vec3(0.045, 0.235, 0.255),
+                          clamp(vCrest, 0.0, 1.0));
+          // TIR: the underside mirrors the abyss, with a soft cyan sheen
+          vec3 mirrored = mix(deep * 0.55, uHorizon * 0.30, 0.25);
+          // grazing rays just inside the rim go silver (Fresnel -> 1 at the edge)
+          float graze = smoothstep(crit - 0.16, crit, cosi);
+
+          vec3 colU = mix(mirrored, sky, win);
+          colU = mix(colU, mix(sky, vec3(0.75, 0.95, 1.0), 0.45), graze * (1.0 - win) * 0.55);
+
+          // --- caustics: bright filaments of light focused by the surface above
+          vec2 cUv = vUv + uSunLocal.xz * 0.9 * clamp(uDepthM * 0.02, 0.0, 1.0);
+          float c1 = texture2D(uCaustic, cUv * 1.6 + vec2(0.013 * uTime, 0.008 * uTime)).r;
+          float c2 = texture2D(uCaustic, cUv * 2.7 - vec2(0.009 * uTime, 0.014 * uTime)).r;
+          float caus = pow(clamp(c1 * c2 * 1.9, 0.0, 1.0), 1.15);
+          // caustics only exist where light gets in: fade with depth
+          float causFade = exp(-uDepthM / 90.0) * win;
+          colU += vec3(0.55, 0.90, 0.92) * caus * causFade * 1.25;
+          // the flat underside catches a lot of the diffuse daylight
+          colU += vec3(0.06, 0.16, 0.18) * win * (0.35 + 0.45 * vCrest);
+
+          // --- absorption: red is gone in a few metres, blue lasts the longest
+          vec3 absorb = exp(-vec3(0.34, 0.075, 0.040) * uDepthM * 0.35);
+          colU *= absorb * 1.05;
+          // and the water body itself glows a little with the light that is left
+          colU += vec3(0.02, 0.10, 0.13) * exp(-uDepthM / 45.0);
+
+          // with the water in the air above you, the volume haze takes over:
+          // at the horizon the surface fades into exactly the haze colour, so no
+          // seam can ever appear where the sea plane ends
+          float gz = 1.0 - clamp(V.y * 6.0, 0.0, 1.0);       // 1 at the grazing horizon
+          vec3 hazeCol = mix(uHazeBottom, uHazeTop, 0.55);
+          colU = mix(colU, hazeCol, smoothstep(0.55, 1.0, gz) * (0.55 + 0.45 * uHazeAmount));
+
+          gl_FragColor = vec4(clamp(colU, 0.0, 1.0), 1.0);
           return;
         }
 
@@ -558,101 +676,126 @@
     return bubbleTex;
   }
 
-  // =================================================================== underwater
-  // Everything below is only visible (and only costs anything) while diving.
+  // ============================================================= underwater
+  // Everything here is what the eye really sees below the surface:
+  //  * Snell's window: a ~97 degree cone of sky, total internal reflection outside
+  //  * crepuscular light shafts that lean along the refracted sun
+  //  * caustics dancing on every lit surface
+  //  * wavelength-dependent absorption (red dies in 5 m, blue lasts 100 m)
+  //  * marine snow drifting past, bubbles rising, a surface shimmer overhead
+  seaMat.uniforms.uSunLocal.value.copy(SUN_LOCAL);
   const underwater = new THREE.Group();
   underwater.visible = false;
   scene.add(underwater);
 
-  // --- sunlight shafts fanning down from the surface
+  // ------------------------------------------------------------------ shafts
+  // one instanced mesh of billboards: cheap, and they can really lean with the sun
+  const SHAFT_N = 14;
   const shaftTex = (function () {
     const c = document.createElement('canvas');
     c.width = 64; c.height = 256;
     const g = c.getContext('2d');
+    // vertical fade: bright just under the surface, gone by the bottom
     const grd = g.createLinearGradient(0, 0, 0, 256);
-    grd.addColorStop(0, 'rgba(190,240,255,0.85)');
-    grd.addColorStop(0.45, 'rgba(150,225,255,0.28)');
+    grd.addColorStop(0, 'rgba(205,245,255,0.90)');
+    grd.addColorStop(0.35, 'rgba(165,232,255,0.42)');
     grd.addColorStop(1, 'rgba(120,200,255,0)');
-    g.fillStyle = grd;
-    // soft-edged beam
-    for (let i = 0; i < 64; i++) {
-      const a = Math.sin((i / 64) * Math.PI);
-      g.globalAlpha = a * a;
-      g.fillRect(i, 0, 1, 256);
+    // soft horizontal falloff, with a couple of brighter cores per beam
+    for (let y = 0; y < 256; y++) {
+      for (let x = 0; x < 64; x++) {
+        const u = x / 63;
+        const edge = Math.pow(Math.sin(u * Math.PI), 2.2);
+        const core = 0.65 + 0.35 * Math.cos((u - 0.5) * Math.PI * 5.0);
+        const v = y / 255;
+        const fade = Math.pow(1 - v, 1.6) * (0.55 + 0.45 * Math.sin(v * 9.0 + u * 3.0));
+        g.fillStyle = `rgba(${190 + 40 * u | 0},${240},255,${(edge * core * fade).toFixed(3)})`;
+        g.fillRect(x, y, 1, 1);
+      }
     }
     return new THREE.CanvasTexture(c);
   })();
   const shaftMat = new THREE.MeshBasicMaterial({
-    map: shaftTex, transparent: true, opacity: 0.32, depthWrite: false,
+    map: shaftTex, transparent: true, opacity: 0.5, depthWrite: false,
     blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
   });
-  // metres: beams 2-5 m wide, 14-30 m long, within 40 m of the diver
+  const shaftGeo = new THREE.PlaneGeometry(1, 1, 1, 1);
+  const shaftTilt = new THREE.Group();
+  underwater.add(shaftTilt);
+  // the beams are parallel to the refracted sun, so the whole fan leans together
+  shaftTilt.rotation.z = Math.atan2(SUN_LOCAL.x, -SUN_LOCAL.y) * 0.85;
+  shaftTilt.rotation.x = -Math.atan2(SUN_LOCAL.z, -SUN_LOCAL.y) * 0.85;
   const shafts = [];
-  for (let i = 0; i < 9; i++) {
-    const geo = new THREE.PlaneGeometry(rand(2, 5), rand(14, 30), 1, 1);
-    const m = new THREE.Mesh(geo, shaftMat);
-    m.position.set(rand(-30, 30), rand(-16, -4), rand(-34, 34));
-    m.rotation.z = rand(-0.16, 0.16);
+  for (let i = 0; i < SHAFT_N; i++) {
+    const m = new THREE.Mesh(shaftGeo, shaftMat);
+    m.scale.set(rand(1.6, 4.5), rand(16, 34), 1);
+    m.position.set(rand(-26, 26), rand(-18, -6), rand(-30, 30));
     m.rotation.y = rand(0, TAU);
-    underwater.add(m);
-    shafts.push({ m, ph: rand(0, TAU), sp: rand(0.2, 0.5), baseX: m.position.x, baseZ: m.position.z });
+    m.frustumCulled = false;
+    shaftTilt.add(m);
+    shafts.push({ m, ph: rand(0, TAU), sp: rand(0.15, 0.45), w: m.scale.x, h: m.scale.y });
   }
 
-  // --- suspended particles drifting in the water column
+  // ------------------------------------------------------------------ motes
+  // marine snow: white, size-attenuated points that live right around the eye
   const motes = (function () {
-    const N = 260;
+    const N = 420;
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(N * 3);
     const data = [];
     for (let i = 0; i < N; i++) {
-      data.push({ x: rand(-22, 22), y: rand(-20, 1), z: rand(-22, 22), ph: rand(0, TAU), sp: rand(0.2, 0.9) });
-      pos[i * 3] = data[i].x; pos[i * 3 + 1] = data[i].y; pos[i * 3 + 2] = data[i].z;
+      const d = {
+        x: rand(-16, 16), y: rand(-14, 1), z: rand(-16, 16),
+        ph: rand(0, TAU), sp: rand(0.05, 0.35), s: rand(0.02, 0.07),
+      };
+      data.push(d);
+      pos[i * 3] = d.x; pos[i * 3 + 1] = d.y; pos[i * 3 + 2] = d.z;
     }
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      size: 0.035, color: 0xd6f6ff, transparent: true, opacity: 0.55,
+      size: 0.045, color: 0xe8fbff, transparent: true, opacity: 0.5,
       depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false,
     });
     const p = new THREE.Points(geo, mat);
     p.frustumCulled = false;
-    p.renderOrder = 4;
+    p.renderOrder = 6;
     underwater.add(p);
     return { p, geo, data, N };
   })();
 
-  // --- bubbles rising toward the light
+  // --- bubbles: real spheres, so they work as lenses instead of glowing dots
   const diveBubbles = (function () {
-    const N = 90;
-    const geo = new THREE.BufferGeometry();
-    const pos = new Float32Array(N * 3);
+    const N = 70;
+    const geo = new THREE.SphereGeometry(1, 10, 8);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xdff8ff, transparent: true, opacity: 0.28, depthWrite: false,
+      blending: THREE.AdditiveBlending, fog: false,
+    });
+    const inst = new THREE.InstancedMesh(geo, mat, N);
+    inst.frustumCulled = false;
+    inst.renderOrder = 5;
     const data = [];
     for (let i = 0; i < N; i++) {
-      data.push({ x: rand(-12, 12), y: rand(-20, 1), z: rand(-12, 12), sp: rand(0.4, 1.1), r: rand(0.6, 1.6), ph: rand(0, TAU) });
+      data.push({
+        x: rand(-9, 9), y: rand(-14, 0), z: rand(-9, 9),
+        r: rand(0.004, 0.02), sp: rand(0.18, 0.45), ph: rand(0, TAU),
+      });
     }
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.PointsMaterial({
-      size: 0.09, map: makeBubbleTexture(), color: 0xe9fbff, transparent: true, opacity: 0.8,
-      depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false,
-    });
-    const p = new THREE.Points(geo, mat);
-    p.frustumCulled = false;
-    p.renderOrder = 5;
-    underwater.add(p);
-    return { p, geo, data, N };
+    underwater.add(inst);
+    return { inst, data, N };
   })();
 
   // --- the shimmering underside of the surface, right above the diver
   const surfaceGlow = (function () {
-    const N = 46;
+    const N = 70;
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(N * 3);
     const data = [];
     for (let i = 0; i < N; i++) {
-      data.push({ x: rand(-9, 9), z: rand(-9, 9), ph: rand(0, TAU), sp: rand(0.6, 1.6), s: rand(0.3, 0.9) });
+      data.push({ x: rand(-7, 7), z: rand(-7, 7), ph: rand(0, TAU), sp: rand(0.6, 1.6) });
     }
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      size: 0.55, map: makeBubbleTexture(), color: 0xbdf4ff, transparent: true, opacity: 0.3,
+      size: 0.22, map: makeBubbleTexture(), color: 0xbfefff, transparent: true, opacity: 0.22,
       depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false,
     });
     const p = new THREE.Points(geo, mat);
@@ -662,36 +805,45 @@
     return { p, geo, data, N };
   })();
 
-  // --- depth haze: a big sphere seen from inside, tinted by depth
+  // ------------------------------------------------------------------ haze
+  // Rendered as a full-screen back layer so it never becomes a ball you can
+  // see the edge of: a depth-graded gradient matching the far water colour.
   const hazeMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
+    depthTest: false, depthWrite: false, fog: false,
     uniforms: {
-      uTop: { value: new THREE.Color('#1d7f96') },
-      uBottom: { value: new THREE.Color('#05253a') },
-      uAmount: { value: 1 },
+      uTop: { value: new THREE.Color('#2f9fb4') },
+      uBottom: { value: new THREE.Color('#04202f') },
+      uSunDir: { value: SUN_LOCAL.clone() },
+      uGlow: { value: 1 },
     },
     vertexShader: `
-      varying vec3 vDir;
+      varying vec2 vUv;
       void main(){
-        vDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.999, 1.0);   // full-screen quad, behind all
       }`,
     fragmentShader: `
       precision highp float;
       uniform vec3 uTop;
       uniform vec3 uBottom;
-      varying vec3 vDir;
+      uniform vec3 uSunDir;
+      uniform float uGlow;
+      varying vec2 vUv;
       void main(){
-        float t = smoothstep(-0.35, 0.55, vDir.y);
+        // vUv.y = 1 at the top of the view (looking up) -> light
+        float t = smoothstep(0.15, 1.0, vUv.y);
         vec3 col = mix(uBottom, uTop, t);
+        // a soft bright pool where the refracted sun comes through the surface
+        float d = distance(vUv, vec2(0.5, 0.92));
+        col += vec3(0.16, 0.42, 0.50) * exp(-d * 4.5) * uGlow;
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
-  const haze = new THREE.Mesh(new THREE.SphereGeometry(220, 20, 14), hazeMat);
+  const haze = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), hazeMat);
   haze.frustumCulled = false;
-  underwater.add(haze);
+  haze.renderOrder = -10;
+  haze.visible = false;
+  scene.add(haze);
 
   // ------------------------------------------------------------- view / cam
   const view = {
@@ -1316,70 +1468,81 @@
     sunGlow.position.copy(sunHalo.position);
     sky.position.set(0, 0, 0);
 
-    // ---- underwater volume (light shafts, motes, bubbles, depth haze)
+    // ---- underwater volume (shafts, caustics, marine snow, bubbles, haze)
     // The group is anchored at the eye's local origin (the camera is always at 0),
     // so every prop keeps its metre size while riding with the diver.
     underwater.visible = submerged;
+    haze.visible = submerged;
+    seaMat.uniforms.uDepthM.value = submerged ? Math.max(0, view.depth) : 0;
+    const hzT = hazeMat.uniforms.uTop.value, hzB = hazeMat.uniforms.uBottom.value;
+    seaMat.uniforms.uHazeTop.value.setRGB(hzT.r, hzT.g, hzT.b);
+    seaMat.uniforms.uHazeBottom.value.setRGB(hzB.r, hzB.g, hzB.b);
+    seaMat.uniforms.uHazeAmount.value = submerged ? 1 : 0;
+    seaMat.uniforms.uAwake.value = submerged ? 1 : 0;
     if (submerged) {
-      // light decays exponentially over a few hundred real metres: turquoise in the
-      // first 100 m, ink black from ~1 km down
-      const lum = Math.exp(-view.depth / 250);           // sunlight reach, metres
-      const dark = 1 - lum;
+      // how much daylight is left: turquoise in the first 60 m, ink black past ~600
+      const lum = Math.exp(-view.depth / 140);
+      const nearSurface = view.depth < 260;
       underwater.position.set(0, 0, 0);
-      haze.position.set(0, 0, 0);
-      const nearSurface = view.depth < 220;
-      hazeMat.uniforms.uAmount.value = 1;
+      // the haze layer behind everything: deep water + the pool of light above
       hazeMat.uniforms.uTop.value.setRGB(
-        lerp(0.113, 0.004, dark), lerp(0.498, 0.020, dark), lerp(0.588, 0.035, dark)
+        lerp(0.184, 0.004, 1 - lum), lerp(0.623, 0.016, 1 - lum), lerp(0.706, 0.028, 1 - lum)
       );
       hazeMat.uniforms.uBottom.value.setRGB(
-        lerp(0.020, 0.0, dark), lerp(0.145, 0.004, dark), lerp(0.227, 0.010, dark)
+        lerp(0.016, 0.0, 1 - lum), lerp(0.125, 0.003, 1 - lum), lerp(0.184, 0.008, 1 - lum)
       );
+      hazeMat.uniforms.uGlow.value = lum;
+      // shafts: parallel to the refracted sun, breathing slowly, gone below 120 m
+      shaftTilt.position.set(0, 0, 0);
+      shaftTilt.visible = lum > 0.03;
       for (let i = 0; i < shafts.length; i++) {
         const sh = shafts[i];
-        // beams hang just under the surface, a few metres above a shallow diver
-        sh.m.position.y = -0.5 + Math.sin(t * sh.sp + sh.ph) * 1.5;
-        sh.m.position.x = lerp(sh.m.position.x, Math.sin(t * sh.sp * 0.3 + sh.ph) * 8 + sh.baseX, 1 - Math.pow(0.3, dt));
-        sh.m.position.z = lerp(sh.m.position.z, Math.cos(t * sh.sp * 0.27 + sh.ph) * 8 + sh.baseZ, 1 - Math.pow(0.3, dt));
-        sh.m.rotation.z = Math.sin(t * sh.sp * 0.7 + sh.ph) * 0.2;
-        sh.m.visible = lum > 0.05;
+        const breathe = 0.75 + 0.25 * Math.sin(t * sh.sp * 2.2 + sh.ph);
+        sh.m.scale.x = sh.w * breathe;
+        sh.m.scale.y = sh.h * (0.85 + 0.15 * Math.sin(t * sh.sp * 1.3 + sh.ph));
+        sh.m.rotation.y = sh.ph + t * 0.03 * sh.sp;
       }
-      shaftMat.opacity = 0.40 * lum;
+      shaftMat.opacity = 0.42 * lum;
 
+      // marine snow drifting past, slowly sinking and drifting with the water
       const mp = motes.geo.attributes.position.array;
       for (let i = 0; i < motes.N; i++) {
         const m = motes.data[i];
-        m.y += m.sp * dt * 0.25;
-        m.x += Math.sin(t * 0.4 + m.ph) * dt * 0.35;
-        if (m.y > 1.0) { m.y = -20 - rand(0, 4); m.x = rand(-22, 22); m.z = rand(-22, 22); }
+        m.y -= m.sp * dt * 0.35;                          // it falls
+        m.x += Math.sin(t * 0.35 + m.ph) * dt * 0.12;
+        m.z += Math.cos(t * 0.28 + m.ph) * dt * 0.10;
+        if (m.y < -14) { m.y = 1.2; m.x = rand(-16, 16); m.z = rand(-16, 16); }
         mp[i * 3] = m.x; mp[i * 3 + 1] = m.y; mp[i * 3 + 2] = m.z;
       }
       motes.geo.attributes.position.needsUpdate = true;
+      motes.p.material.opacity = 0.10 + lum * 0.55;
+      motes.p.material.size = 0.03 + 0.02 * lum;
+      motes.p.visible = nearSurface;
 
-      const bp = diveBubbles.geo.attributes.position.array;
+      // bubbles: real spheres, rising and wobbling, drawn as tiny lenses
       for (let i = 0; i < diveBubbles.N; i++) {
         const b = diveBubbles.data[i];
         b.y += b.sp * dt;
-        b.x += Math.sin(t * 1.3 + b.ph) * dt * 0.5;
-        if (b.y > 0.6) { b.y = -20 - rand(0, 3); b.x = rand(-12, 12); b.z = rand(-12, 12); }
-        bp[i * 3] = b.x; bp[i * 3 + 1] = b.y; bp[i * 3 + 2] = b.z;
+        b.x += Math.sin(t * 1.4 + b.ph) * dt * 0.25;
+        b.z += Math.cos(t * 1.1 + b.ph) * dt * 0.18;
+        if (b.y > 0.8) { b.y = -14 - rand(0, 2); b.x = rand(-9, 9); b.z = rand(-9, 9); }
+        const s2 = b.r * (1 + 0.18 * Math.sin(t * 5 + b.ph));   // they pulse a little
+        const mm = diveBubbles.inst.instanceMatrix;
+        if (mm) diveBubbles.inst.setMatrixAt(i, { elements: [s2, 0, 0, 0, 0, s2, 0, 0, 0, 0, s2, 0, b.x, b.y, b.z, 1] });
       }
-      diveBubbles.geo.attributes.position.needsUpdate = true;
-      // the drifting volume rides with the diver (group already sits at the eye)
-      const moteFade = nearSurface ? 1 : lum;
-      motes.p.visible = nearSurface;
-      diveBubbles.p.visible = nearSurface;
-      motes.p.material.opacity = (0.12 + lum * 0.45) * moteFade;
-      diveBubbles.p.material.opacity = (0.15 + lum * 0.65) * moteFade;
+      diveBubbles.inst.material.opacity = 0.10 + lum * 0.22;
+      diveBubbles.inst.visible = nearSurface;
 
+      // the shimmering underside right over the diver's head
       const gp2 = surfaceGlow.geo.attributes.position.array;
       for (let i = 0; i < surfaceGlow.N; i++) {
         const g = surfaceGlow.data[i];
-        gp2[i * 3] = Math.sin(t * 0.3 + g.ph) * 6 + g.x;
-        gp2[i * 3 + 1] = -0.5 + Math.sin(t * 0.8 + g.ph) * 0.35;
-        gp2[i * 3 + 2] = Math.cos(t * 0.25 + g.ph) * 6 + g.z;
+        gp2[i * 3] = Math.sin(t * 0.3 + g.ph) * 2.2 + g.x;
+        gp2[i * 3 + 1] = Math.sin(t * 0.8 + g.ph) * 0.18 - 0.15;
+        gp2[i * 3 + 2] = Math.cos(t * 0.25 + g.ph) * 2.2 + g.z;
       }
       surfaceGlow.geo.attributes.position.needsUpdate = true;
+      surfaceGlow.p.material.opacity = 0.12 + lum * 0.18;
       surfaceGlow.p.visible = nearSurface;
     }
 
