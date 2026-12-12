@@ -242,6 +242,8 @@
       uNormalMap: { value: waterTex.normalMap },
       uFoamMap: { value: waterTex.foamMap },
       uDetail: { value: 1 },
+      uUnder: { value: 0 },
+      uFogStart: { value: 0.0 },
     },
     vertexShader: `
       uniform float uTime;
@@ -311,6 +313,8 @@
       uniform sampler2D uNormalMap;
       uniform sampler2D uFoamMap;
       uniform float uDetail;
+      uniform float uUnder;
+      uniform float uFogStart;
 
       varying vec3 vWorld;
       varying vec3 vNrm;
@@ -326,6 +330,7 @@
 
       void main(){
         vec3 V = normalize(uCamPos - vWorld);
+        bool under = !gl_FrontFacing;
 
         // detail normals: two scrolling layers of the baked normal map
         vec3 n1 = texture2D(uNormalMap, vUv * 1.3 + vec2(uTime * 0.010, -uTime * 0.008)).rgb * 2.0 - 1.0;
@@ -336,6 +341,21 @@
         float detailFade = 1.0 - smoothstep(30.0, 300.0, vFogDepth);
         vec3 N = normalize(normalize(vNrm) + detail * 0.85 * detailFade);
         if (!gl_FrontFacing) N = -N;
+
+        // ---------- seen from underneath: Snell's window + total internal reflection
+        if (under) {
+          vec3 Ndown = -N;
+          float c = clamp(dot(-V, Ndown), 0.0, 1.0);      // angle away from the surface normal
+          float window = smoothstep(0.42, 0.50, c);        // the ~48.6 deg transparent cone
+          vec3 refr = refract(V, Ndown, 1.333);
+          vec3 skyUp = skyColor(refr);
+          vec3 deep = mix(vec3(0.016, 0.106, 0.153), vec3(0.055, 0.290, 0.322), clamp(vCrest, 0.0, 1.0));
+          vec3 colU = mix(deep, skyUp * 0.92, window);
+          // the underside of the swell catches a little sunlight
+          colU += vec3(0.10, 0.32, 0.36) * pow(1.0 - c, 2.0) * 0.35;
+          gl_FragColor = vec4(colU, 1.0);
+          return;
+        }
 
         float NdV = clamp(dot(N, V), 0.0, 1.0);
         // cap the mirror term: real water still shows its body colour at grazing
@@ -410,6 +430,160 @@
     return w0 + w1 + w2 + w3;
   }
 
+  // soft round sprite used by the bubbles
+  let bubbleTex = null;
+  function makeBubbleTexture() {
+    if (bubbleTex) return bubbleTex;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(32, 32, 1, 32, 32, 31);
+    grd.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grd.addColorStop(0.55, 'rgba(210,245,255,0.45)');
+    grd.addColorStop(0.85, 'rgba(170,235,255,0.18)');
+    grd.addColorStop(1, 'rgba(170,235,255,0)');
+    g.fillStyle = grd;
+    g.beginPath();
+    g.arc(32, 32, 31, 0, Math.PI * 2);
+    g.fill();
+    bubbleTex = new THREE.CanvasTexture(c);
+    return bubbleTex;
+  }
+
+  // =================================================================== underwater
+  // Everything below is only visible (and only costs anything) while diving.
+  const underwater = new THREE.Group();
+  underwater.visible = false;
+  scene.add(underwater);
+
+  // --- sunlight shafts fanning down from the surface
+  const shaftTex = (function () {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 256;
+    const g = c.getContext('2d');
+    const grd = g.createLinearGradient(0, 0, 0, 256);
+    grd.addColorStop(0, 'rgba(190,240,255,0.85)');
+    grd.addColorStop(0.45, 'rgba(150,225,255,0.28)');
+    grd.addColorStop(1, 'rgba(120,200,255,0)');
+    g.fillStyle = grd;
+    // soft-edged beam
+    for (let i = 0; i < 64; i++) {
+      const a = Math.sin((i / 64) * Math.PI);
+      g.globalAlpha = a * a;
+      g.fillRect(i, 0, 1, 256);
+    }
+    return new THREE.CanvasTexture(c);
+  })();
+  const shaftMat = new THREE.MeshBasicMaterial({
+    map: shaftTex, transparent: true, opacity: 0.32, depthWrite: false,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+  });
+  const shafts = [];
+  for (let i = 0; i < 9; i++) {
+    const geo = new THREE.PlaneGeometry(rand(4, 11), rand(34, 60), 1, 1);
+    const m = new THREE.Mesh(geo, shaftMat);
+    m.position.set(rand(-60, 60), rand(-34, -8), rand(-70, 70));
+    m.rotation.z = rand(-0.16, 0.16);
+    m.rotation.y = rand(0, TAU);
+    underwater.add(m);
+    shafts.push({ m, ph: rand(0, TAU), sp: rand(0.2, 0.5) });
+  }
+
+  // --- suspended particles drifting in the water column
+  const motes = (function () {
+    const N = 260;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(N * 3);
+    const data = [];
+    for (let i = 0; i < N; i++) {
+      data.push({ x: rand(-55, 55), y: rand(-40, 2), z: rand(-55, 55), ph: rand(0, TAU), sp: rand(0.2, 0.9) });
+      pos[i * 3] = data[i].x; pos[i * 3 + 1] = data[i].y; pos[i * 3 + 2] = data[i].z;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      size: 0.22, color: 0xd6f6ff, transparent: true, opacity: 0.55,
+      depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false,
+    });
+    const p = new THREE.Points(geo, mat);
+    p.frustumCulled = false;
+    p.renderOrder = 4;
+    underwater.add(p);
+    return { p, geo, data, N };
+  })();
+
+  // --- bubbles rising toward the light
+  const diveBubbles = (function () {
+    const N = 90;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(N * 3);
+    const data = [];
+    for (let i = 0; i < N; i++) {
+      data.push({ x: rand(-30, 30), y: rand(-40, 2), z: rand(-30, 30), sp: rand(1.2, 3.4), r: rand(0.7, 1.9), ph: rand(0, TAU) });
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      size: 0.6, map: makeBubbleTexture(), color: 0xe9fbff, transparent: true, opacity: 0.8,
+      depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false,
+    });
+    const p = new THREE.Points(geo, mat);
+    p.frustumCulled = false;
+    p.renderOrder = 5;
+    underwater.add(p);
+    return { p, geo, data, N };
+  })();
+
+  // --- the shimmering underside of the surface, right above the diver
+  const surfaceGlow = (function () {
+    const N = 46;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(N * 3);
+    const data = [];
+    for (let i = 0; i < N; i++) {
+      data.push({ x: rand(-22, 22), z: rand(-22, 22), ph: rand(0, TAU), sp: rand(0.6, 1.6), s: rand(1.2, 3.4) });
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      size: 4.2, map: makeBubbleTexture(), color: 0xbdf4ff, transparent: true, opacity: 0.3,
+      depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false,
+    });
+    const p = new THREE.Points(geo, mat);
+    p.frustumCulled = false;
+    p.renderOrder = 3;
+    underwater.add(p);
+    return { p, geo, data, N };
+  })();
+
+  // --- depth haze: a big sphere seen from inside, tinted by depth
+  const hazeMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uTop: { value: new THREE.Color('#1d7f96') },
+      uBottom: { value: new THREE.Color('#05253a') },
+      uAmount: { value: 1 },
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main(){
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      precision highp float;
+      uniform vec3 uTop;
+      uniform vec3 uBottom;
+      varying vec3 vDir;
+      void main(){
+        float t = smoothstep(-0.35, 0.55, vDir.y);
+        vec3 col = mix(uBottom, uTop, t);
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  const haze = new THREE.Mesh(new THREE.SphereGeometry(420, 20, 14), hazeMat);
+  haze.frustumCulled = false;
+  underwater.add(haze);
+
   // ------------------------------------------------------------- view / cam
   const view = {
     x: 0, z: 0, y: 6,
@@ -418,6 +592,9 @@
     maxSpeed: 17,     // km per second
     height: 3.4,
     distance: 0,      // km travelled
+    underwater: false,
+    depth: 0,         // metres below the surface
+    depthTarget: 0,
     milestone: 0,
     edgeWarned: false,
   };
@@ -441,6 +618,9 @@
     pauseScore: $('pauseScore'),
     best: $('best'),
     hint: $('hint'),
+    depthBox: $('depthBox'),
+    depthNum: $('depthNum'),
+    diveBtn: $('diveBtn'),
   };
   function toast(msg, ms) {
     el.toast.textContent = msg;
@@ -581,6 +761,8 @@
       } catch (err) { toast('هذا الجهاز لا يدعم المستشعر'); }
     });
 
+    $('diveBtn').addEventListener('click', () => toggleDive());
+
     $('startBtn').addEventListener('click', start);
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
@@ -589,6 +771,33 @@
     $('newBtn').addEventListener('click', () => { pause(false); reset(); });
     $('soundBtn').addEventListener('click', toggleSound);
     $('pauseBtn').addEventListener('click', () => togglePause());
+  }
+
+  // ------------------------------------------------------------- diving
+  const DIVE_MAX = 46;        // metres of water column available
+  function setDive(on) {
+    if (view.underwater === on) return;
+    view.underwater = on;
+    view.depthTarget = on ? 18 : 0;
+    if (el.depthBox) el.depthBox.classList.toggle('on', on);
+    if (el.diveBtn) el.diveBtn.classList.toggle('on', on);
+    if (el.pad) el.pad.classList.toggle('dive', on);
+    underwater.visible = true; // fade handled by depth, hide again at the surface
+    // duck / lift the audio: the world goes muffled once the head is under
+    if (audio.noise) {
+      audio.noise.bp.type = on ? 'lowpass' : 'bandpass';
+      audio.noise.bp.frequency.value = on ? 300 : 520;
+    }
+    toast(on ? 'غوص 🤿 — اسحب العصا لأعلى للصعود' : 'عودة إلى السطح ☀️', 2200);
+    if (on && audio.ctx && audio.bubble) {
+      audio.bubble.gain.gain.cancelScheduledValues(audio.ctx.currentTime);
+      audio.bubble.gain.gain.setValueAtTime(0.12, audio.ctx.currentTime);
+      audio.bubble.gain.gain.exponentialRampToValueAtTime(0.001, audio.ctx.currentTime + 1.4);
+    }
+  }
+  function toggleDive() {
+    if (state === 'splash') return;
+    setDive(!view.underwater);
   }
 
   // ------------------------------------------------------------ game state
@@ -607,6 +816,12 @@
   function reset() {
     view.x = 0; view.z = 0; view.y = 6; view.angle = Math.PI;
     view.speed = 0; view.distance = 0; view.milestone = 0; view.edgeWarned = false;
+    view.underwater = false; view.depth = 0; view.depthTarget = 0;
+    underwater.visible = false;
+    if (el.depthBox) el.depthBox.classList.remove('on');
+    if (el.diveBtn) el.diveBtn.classList.remove('on');
+    if (el.pad) el.pad.classList.remove('dive');
+    if (audio.noise) { audio.noise.bp.type = 'bandpass'; audio.noise.bp.frequency.value = 520; }
     camera.position.set(0, 6, 14);
     el.splash.classList.remove('hide');
     el.pause.classList.remove('show');
@@ -725,33 +940,113 @@
     seaMat.uniforms.uTime.value = t;
     seaMat.uniforms.uCamPos.value.copy(camera.position);
 
-    // eye glides just above the swell, looking into the distance
-    const targetY = view.height + seaHeight(view.x, view.z, t) * 0.9;
-    view.y = lerp(view.y, targetY, 1 - Math.pow(0.02, dt));
-    camera.position.set(view.x, view.y, view.z);
-    camera.lookAt(
-      view.x + fx * 60,
-      view.y - 1.15 + Math.sin(t * 0.7) * 0.22,
-      view.z + fz * 60
-    );
+    // ---- surface vs. underwater eye
+    const surfY = seaHeight(view.x, view.z, t);
+    if (view.underwater) {
+      // vertical control: stick/keys up = ascend toward the light, down = dive
+      let ascend = 0;
+      if (keys['arrowup'] || keys['w']) ascend += 1;
+      if (keys['arrowdown'] || keys['s']) ascend -= 1;
+      if (pad.active) ascend += -pad.dy;
+      view.depthTarget = clamp(view.depthTarget - ascend * 6.5 * dt, 2.0, DIVE_MAX);
+      // breaking the surface clears the dive mode
+      if (ascend > 0.15 && view.depthTarget <= 2.6) setDive(false);
+    }
+    const depthGoal = view.underwater ? view.depthTarget : 0;
+    view.depth = lerp(view.depth, depthGoal, 1 - Math.pow(0.02, dt));
+    const submerged = view.underwater || view.depth > 0.8;
+
+    seaMat.uniforms.uUnder.value = submerged ? 1 : 0;
+    if (submerged) {
+      view.y = lerp(view.y, surfY - Math.max(view.depth, 0.8), 1 - Math.pow(0.05, dt));
+      camera.position.set(view.x, view.y, view.z);
+      // look slightly upward, toward the light, while diving
+      const pitch = 0.10 + Math.min(view.depth / DIVE_MAX, 1) * 0.12;
+      camera.lookAt(
+        view.x + fx * 60,
+        view.y + pitch * 60 + Math.sin(t * 0.5) * 0.6,
+        view.z + fz * 60
+      );
+      camera.fov = lerp(camera.fov, 74, 1 - Math.pow(0.08, dt));
+    } else {
+      view.y = lerp(view.y, view.height + surfY * 0.9, 1 - Math.pow(0.02, dt));
+      camera.position.set(view.x, view.y, view.z);
+      camera.lookAt(
+        view.x + fx * 60,
+        view.y - 1.15 + Math.sin(t * 0.7) * 0.22,
+        view.z + fz * 60
+      );
+      camera.fov = lerp(camera.fov, 62 + Math.min(Math.abs(view.speed) / view.maxSpeed, 1.4) * 8, 1 - Math.pow(0.08, dt));
+    }
     camera.fov = lerp(camera.fov, 62 + Math.min(Math.abs(view.speed) / view.maxSpeed, 1.4) * 8, 1 - Math.pow(0.08, dt));
     camera.updateProjectionMatrix();
 
-    sky.position.set(camera.position.x, 0, camera.position.z);
+    // ---- underwater volume (light shafts, motes, bubbles, depth haze)
+    underwater.visible = submerged;
+    if (submerged) {
+      const d01 = clamp(view.depth / DIVE_MAX, 0, 1);
+      underwater.position.set(view.x, 0, view.z);
+      haze.position.set(0, -view.depth * 0.35, 0);
+      hazeMat.uniforms.uAmount.value = 1;
+      hazeMat.uniforms.uTop.value.setRGB(
+        lerp(0.113, 0.043, d01), lerp(0.498, 0.235, d01), lerp(0.588, 0.290, d01)
+      );
+      for (let i = 0; i < shafts.length; i++) {
+        const sh = shafts[i];
+        sh.m.position.y = lerp(sh.m.position.y, -view.depth * 0.55 - 6 + Math.sin(t * sh.sp + sh.ph) * 2, 1 - Math.pow(0.2, dt));
+        sh.m.rotation.z = Math.sin(t * sh.sp * 0.7 + sh.ph) * 0.2;
+      }
+      shaftMat.opacity = 0.16 + (1 - d01) * 0.24;
+
+      const mp = motes.geo.attributes.position.array;
+      for (let i = 0; i < motes.N; i++) {
+        const m = motes.data[i];
+        m.y += m.sp * dt * 0.25;
+        m.x += Math.sin(t * 0.4 + m.ph) * dt * 0.35;
+        if (m.y > 1.5) { m.y = -DIVE_MAX - rand(0, 12); m.x = rand(-55, 55); m.z = rand(-55, 55); }
+        mp[i * 3] = m.x; mp[i * 3 + 1] = m.y; mp[i * 3 + 2] = m.z;
+      }
+      motes.geo.attributes.position.needsUpdate = true;
+
+      const bp = diveBubbles.geo.attributes.position.array;
+      for (let i = 0; i < diveBubbles.N; i++) {
+        const b = diveBubbles.data[i];
+        b.y += b.sp * dt;
+        b.x += Math.sin(t * 1.3 + b.ph) * dt * 0.5;
+        if (b.y > 1.0) { b.y = -DIVE_MAX - rand(0, 10); b.x = rand(-30, 30); b.z = rand(-30, 30); }
+        bp[i * 3] = b.x; bp[i * 3 + 1] = b.y; bp[i * 3 + 2] = b.z;
+      }
+      diveBubbles.geo.attributes.position.needsUpdate = true;
+
+      const gp2 = surfaceGlow.geo.attributes.position.array;
+      for (let i = 0; i < surfaceGlow.N; i++) {
+        const g = surfaceGlow.data[i];
+        gp2[i * 3] = Math.sin(t * 0.3 + g.ph) * 6 + g.x;
+        gp2[i * 3 + 1] = -0.5 + Math.sin(t * 0.8 + g.ph) * 0.35;
+        gp2[i * 3 + 2] = Math.cos(t * 0.25 + g.ph) * 6 + g.z;
+      }
+      surfaceGlow.geo.attributes.position.needsUpdate = true;
+    }
     sunHalo.position.copy(sky.position).add(SUN_DIR.clone().multiplyScalar(620));
     sunGlow.position.copy(sunHalo.position);
 
     // waves get louder with speed
     if (audio.noise) {
       const s01 = Math.min(Math.abs(view.speed) / view.maxSpeed, 1.4);
-      audio.noise.gain.gain.value = 0.16 + s01 * 0.14;
-      audio.noise.bp.frequency.value = 420 + s01 * 380;
+      if (submerged) {
+        audio.noise.gain.gain.value = 0.10 + s01 * 0.06;
+        audio.noise.bp.frequency.value = 240 + s01 * 140;
+      } else {
+        audio.noise.gain.gain.value = 0.16 + s01 * 0.14;
+        audio.noise.bp.frequency.value = 420 + s01 * 380;
+      }
     }
 
     // ---- HUD
     hudT += dt;
     if (hudT > 0.1) {
       hudT = 0;
+      if (el.depthNum) el.depthNum.textContent = Math.max(0, Math.round(view.depth));
       el.speed.textContent = Math.round(Math.abs(view.speed)).toLocaleString('en-US');
       el.speedBar.style.width = Math.min(100, (Math.abs(view.speed) / (view.maxSpeed * 1.7)) * 100) + '%';
       const km = Math.round(view.distance);
