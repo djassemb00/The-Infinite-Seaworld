@@ -361,7 +361,7 @@
 
 <!-- start screen -->
 <div id="splash" class="overlay">
-  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v11</span></div>
+  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v12</span></div>
   <h1>عالم البحار<br>اللانهائي<span>INFINITE SEAWORLD</span></h1>
   <p class="sub">بحر بمقياس <b>1:1 حقيقي</b> — كل وحدة = متر واحد: الموج 1–2 م، عينك على 1.8 م، وعرض الماء 1,392,700 كم. انزل تحت السطح بـ <b>🤿</b>: نافذة سنيل، أشعة الشمس المائلة، أضواء كثافة الماء (caustics)، وفقاعات حقيقية.</p>
   <div class="keys">
@@ -387,7 +387,7 @@
   </div>
 </div>
 
-<div class="credit">مقياس حقيقي 1:1 · 1 وحدة = 1 متر · بحجم الشمس — <span id="ver">v11</span></div>
+<div class="credit">مقياس حقيقي 1:1 · 1 وحدة = 1 متر · بحجم الشمس — <span id="ver">v12</span></div>
 
 <script>
 /**
@@ -926,22 +926,25 @@
           vec3 colU = mix(mirrored, sky, win);
           colU = mix(colU, mix(sky, vec3(0.75, 0.95, 1.0), 0.45), graze * (1.0 - win) * 0.55);
 
+          // metres, clamped to a sane float range for the whole branch
+          float dep = clamp(uDepthM, 0.0, 2.0e6);
+
           // --- caustics: bright filaments of light focused by the surface above
-          vec2 cUv = vUv + uSunLocal.xz * 0.9 * clamp(uDepthM * 0.02, 0.0, 1.0);
+          vec2 cUv = vUv + uSunLocal.xz * 0.9 * clamp(dep * 0.02, 0.0, 1.0);
           float c1 = texture2D(uCaustic, cUv * 1.6 + vec2(0.013 * uTime, 0.008 * uTime)).r;
           float c2 = texture2D(uCaustic, cUv * 2.7 - vec2(0.009 * uTime, 0.014 * uTime)).r;
           float caus = pow(clamp(c1 * c2 * 1.9, 0.0, 1.0), 1.15);
           // caustics only exist where light gets in: fade with depth
-          float causFade = exp(-uDepthM / 90.0) * win;
+          float causFade = exp(-dep / 90.0) * win;
           colU += vec3(0.55, 0.90, 0.92) * caus * causFade * 1.25;
           // the flat underside catches a lot of the diffuse daylight
           colU += vec3(0.06, 0.16, 0.18) * win * (0.35 + 0.45 * vCrest);
 
           // --- absorption: red is gone in a few metres, blue lasts the longest
-          vec3 absorb = exp(-vec3(0.34, 0.075, 0.040) * uDepthM * 0.35);
+          vec3 absorb = exp(-vec3(0.34, 0.075, 0.040) * dep * 0.35);
           colU *= absorb * 1.05;
           // and the water body itself glows a little with the light that is left
-          colU += vec3(0.02, 0.10, 0.13) * exp(-uDepthM / 45.0);
+          colU += vec3(0.02, 0.10, 0.13) * exp(-dep / 45.0);
 
           // with the water in the air above you, the volume haze takes over:
           // at the horizon the surface fades into exactly the haze colour, so no
@@ -1178,11 +1181,20 @@
     for (let i = 0; i < N; i++) {
       data.push({
         x: rand(-9, 9), y: rand(-14, 0), z: rand(-9, 9),
-        r: rand(0.004, 0.02), sp: rand(0.18, 0.45), ph: rand(0, TAU),
+        r: rand(0.02, 0.055), sp: rand(0.18, 0.45), ph: rand(0, TAU),
       });
     }
+    // seed every instance immediately: a fresh (all-zero) instance buffer would
+    // render as one giant sphere sitting on the eye
+    const m4 = new THREE.Matrix4();
+    for (let i = 0; i < N; i++) {
+      const d = data[i];
+      m4.set(d.r, 0, 0, d.x, 0, d.r, 0, d.y, 0, 0, d.r, d.z, 0, 0, 0, 1);
+      inst.setMatrixAt(i, m4);
+    }
+    if (inst.instanceMatrix) inst.instanceMatrix.needsUpdate = true;
     underwater.add(inst);
-    return { inst, data, N };
+    return { inst, data, N, m4 };
   })();
 
   // --- the shimmering underside of the surface, right above the diver
@@ -1874,7 +1886,8 @@
     // so every prop keeps its metre size while riding with the diver.
     underwater.visible = submerged;
     haze.visible = submerged;
-    seaMat.uniforms.uDepthM.value = submerged ? Math.max(0, view.depth) : 0;
+    const depthM = submerged && isFinite(view.depth) ? Math.max(0, view.depth) : 0;
+    seaMat.uniforms.uDepthM.value = depthM;
     const hzT = hazeMat.uniforms.uTop.value, hzB = hazeMat.uniforms.uBottom.value;
     seaMat.uniforms.uHazeTop.value.setRGB(hzT.r, hzT.g, hzT.b);
     seaMat.uniforms.uHazeBottom.value.setRGB(hzB.r, hzB.g, hzB.b);
@@ -1928,9 +1941,15 @@
         b.z += Math.cos(t * 1.1 + b.ph) * dt * 0.18;
         if (b.y > 0.8) { b.y = -14 - rand(0, 2); b.x = rand(-9, 9); b.z = rand(-9, 9); }
         const s2 = b.r * (1 + 0.18 * Math.sin(t * 5 + b.ph));   // they pulse a little
-        const mm = diveBubbles.inst.instanceMatrix;
-        if (mm) diveBubbles.inst.setMatrixAt(i, { elements: [s2, 0, 0, 0, 0, s2, 0, 0, 0, 0, s2, 0, b.x, b.y, b.z, 1] });
+        // a real Matrix4: setMatrixAt copies from it, it does not accept plain objects
+        const m4 = diveBubbles.m4;
+        m4.set(s2, 0, 0, b.x,
+               0, s2, 0, b.y,
+               0, 0, s2, b.z,
+               0, 0, 0, 1);
+        diveBubbles.inst.setMatrixAt(i, m4);
       }
+      if (diveBubbles.inst.instanceMatrix) diveBubbles.inst.instanceMatrix.needsUpdate = true;
       diveBubbles.inst.material.opacity = 0.10 + lum * 0.22;
       diveBubbles.inst.visible = nearSurface;
 
@@ -2013,7 +2032,7 @@
       hintTimer -= dt;
       if (hintTimer <= 0) showHint(false);
     }
-    drawMap(t);
+    try { drawMap(t); } catch (err) { loopFault('map', err); }
   }
 
   // ------------------------------------------------------------------- loop
@@ -2065,6 +2084,21 @@
     camera.position.set(0, 0, 0);
     camera.lookAt(Math.sin(t * 0.07) * 300, -0.9, -600);
   }
+  let loopFaults = 0;
+  function loopFault(where, err) {
+    loopFaults++;
+    if (loopFaults <= 3) {
+      console.error('[sea ' + where + ']', err);
+      window.__shaderErrors.push(where + ': ' + (err && err.message ? err.message : err));
+      const box = document.getElementById('shaderError');
+      if (box && loopFaults === 1) {
+        box.style.display = 'block';
+        box.textContent = 'خطأ مؤقت في ' + where + ' — ' + String((err && err.message) || err).slice(0, 180);
+        setTimeout(() => { box.style.display = 'none'; }, 6000);
+      }
+    }
+    // recover: a skipped frame is harmless, a frozen loop is not
+  }
   function frame(now) {
     requestAnimationFrame(frame);
     let dt = (now - last) / 1000;
@@ -2080,14 +2114,18 @@
       sunHalo.position.copy(SUN_DIR).multiplyScalar(20000);
       sunGlow.position.copy(sunHalo.position);
       camera.updateProjectionMatrix();
-      drawMap(elapsed);
-      renderer.render(scene, camera);
+      try { drawMap(elapsed); } catch (err) { loopFault('map', err); }
+      try { renderer.render(scene, camera); } catch (err) { loopFault('render', err); }
       return;
     }
     elapsed += dt;
-    update(dt, elapsed);
-    monitorPerf(dt);
-    renderer.render(scene, camera);
+    try {
+      update(dt, elapsed);
+    } catch (err) { loopFault('update', err); }
+    try { monitorPerf(dt); } catch (err) { loopFault('perf', err); }
+    try {
+      renderer.render(scene, camera);
+    } catch (err) { loopFault('render', err); }
   }
 
   // ---------------------------------------------------------------- resize
