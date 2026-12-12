@@ -15,8 +15,8 @@ const game = fs.readFileSync(path.join(root, 'game.js'), 'utf8');
 const inline = (src) => src.replace(/<\/script/gi, '<\\/script');
 
 let out = html
-  .replace('<script src="vendor/three.min.js"></script>', () => `<script>\n${inline(three)}\n</script>`)
-  .replace('<script src="game.js"></script>', () => `<script>\n${inline(game)}\n</script>`);
+  .replace(/<script src="vendor\/three\.min\.js[^"]*"><\/script>/, () => `<script>\n${inline(three)}\n</script>`)
+  .replace(/<script src="game\.js[^"]*"><\/script>/, () => `<script>\n${inline(game)}\n</script>`);
 
 out = out.replace(
   '<title>',
