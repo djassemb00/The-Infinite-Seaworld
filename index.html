@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0e6f9c" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>عالم البحار اللانهائي — The Infinite Seaworld</title>
+<style>
+  :root{
+    --glass: rgba(6, 32, 50, .46);
+    --glass-brd: rgba(150, 232, 255, .28);
+    --gold:#ffd75e;
+    --cyan:#7ef0ff;
+    --deep:#04202f;
+    --font: "SF Pro Display", "Segoe UI", "Noto Kufi Arabic", "Tajawal", system-ui, -apple-system, sans-serif;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{
+    margin:0; padding:0; height:100%; overflow:hidden;
+    background:#0b5679; color:#eafaff; font-family:var(--font);
+    overscroll-behavior:none; touch-action:none; user-select:none; -webkit-user-select:none;
+  }
+  #scene{ position:fixed; inset:0; width:100%; height:100%; display:block; }
+
+  /* ---------------------------------------------------------- HUD */
+  #hud{ position:fixed; inset:0; pointer-events:none; z-index:5; }
+  .glass{
+    background:var(--glass);
+    border:1px solid var(--glass-brd);
+    backdrop-filter: blur(10px) saturate(130%);
+    -webkit-backdrop-filter: blur(10px) saturate(130%);
+    box-shadow: 0 8px 24px rgba(0, 20, 35, .28), inset 0 1px 0 rgba(255,255,255,.14);
+    border-radius:16px;
+  }
+  .panel{
+    position:absolute; top:calc(env(safe-area-inset-top, 0px) + 10px);
+    display:flex; align-items:center; gap:8px; padding:8px 12px;
+    font-size:13px; font-weight:700; letter-spacing:.2px;
+  }
+  #score{ left:12px; }
+  #score .ico{ font-size:15px; filter:drop-shadow(0 0 6px rgba(255,215,94,.8)); }
+  #score .val{ color:var(--gold); font-size:18px; font-variant-numeric:tabular-nums; }
+  #score .lbl{ opacity:.7; font-size:10px; font-weight:600; }
+
+  #speedBox{
+    right:12px; flex-direction:column; align-items:stretch; gap:5px;
+    min-width:96px; padding:8px 11px 9px;
+  }
+  #speedBox .row{ display:flex; align-items:baseline; gap:5px; justify-content:flex-end; }
+  #speedNum{ font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; color:#fff; }
+  #speedBox small{ opacity:.66; font-size:9px; font-weight:600; }
+  #speedTrack{ height:4px; border-radius:4px; background:rgba(255,255,255,.16); overflow:hidden; }
+  #speedBar{
+    height:100%; width:0%; border-radius:4px;
+    background:linear-gradient(90deg, #4fe3c1, #7ef0ff 55%, #ffd75e);
+    transition:width .12s linear;
+  }
+
+  /* HUD is laid out on physical edges so the RTL page direction never flips it */
+  #topMeta{
+    position:absolute; top:calc(env(safe-area-inset-top, 0px) + 10px);
+    left:12px; display:flex; flex-direction:column; align-items:center; gap:6px;
+  }
+  #compass{
+    width:64px; height:64px; border-radius:50%;
+    display:grid; place-items:center; position:relative;
+  }
+  #dial{ position:absolute; inset:4px; border-radius:50%; transform:rotate(var(--rot, 0deg)); transition:transform .18s ease-out; }
+  #dial span{
+    position:absolute; left:50%; top:50%; font-size:8px; font-weight:800;
+    line-height:1; text-align:center; color:rgba(235,252,255,.92);
+    transform:translate(-50%, -50%); will-change:transform;
+  }
+  #dial span.n{ color:#ff9a72; font-size:10px; }
+  #dial span.e{ color:rgba(160,240,255,.95); }
+  #compass::before{content:"";position:absolute;inset:8px;border-radius:50%;border:1px solid rgba(160,235,255,.16);}
+  #needle{
+    position:absolute; top:5px; left:50%; width:0; height:0; transform:translateX(-50%);
+    border-left:5px solid transparent; border-right:5px solid transparent;
+    border-top:7px solid var(--cyan); filter:drop-shadow(0 0 4px rgba(126,240,255,.9));
+  }
+  #distWrap{ font-size:10px; font-weight:700; opacity:.92; padding:4px 10px; }
+  #dist{ color:var(--cyan); font-variant-numeric:tabular-nums; }
+
+  /* minimap */
+  #mapWrap{
+    position:absolute; left:12px;
+    bottom:calc(env(safe-area-inset-bottom, 0px) + 18px);
+    width:96px; height:96px; border-radius:50%; padding:3px;
+    display:grid; place-items:center;
+  }
+  #map{ width:100%; height:100%; display:block; }
+  #mapWrap .cap{
+    position:absolute; top:-16px; left:50%; transform:translateX(-50%);
+    font-size:9px; font-weight:700; opacity:.55; white-space:nowrap;
+  }
+
+  /* joystick */
+  #pad{
+    position:absolute; right:16px;
+    bottom:calc(env(safe-area-inset-bottom, 0px) + 20px);
+    width:118px; height:118px; border-radius:50%;
+    pointer-events:auto; touch-action:none;
+    display:grid; place-items:center;
+    background:radial-gradient(circle at 50% 45%, rgba(126,240,255,.13), rgba(4,32,47,.34) 68%);
+  }
+  #pad::before{
+    content:""; position:absolute; inset:11px; border-radius:50%;
+    border:1px dashed rgba(170,240,255,.24);
+  }
+  #knob{
+    width:50px; height:50px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #e9feff, #79dff5 45%, #2c9ec0 100%);
+    box-shadow:0 6px 16px rgba(0,20,35,.4), 0 0 16px rgba(126,240,255,.45), inset 0 -3px 8px rgba(0,50,70,.35);
+    will-change:transform;
+  }
+  #pad .hintArrows{ position:absolute; font-size:10px; opacity:.45; font-weight:800; }
+  #pad .h{ top:6px; } #pad .s{ bottom:6px; }
+
+  /* boost */
+  #boostBtn{
+    position:absolute; right:calc(16px + 132px);
+    bottom:calc(env(safe-area-inset-bottom, 0px) + 34px);
+    width:62px; height:62px; border-radius:50%;
+    pointer-events:auto; touch-action:none; display:grid; place-items:center;
+    font-size:22px; color:#fff; border:1px solid rgba(255,190,90,.45);
+    background:radial-gradient(circle at 40% 30%, rgba(255,205,96,.4), rgba(120,60,0,.55));
+    box-shadow:0 6px 18px rgba(0,20,35,.35), inset 0 1px 0 rgba(255,255,255,.2);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  #boostBtn.on{ transform:scale(.92); box-shadow:0 0 26px rgba(255,196,80,.75), inset 0 1px 0 rgba(255,255,255,.3); }
+  #boostBtn small{ position:absolute; bottom:-16px; font-size:9px; opacity:.7; font-weight:700; white-space:nowrap; }
+
+  /* small round buttons stacked under the speed gauge */
+  #tools{
+    position:absolute; right:12px;
+    top:calc(env(safe-area-inset-top, 0px) + 80px);
+    display:flex; flex-direction:column; gap:8px; align-items:center;
+  }
+  .tool{
+    width:36px; height:36px; border-radius:12px; display:grid; place-items:center;
+    font-size:15px; pointer-events:auto; cursor:pointer; color:#eafaff;
+    background:var(--glass); border:1px solid var(--glass-brd);
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .tool.on{ background:rgba(126,240,255,.24); border-color:rgba(126,240,255,.7); }
+
+  #toast{
+    position:absolute; top:calc(env(safe-area-inset-top, 0px) + 128px); left:50%; transform:translate(-50%, 0) scale(.94);
+    padding:10px 18px; border-radius:999px; font-size:13px; font-weight:700;
+    background:rgba(4,32,47,.66); border:1px solid rgba(255,215,94,.4);
+    color:#fff8e1; opacity:0; transition:opacity .2s ease, transform .2s ease;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); white-space:nowrap;
+  }
+  #toast.show{ opacity:1; transform:translate(-50%, 0) scale(1); }
+
+  /* ------------------------------------------------------- overlays */
+  .overlay{
+    position:fixed; inset:0; z-index:10; overflow-y:auto; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:16px; padding:24px;
+    text-align:center; transition:opacity .35s ease, visibility .35s ease;
+  }
+  #splash{
+    background:
+      radial-gradient(120% 80% at 50% 110%, rgba(255,190,120,.22), transparent 60%),
+      linear-gradient(180deg, rgba(4,36,58,.72), rgba(3,26,42,.82));
+    backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);
+  }
+  #splash.hide, #pause:not(.show){ opacity:0; visibility:hidden; pointer-events:none; }
+  .kicker{
+    font-size:11px; font-weight:800; letter-spacing:3px; text-transform:uppercase;
+    color:var(--cyan); opacity:.9;
+  }
+  h1{
+    margin:0; font-size:clamp(30px, 9vw, 52px); line-height:1.05; font-weight:900;
+    color:#fff;
+    text-shadow:0 4px 0 rgba(0,60,90,.35), 0 0 34px rgba(126,240,255,.45);
+  }
+  h1 span{ display:block; font-size:.42em; letter-spacing:.32em; color:var(--gold); margin-top:10px; font-weight:800; }
+  .sub{ max-width:22em; font-size:13px; line-height:1.75; opacity:.88; margin:0; }
+  .keys{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; max-width:26em; }
+  .key{
+    font-size:11px; font-weight:700; padding:7px 11px; border-radius:10px;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); opacity:.92;
+  }
+  .btn{
+    pointer-events:auto; cursor:pointer; border:none; font-family:inherit;
+    font-size:17px; font-weight:900; letter-spacing:.3px; color:#04202f;
+    padding:16px 44px; border-radius:999px;
+    background:linear-gradient(180deg, #fff3b8, #ffd04d 55%, #f0a72b);
+    box-shadow:0 10px 28px rgba(255,190,70,.38), inset 0 2px 0 rgba(255,255,255,.8), inset 0 -3px 0 rgba(150,90,0,.35);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:active{ transform:translateY(2px) scale(.985); box-shadow:0 4px 14px rgba(255,190,70,.3), inset 0 2px 0 rgba(255,255,255,.7); }
+  .btn.ghost{
+    background:rgba(255,255,255,.1); color:#eafaff; font-size:14px; padding:13px 26px;
+    border:1px solid rgba(255,255,255,.25); box-shadow:none;
+  }
+  .best{ font-size:12px; font-weight:700; opacity:.85; }
+  .best b{ color:var(--gold); font-size:15px; }
+
+  #pause{ background:rgba(3,22,36,.62); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+  #pause h2{ margin:0 0 2px; font-size:26px; font-weight:900; }
+  #pause .row{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+
+  @supports (height: 100dvh){ .overlay{ min-height:100dvh; } }
+  .credit{ position:fixed; bottom:calc(env(safe-area-inset-bottom,0px) + 8px); left:0; right:0; text-align:center; font-size:9px; opacity:.35; z-index:11; pointer-events:none; }
+
+  @media (max-height: 560px){
+    h1{ font-size:26px; }
+    .sub{ display:none; }
+    #mapWrap{ width:72px; height:72px; }
+    #pad{ width:96px; height:96px; }
+    #knob{ width:42px; height:42px; }
+  }
+  @media (min-width: 900px){
+    #pad, #boostBtn{ opacity:.5; }
+    #pad:hover, #boostBtn:hover{ opacity:1; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="hud">
+  <!-- treasure counter -->
+  <div id="score" class="panel glass">
+    <span class="ico">💎</span>
+    <div style="display:flex;flex-direction:column;line-height:1.05">
+      <span class="val" id="gold">0</span>
+      <span class="lbl">كنوز</span>
+    </div>
+  </div>
+
+  <!-- speed -->
+  <div id="speedBox" class="panel glass">
+    <div class="row"><span id="speedNum">0</span><small>عقدة</small></div>
+    <div id="speedTrack"><div id="speedBar"></div></div>
+  </div>
+
+  <!-- compass + distance -->
+  <div id="topMeta">
+    <div id="compass" class="glass">
+      <div id="dial">
+        <span class="n" style="transform:translate(-50%, -50%) translateY(-18px)">N</span>
+        <span class="e" style="transform:translate(-50%, -50%) translateX(-18px)">W</span>
+        <span style="transform:translate(-50%, -50%) translateY(18px)">S</span>
+        <span class="e" style="transform:translate(-50%, -50%) translateX(18px)">E</span>
+      </div>
+      <div id="needle"></div>
+    </div>
+    <div id="distWrap" class="glass">المسافة <span id="dist">0</span> م</div>
+  </div>
+
+  <!-- tools -->
+  <div id="tools">
+    <div class="tool" id="pauseBtn" title="إيقاف مؤقت">⏸</div>
+    <div class="tool" id="soundBtn" title="الصوت">🔊</div>
+    <div class="tool" id="gyro" title="إمالة الهاتف">📱</div>
+  </div>
+
+  <!-- minimap -->
+  <div id="mapWrap" class="glass">
+    <canvas id="map" width="180" height="180"></canvas>
+    <div class="cap">خريطة العالم</div>
+  </div>
+
+  <!-- joystick -->
+  <div id="pad">
+    <span class="hintArrows h">▲</span>
+    <span class="hintArrows s">▼</span>
+    <div id="knob"></div>
+  </div>
+
+  <!-- boost -->
+  <div id="boostBtn">⚡<small>تعزيز</small></div>
+
+  <div id="toast"></div>
+</div>
+
+<!-- start screen -->
+<div id="splash" class="overlay">
+  <div class="kicker">مغامرة مفتوحة</div>
+  <h1>عالم البحار<br>اللانهائي<span>INFINITE SEAWORLD</span></h1>
+  <p class="sub">أبحر بقاربك في محيط لا ينتهي، اجمع الكنوز المضيئة، اكتشف الجزر، وراقب الدلافين وطيور النورس.</p>
+  <div class="keys">
+    <div class="key">🕹️ عصا التحكم — توجيه</div>
+    <div class="key">⚡ زر التعزيز — سرعة فائقة</div>
+    <div class="key">⌨️ WASD / الأسهم</div>
+    <div class="key">📱 إمالة الهاتف للتوجيه</div>
+  </div>
+  <button class="btn" id="startBtn">ابدأ الإبحار</button>
+  <div class="best">أفضل نتيجة: <b id="best">0</b> 💎</div>
+</div>
+
+<!-- pause screen -->
+<div id="pause" class="overlay">
+  <h2>إيقاف مؤقت ⚓</h2>
+  <p class="sub" id="pauseScore">—</p>
+  <div class="row">
+    <button class="btn" id="resumeBtn">متابعة</button>
+    <button class="btn ghost" id="newBtn">رحلة جديدة</button>
+  </div>
+</div>
+
+<div class="credit">Three.js · low-poly · 60 FPS · صُنع للهواتف</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
