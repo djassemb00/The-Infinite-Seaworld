@@ -361,7 +361,7 @@
 
 <!-- start screen -->
 <div id="splash" class="overlay">
-  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v21</span></div>
+  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v22</span></div>
   <h1>عالم البحار<br>اللانهائي<span>INFINITE SEAWORLD</span></h1>
   <p class="sub">بحر بمقياس <b>1:1 حقيقي</b> — كل وحدة = متر واحد: الموج 1–2 م، عينك على 1.8 م، وعرض الماء 1,392,700 كم. انزل تحت السطح بـ <b>🤿</b>: نافذة سنيل، أشعة الشمس المائلة، أضواء كثافة الماء (caustics)، وفقاعات حقيقية.</p>
   <div class="keys">
@@ -387,7 +387,7 @@
   </div>
 </div>
 
-<div class="credit">مقياس حقيقي 1:1 · 1 وحدة = 1 متر · بحجم الشمس — <span id="ver">v21</span></div>
+<div class="credit">مقياس حقيقي 1:1 · 1 وحدة = 1 متر · بحجم الشمس — <span id="ver">v22</span></div>
 
 <script>
 /**
@@ -618,13 +618,16 @@
 
     let seed = 1337;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    // ripples, not swells: high tile frequencies with falling amplitude, which is
+    // what a real sea surface looks like at arm's length
     const wavesDef = [];
-    for (let i = 0; i < 14; i++) {
+    const freqs = [[3, 5], [5, 8], [8, 11], [11, 6], [7, 13], [13, 9], [16, 14], [19, 17], [23, 20], [29, 26]];
+    for (let i = 0; i < freqs.length; i++) {
       wavesDef.push({
-        fx: Math.round(1 + rnd() * 5),
-        fy: Math.round(1 + rnd() * 5),
+        fx: freqs[i][0],
+        fy: freqs[i][1],
         ph: rnd() * TAU,
-        amp: 0.5 + rnd() * 0.9,
+        amp: 0.95 / (1 + i * 0.75),        // steep falloff: fine chop stays subtle
       });
     }
     const heightAt = (u, v) => {
@@ -633,7 +636,8 @@
         const w = wavesDef[i];
         h += w.amp * Math.sin(TAU * (w.fx * u + w.fy * v) + w.ph);
       }
-      return h;
+      // sharper crests: push the field through a soft ridge function
+      return h + 0.45 * Math.sin(h * 2.3);
     };
     const e = 1 / N;
     for (let y = 0; y < N; y++) {
@@ -641,8 +645,10 @@
         const u = x / N, v = y / N;
         const hL = heightAt(u - e, v), hR = heightAt(u + e, v);
         const hD = heightAt(u, v - e), hU = heightAt(u, v + e);
-        const nx = -(hR - hL);
-        const nz = -(hU - hD);
+        // amplify the slope so the ripples actually show at a distance
+        const K = 3.2;      // slope scale (9 pushed the map into noise)
+        const nx = -(hR - hL) * K;
+        const nz = -(hU - hD) * K;
         const len = Math.hypot(nx, 1, nz) || 1;
         const i4 = (y * N + x) * 4;
         imgN.data[i4] = clamp((nx / len) * 0.5 + 0.5, 0, 1) * 255;
@@ -726,7 +732,21 @@
   // the original sea patch: 1100 m across, 128 x 128 quads (8.6 m each).
   // That density is what made the first surface look alive, so it comes back.
   const SEA_SIZE = 1100;
-  const SEA_SEG = 128;
+  // The original used 128 quads over 1100 m (8.6 m each) because its lens sat
+  // 6 m up and the mesh was decoration. Here the lens is at 1.8 m, so the water
+  // 2..10 m away - half the screen - lands on 2..4 quads and reads as a flat
+  // sheet however good the shader is. Tessellation is therefore matched to the
+  // eye height: weak devices keep v3's density, phones with headroom push the
+  // inner rings down to ~1 m. Nothing else about the look depends on this.
+  const SEA_SEG = (function () {
+    if (typeof navigator === 'undefined') return 128;
+    const he = (navigator.hardwareConcurrency || 4);
+    const coarse = (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+    if (he >= 8) return 320;
+    if (he >= 6) return 256;
+    if (coarse) return 128;
+    return 192;
+  })();
   const seaGeo = new THREE.PlaneGeometry(SEA_SIZE, SEA_SIZE, SEA_SEG, SEA_SEG);
   seaGeo.rotateX(-Math.PI / 2);
   {
@@ -766,6 +786,15 @@
     w.d = [w.dir[0] / Math.hypot(w.dir[0], w.dir[1]), w.dir[1] / Math.hypot(w.dir[0], w.dir[1])];
     w.slope = w.amp * w.k;                         // steepness, kept under ~0.06 each
   }
+  // The GPU and the CPU must see the same ocean: the mesh is evaluated here in
+  // float64 from this table, and the shader reads the very same numbers, so the
+  // swell under the eye is exactly the swell that carries the eye.
+  const SWELL_GLSL = WAVES.map(w =>
+    `  { float ph = ${w.k.toFixed(9)} * dot(vec2(${w.d[0].toFixed(9)}, ${w.d[1].toFixed(9)}), p) - ${w.omega.toFixed(9)} * uTime + ${w.ph.toFixed(4)};\n` +
+    `    h += ${w.amp.toFixed(6)} * sin(ph); grad += ${(w.amp * w.k).toFixed(9)} * vec2(${w.d[0].toFixed(9)}, ${w.d[1].toFixed(9)}) * cos(ph); }`
+  ).join('\n');
+  // same table compiled for the CPU (the eye height uses it every frame)
+  const SWELL_CPU = WAVES.map(w => ({ k: w.k, a: w.amp, d: w.d, om: w.omega, ph: w.ph }));
 
   const seaMat = new THREE.ShaderMaterial({
     fog: false,
@@ -807,6 +836,7 @@
       varying vec2 vUv;
       varying float vCrest;
       varying float vFogDepth;
+      varying float vDist;
 
       uniform vec3 uEye;
       uniform vec2 uUv;
@@ -815,30 +845,32 @@
       void main(){
         // the eye is the render origin; uEye carries where we are inside the
         // current 64 km chunk, so the original swell math still sees world metres
-        vec2 p = position.xz + uEye.xz + vec2(uUv.x * 11.111, uUv.y * 11.111);
+        vec2 p = position.xz + uEye.xz;      // chunk-space metres, exact
 
-        // four long swells, evaluated analytically on the GPU
-        float h = 0.0;
-        vec2 grad = vec2(0.0);
+        // long swells, straight from the shared WAVES table (see JS side)
         {
-          vec2 d = vec2(0.9394, 0.3430); float k = 0.1208; float a = 0.62; float sp = 0.50;
-          float ph = k * dot(d, p) - sp * uTime;
-          h += a * sin(ph); grad += a * k * d * cos(ph);
+${SWELL_GLSL}
         }
+
+        // mid-band ripples (1..4 m): these the mesh can still resolve, and they
+        // are what gives the inside of a swell its shape before the per-pixel
+        // capillaries take over
         {
-          vec2 d = vec2(0.1205, 0.9927); float k = 0.2327; float a = 0.34; float sp = 0.80;
-          float ph = k * dot(d, p) - sp * uTime;
-          h += a * sin(ph); grad += a * k * d * cos(ph);
-        }
-        {
-          vec2 d = vec2(-0.8317, 0.5552); float k = 0.4833; float a = 0.17; float sp = 1.20;
-          float ph = k * dot(d, p) - sp * uTime;
-          h += a * sin(ph); grad += a * k * d * cos(ph);
-        }
-        {
-          vec2 d = vec2(0.6594, -0.7518); float k = 0.8976; float a = 0.07; float sp = 1.90;
-          float ph = k * dot(d, p) - sp * uTime;
-          h += a * sin(ph); grad += a * k * d * cos(ph);
+          float dd = length(position.xz);
+          float band = 1.0 - smoothstep(90.0, 260.0, dd);
+          if (band > 0.0) {
+            vec2 q = p;
+            float k = 2.1;
+            float amp = 0.013 * band;
+            float ph = k * dot(vec2(0.83, 0.56), q) - sqrt(9.81 * k) * 0.9 * uTime + 1.3;
+            h += amp * sin(ph);
+            grad += amp * k * vec2(0.83, 0.56) * cos(ph);
+            k = 4.3;
+            amp = 0.008 * band;
+            ph = k * dot(vec2(-0.42, 0.91), q) - sqrt(9.81 * k) * 0.9 * uTime + 4.1;
+            h += amp * sin(ph);
+            grad += amp * k * vec2(-0.42, 0.91) * cos(ph);
+          }
         }
 
         vec3 n = normalize(vec3(-grad.x, 1.0, -grad.y));
@@ -855,8 +887,13 @@
         // world metres: the patch is at the origin, so p is chunk-space; add the
         // chunk origin to get absolute metres for lighting and the sun lane
         vWorld = vec3(p.x + uWorld0.x, h, p.y + uWorld0.z);
-        vUv = p * 0.035;                     // the original texture scale
-        vCrest = clamp((h + 0.34) * 0.95, 0.0, 1.0);
+        vUv = p * 0.035 + uUv;               // texture phase carried between chunks
+        // crest fraction, normalised to THIS ocean: the table sums to ~2.5 m, so
+        // the old (h + 0.34) * 0.95 curve (written for v3's 1.2 m swells) pinned
+        // at 1.0 most of the time and turned the whole sea into foam
+        float hNorm = h / 2.5;
+        vCrest = clamp(hNorm * 0.5 + 0.5, 0.0, 1.0);
+        vDist = length(position.xz);
         vFogDepth = length(wp);              // metres from the eye
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,
@@ -901,9 +938,29 @@
         // (uCamPos is the eye in world metres, so all angle maths below is exact)
 
         // detail normals: two scrolling layers of the baked normal map
-        vec3 n1 = texture2D(uNormalMap, vUv * 1.3 + vec2(uTime * 0.010, -uTime * 0.008)).rgb * 2.0 - 1.0;
-        vec3 n2 = texture2D(uNormalMap, vUv * 3.4 - vec2(uTime * 0.016, uTime * 0.005)).rgb * 2.0 - 1.0;
-        vec3 detail = vec3(n1.x + n2.x * 0.55, 0.0, n1.y + n2.y * 0.55) * uDetail;
+        // A 256-texel tile is 28.6 m across (vUv = p * 0.035): at arm's length
+        // that is ~0.09 px per texel, so the water under the lens was one
+        // magnified blob - the "no detail at all" being reported. Four layers at
+        // fixed scales (1.3x .. 23x, i.e. 22 m down to 1.24 m tiles) fill the
+        // near field; each layer is rotated to its own angle so the layers do
+        // not beat against each other into rings, and so tiling is not visible.
+        vec2 uvA = vUv * 1.3;
+        vec2 uvB = mat2(0.4540, 0.8910, -0.8910, 0.4540) * (vUv * 3.4);    // 63 deg
+        vec2 uvC = mat2(0.7660, -0.6428, 0.6428, 0.7660) * (vUv * 9.7);    // -40 deg
+        vec2 uvD = mat2(0.1736, 0.9848, -0.9848, 0.1736) * (vUv * 23.0);   // 80 deg
+        vec3 n1 = texture2D(uNormalMap, uvA + vec2(uTime * 0.010, -uTime * 0.008)).rgb * 2.0 - 1.0;
+        vec3 n2 = texture2D(uNormalMap, uvB - vec2(uTime * 0.016, 0.005 * uTime)).rgb * 2.0 - 1.0;
+        vec3 n3 = texture2D(uNormalMap, uvC + vec2(-uTime * 0.031, uTime * 0.022)).rgb * 2.0 - 1.0;
+        vec3 n4 = texture2D(uNormalMap, uvD - vec2(uTime * 0.062, -uTime * 0.047)).rgb * 2.0 - 1.0;
+        float near3 = 1.0 - smoothstep(12.0, 70.0, vDist);
+        float near4 = 1.0 - smoothstep(4.0, 26.0, vDist);
+        // weights fall with each finer layer: the small scales must add sparkle,
+        // not swamp the swell shape (four equal layers read as crinkled foil)
+        vec3 detail = vec3(
+          n1.x + n2.x * 0.45 + n3.x * 0.26 * near3 + n4.x * 0.16 * near4,
+          0.0,
+          n1.y + n2.y * 0.45 + n3.y * 0.26 * near3 + n4.y * 0.16 * near4
+        ) * uDetail;
         float sp = 0.0;
 
         float detailFade = 1.0 - smoothstep(30.0, 300.0, vFogDepth);
@@ -984,8 +1041,11 @@
         if (uDetail > 0.5) {
           vec2 gp = vWorld.xz * 7.0 + vec2(uTime * 1.3, uTime * 0.9);
           sp = step(0.9975, hash(floor(gp))) * fres * sunUp;
+          // a second, finer set right around the lens so the near water glitters
+          vec2 gp2 = vWorld.xz * 34.0 + vec2(-uTime * 2.1, uTime * 1.6);
+          sp += step(0.9965, hash(floor(gp2))) * fres * sunUp * (1.0 - smoothstep(4.0, 26.0, vDist)) * 1.1;
         }
-        col += vec3(1.0, 0.98, 0.92) * sp * 1.5 * detailFade;
+        col += vec3(1.0, 0.98, 0.92) * sp * 1.5 * mix(detailFade, 1.0, 0.45 * (1.0 - smoothstep(6.0, 60.0, vDist)));
 
         // foam on the crests, fading out with distance
         float crestFoam = smoothstep(0.70, 0.99, vCrest);
@@ -1030,19 +1090,26 @@
     u.uEye.value.set(x - ox, 0, z - oz);
     u.uPhA.value.set(chunkPhase[0], chunkPhase[1], chunkPhase[2], chunkPhase[3]);
     u.uPhB.value = chunkPhase[4];
-    u.uUv.value.set(ox * 0.035, oz * 0.035);      // keeps the texture tiles seamless
+    // keep only the fractional tile: at Sun scale ox*0.035 reaches 24 million,
+    // where float32 cannot resolve a texel and the surface would turn to mush
+    u.uUv.value.set((ox * 0.035) % 1, (oz * 0.035) % 1);
     if (u.uWorld0) u.uWorld0.value.set(ox, 0, oz);
   }
   // the swell height the eye actually sits on: chunk origin + local offset
   function waterHeightAt(x, z, t) {
     const ox = Math.floor(x / CHUNK) * CHUNK, oz = Math.floor(z / CHUNK) * CHUNK;
-    wavePhaseAt(ox, oz, t);
-    let h = 0;
     const lx = x - ox, lz = z - oz;
-    for (let i = 0; i < WAVES.length; i++) {
-      const w = WAVES[i];
-      h += w.amp * Math.sin(w.k * (w.d[0] * lx + w.d[1] * lz) + chunkPhase[i]);
+    // no phase bookkeeping: the same float64 expression the shader runs
+    let h = 0;
+    for (let i = 0; i < SWELL_CPU.length; i++) {
+      const w = SWELL_CPU[i];
+      h += w.a * Math.sin(w.k * (w.d[0] * lx + w.d[1] * lz) - w.om * t + w.ph);
     }
+    // the two mesh-resolved ripple bands, so the eye rides the water it sees
+    // (the eye is always at the patch centre, so the distance mask is 1)
+    const b1 = 1;
+    h += 0.013 * b1 * Math.sin(2.1 * (0.83 * lx + 0.56 * lz) - Math.sqrt(9.81 * 2.1) * 0.9 * t + 1.3);
+    h += 0.008 * b1 * Math.sin(4.3 * (-0.42 * lx + 0.91 * lz) - Math.sqrt(9.81 * 4.3) * 0.9 * t + 4.1);
     return h;
   }
 
