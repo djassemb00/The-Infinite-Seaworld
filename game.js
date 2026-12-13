@@ -572,7 +572,7 @@
           // final: surface light attenuated by the path, plus what the path adds
           vec3 surfLight = mix(deep, sky, win) * T;
           vec3 colU = surfLight + inScatter * (1.0 - T);
-          colU += vec3(0.62, 0.95, 0.98) * caus * 1.15;
+          colU += vec3(0.62, 0.95, 0.98) * caus * 0.55;
 
           // with the water above you, the volume haze takes over: at the grazing
           // horizon the surface fades into exactly the haze colour, so no seam
@@ -722,15 +722,15 @@
 
   // ------------------------------------------------------------------ shafts
   // one instanced mesh of billboards: cheap, and they can really lean with the sun
-  const SHAFT_N = 14;
+  const SHAFT_N = 6;
   const shaftTex = (function () {
     const c = document.createElement('canvas');
     c.width = 64; c.height = 256;
     const g = c.getContext('2d');
     // vertical fade: bright just under the surface, gone by the bottom
     const grd = g.createLinearGradient(0, 0, 0, 256);
-    grd.addColorStop(0, 'rgba(205,245,255,0.90)');
-    grd.addColorStop(0.35, 'rgba(165,232,255,0.42)');
+    grd.addColorStop(0, 'rgba(205,245,255,0.42)');
+    grd.addColorStop(0.35, 'rgba(165,232,255,0.20)');
     grd.addColorStop(1, 'rgba(120,200,255,0)');
     // soft horizontal falloff, with a couple of brighter cores per beam
     for (let y = 0; y < 256; y++) {
@@ -739,15 +739,15 @@
         const edge = Math.pow(Math.sin(u * Math.PI), 2.2);
         const core = 0.65 + 0.35 * Math.cos((u - 0.5) * Math.PI * 5.0);
         const v = y / 255;
-        const fade = Math.pow(1 - v, 1.6) * (0.55 + 0.45 * Math.sin(v * 9.0 + u * 3.0));
-        g.fillStyle = `rgba(${190 + 40 * u | 0},${240},255,${(edge * core * fade).toFixed(3)})`;
+        const fade = Math.pow(1 - v, 1.9) * (0.35 + 0.30 * Math.sin(v * 9.0 + u * 3.0));
+        g.fillStyle = `rgba(${190 + 40 * u | 0},${240},255,${(edge * core * fade * 0.5).toFixed(3)})`;
         g.fillRect(x, y, 1, 1);
       }
     }
     return new THREE.CanvasTexture(c);
   })();
   const shaftMat = new THREE.MeshBasicMaterial({
-    map: shaftTex, transparent: true, opacity: 0.5, depthWrite: false,
+    map: shaftTex, transparent: true, opacity: 0.16, depthWrite: false,
     blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
   });
   const shaftGeo = new THREE.PlaneGeometry(1, 1, 1, 1);
@@ -759,8 +759,12 @@
   const shafts = [];
   for (let i = 0; i < SHAFT_N; i++) {
     const m = new THREE.Mesh(shaftGeo, shaftMat);
-    m.scale.set(rand(1.6, 4.5), rand(16, 34), 1);
-    m.position.set(rand(-26, 26), rand(-18, -6), rand(-30, 30));
+    // thin, short beams (0.5-1.6 m wide, 6-14 m long) in a 7-22 m ring around the
+    // eye: they read as shafts at a distance instead of a white veil on the lens
+    m.scale.set(rand(0.5, 1.6), rand(6, 14), 1);
+    const a = (i / SHAFT_N) * TAU + rand(-0.3, 0.3);
+    const r = rand(7, 22);
+    m.position.set(Math.cos(a) * r, rand(-9, -3), Math.sin(a) * r);
     m.rotation.y = rand(0, TAU);
     m.frustumCulled = false;
     shaftTilt.add(m);
@@ -1468,6 +1472,44 @@
     renderer.render(postScene, postCam);
   }
 
+  // ---------------------------------------------------------- wash detector
+  // Reads a small block of the finished frame every couple of seconds. If the
+  // picture is a flat near-white sheet, the additive underwater layers are the
+  // only thing that can do that, so they are dimmed automatically. Self-healing
+  // beats guessing, and the measurement stays available for diagnostics.
+  let probeBuf = null, probeFrame = 0, washStrikes = 0;
+  let washScale = 1;                       // multiplies every additive layer
+  let lastProbe = null;
+  function probeFrameColor() {
+    try {
+      const gl = renderer.getContext ? renderer.getContext() : null;
+      if (!gl) return null;
+      const w = 16, h = 16;
+      if (!probeBuf) probeBuf = new Uint8Array(w * h * 4);
+      const cw = renderer.domElement.width, ch = renderer.domElement.height;
+      gl.readPixels(Math.max(0, (cw >> 1) - 8), Math.max(0, (ch >> 1) - 8), w, h, gl.RGBA, gl.UNSIGNED_BYTE, probeBuf);
+      let r = 0, g = 0, b = 0;
+      for (let i = 0; i < w * h; i++) { r += probeBuf[i * 4]; g += probeBuf[i * 4 + 1]; b += probeBuf[i * 4 + 2]; }
+      const n = w * h;
+      return { r: r / n / 255, g: g / n / 255, b: b / n / 255 };
+    } catch (err) { return null; }
+  }
+  function watchdog() {
+    probeFrame++;
+    if (probeFrame % 120 !== 0) return;
+    const c = probeFrameColor();
+    if (!c) return;
+    lastProbe = c;
+    const washed = c.r > 0.90 && c.g > 0.90 && c.b > 0.90;
+    if (washed && view.underwater) {
+      washStrikes++;
+      washScale = washStrikes === 1 ? 0.30 : 0;      // then remove them entirely
+      toast('خُفِّفت إضاءة الماء — الصورة كانت بيضاء', 2600);
+    } else if (!washed && washStrikes > 0) {
+      washStrikes = 0;
+    }
+  }
+
   function renderPost() {
     // 1) the scene itself into an HDR-ish target
     renderer.setRenderTarget(rtScene);
@@ -1849,7 +1891,7 @@
         sh.m.scale.y = sh.h * (0.85 + 0.15 * Math.sin(t * sh.sp * 1.3 + sh.ph));
         sh.m.rotation.y = sh.ph + t * 0.03 * sh.sp;
       }
-      shaftMat.opacity = 0.42 * lum;
+      shaftMat.opacity = Math.min(0.16 * lum, 0.16) * washScale;
 
       // marine snow drifting past, slowly sinking and drifting with the water
       const mp = motes.geo.attributes.position.array;
@@ -1862,7 +1904,7 @@
         mp[i * 3] = m.x; mp[i * 3 + 1] = m.y; mp[i * 3 + 2] = m.z;
       }
       motes.geo.attributes.position.needsUpdate = true;
-      motes.p.material.opacity = 0.10 + lum * 0.55;
+      motes.p.material.opacity = (0.05 + lum * 0.30) * washScale;
       motes.p.material.size = 0.03 + 0.02 * lum;
       motes.p.visible = nearSurface;
 
@@ -1883,7 +1925,7 @@
         diveBubbles.inst.setMatrixAt(i, m4);
       }
       if (diveBubbles.inst.instanceMatrix) diveBubbles.inst.instanceMatrix.needsUpdate = true;
-      diveBubbles.inst.material.opacity = 0.10 + lum * 0.22;
+      diveBubbles.inst.material.opacity = (0.04 + lum * 0.12) * washScale;
       diveBubbles.inst.visible = nearSurface;
 
       // the shimmering underside right over the diver's head
@@ -1895,7 +1937,7 @@
         gp2[i * 3 + 2] = Math.cos(t * 0.25 + g.ph) * 2.2 + g.z;
       }
       surfaceGlow.geo.attributes.position.needsUpdate = true;
-      surfaceGlow.p.material.opacity = 0.12 + lum * 0.18;
+      surfaceGlow.p.material.opacity = (0.02 + lum * 0.08) * washScale;
       surfaceGlow.p.visible = nearSurface;
     }
 
@@ -2077,6 +2119,7 @@
       } else {
         renderPost();
       }
+      watchdog();
     } catch (err) { loopFault('render', err); }
   }
 
@@ -2106,6 +2149,9 @@
     // diagnostic helpers (used by the automated check)
     diagnostics: {
       shaderErrors: () => (window.__shaderErrors || []),
+      lastFrameColor: () => lastProbe,
+      washLevel: () => washScale,
+      setWash: (v) => { washScale = clamp(v, 0, 1); },
       sampleWater: () => ({
         time: seaMat.uniforms.uTime.value,
         cam: seaMat.uniforms.uCamPos.value,
