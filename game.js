@@ -383,6 +383,8 @@
       uniform vec3 uEye;
       uniform float uDrop;
       uniform vec2 uUv;
+      varying vec3 vRel;          // vertex position relative to the eye, metres
+
       uniform vec4 uPhA;
       uniform float uPhB;
       attribute float aMask;
@@ -441,6 +443,7 @@
         vWorld = vec3(p.x, h, p.y);           // metres inside the chunk
         vUv = p * 0.09 + uUv;                 // texture tile = 11 m, kept seamless
         vCrest = clamp((h + 0.45) * 1.05, 0.0, 1.0);
+        vRel = vec3(p.x - uEye.x, h - uDrop, p.y - uEye.z);   // relative to the eye
         vFogDepth = length(lp.xz);            // metres from the eye
         gl_Position = projectionMatrix * viewMatrix * vec4(lp, 1.0);
       }`,
@@ -473,6 +476,7 @@
       varying vec2 vUv;
       varying float vCrest;
       varying float vFogDepth;
+      varying vec3 vRel;
 
       ${skyGLSL}
 
@@ -481,7 +485,10 @@
       }
 
       void main(){
-        vec3 V = normalize(uCamPos - vWorld);
+        // The eye is the origin, so the view vector is simply -vRel. Deriving it
+        // from the chunk-space vWorld would give garbage angles (and a white
+        // screen once the post pass amplified it).
+        vec3 V = normalize(-vRel);
         bool under = !gl_FrontFacing;
 
         // detail normals: two scrolling layers of the baked normal map
@@ -514,7 +521,7 @@
           // refract the upward ray into the air: what you actually see
           vec3 skyDir = refract(D, N, 1.0 / ETA);       // N faces the ray (down)
           if (dot(skyDir, skyDir) < 0.01) skyDir = Nup;
-          vec3 sky = skyColor(skyDir) * 0.78;
+          vec3 sky = skyColor(skyDir) * 0.68;
 
           float sunDot = max(dot(skyDir, uSunDir), 0.0);
           sky += vec3(1.0, 0.96, 0.84) * (pow(sunDot, 2400.0) * 9.0 + pow(sunDot, 26.0) * 0.30);
@@ -543,9 +550,9 @@
           float cosT = clamp(dot(V, uSunLocal), -1.0, 1.0);
           float g = 0.78;                                       // forward-scattering
           float hgRel = (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * cosT, 1e-3), 1.5);
-          float phase = clamp(hgRel * 0.25, 0.08, 6.0);         // normalised, clamped
-          vec3 inScatter = vec3(0.075, 0.330, 0.400) * exp(-dep / 90.0) * phase;
-          inScatter += vec3(0.010, 0.050, 0.070) * exp(-dep / 500.0);
+          float phase = clamp(hgRel * 0.25, 0.06, 1.8);         // normalised, clamped
+          vec3 inScatter = vec3(0.055, 0.215, 0.275) * exp(-dep / 75.0) * phase;
+          inScatter += vec3(0.008, 0.038, 0.055) * exp(-dep / 220.0);
 
           // --- caustic filaments, only inside the window, fading with depth
           vec2 cUv = vUv * 1.6 + uSunLocal.xz * clamp(dep * 0.02, 0.0, 1.0) * 0.9;
@@ -1310,7 +1317,7 @@
     depthTest: false, depthWrite: false,
     uniforms: {
       uTex: { value: null },
-      uThreshold: { value: 0.72 },
+      uThreshold: { value: 0.95 },
     },
     vertexShader: `
       varying vec2 vUv;
@@ -1356,7 +1363,7 @@
     uniforms: {
       uColor: { value: null },
       uBloom: { value: null },
-      uBloomAmt: { value: 0.55 },
+      uBloomAmt: { value: 0.30 },
       uTime: { value: 0 },
       uUnder: { value: 0 },        // 0 = above water, 1 = under
       uDepthM: { value: 0 },
@@ -1434,7 +1441,9 @@
           col = mix(col, acc / 5.0, 0.55);
         }
 
-        vec3 bloom = texture2D(uBloom, uv).rgb;
+        // clamp before anything else can push the image to flat white
+        col = clamp(col, 0.0, 3.0);
+        vec3 bloom = clamp(texture2D(uBloom, uv).rgb, 0.0, 2.0);
         col += bloom * uBloomAmt;
 
         // vignette
@@ -1442,9 +1451,12 @@
         float vig = 1.0 - uVignette * dot(q, q) * 1.8;
         col *= vig;
 
-        col = tone(col * 1.06);
-        // sRGB encode (the renderer is drawing to a linear target now)
-        col = pow(col, vec3(1.0 / 2.2));
+        // 1.06 was enough to clip a bright window to pure white; 0.9 keeps detail
+        col = tone(col * 0.9);
+        // proper sRGB transfer: the linear toe below 0.0031 keeps the abyss black
+        // instead of lifting it to grey the way a plain pow(1/2.2) does
+        col = mix(col * 12.92, 1.055 * pow(max(col, 0.0), vec3(1.0 / 2.4)) - 0.055,
+                  step(vec3(0.0031308), col));
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
@@ -1500,9 +1512,13 @@
   function renderSplit(wlTop, wlBottom) {
     const W = renderer.domElement.width, H = renderer.domElement.height;
     const yTop = Math.round(clamp(wlTop, 0, 1) * H);
-    const yBot = Math.round(clamp(wlBottom, 0, 1) * H);
+    // the underwater half must reach the very top of the above-water half, or the
+    // clear colour shows through as a bright band
+    const yBot = Math.max(Math.round(clamp(wlBottom, 0, 1) * H), yTop - 2);
     renderer.setRenderTarget(rtScene);
     renderer.setScissorTest(true);
+    // both halves must cover the whole target, otherwise the clear colour leaks in
+
 
     // ---- above the waterline: the camera sits just above the surface
     seaMat.uniforms.uUnder.value = 0;
@@ -1521,8 +1537,8 @@
     haze.visible = true;
     for (let i = 0; i < shafts.length; i++) shafts[i].m.visible = true;
     if (motes.p) motes.p.visible = true;
-    renderer.setViewport(0, 0, W, Math.max(0, yBot));
-    renderer.setScissor(0, 0, W, Math.max(0, yBot));
+    renderer.setViewport(0, 0, W, Math.max(1, yBot));
+    renderer.setScissor(0, 0, W, Math.max(1, yBot));
     renderer.render(scene, camera);
 
     renderer.setScissorTest(false);
@@ -1552,7 +1568,7 @@
     compMat.uniforms.uRes.value.set(W, H);
     compMat.uniforms.uUnder.value = 0;               // the wobble would break the line
     compMat.uniforms.uDepthM.value = 0;
-    compMat.uniforms.uBloomAmt.value = 0.5;
+    compMat.uniforms.uBloomAmt.value = 0.22;
     compMat.uniforms.uWaterline.value = clamp(wlTop, 0, 1);
     postQuad.material = compMat;
     compMat.uniforms.uColor.value = rtScene.texture;
@@ -1795,7 +1811,7 @@
     // ---- straddling the surface: within ~50 cm, the frame is split in two.
     // eyeAboveMean is the camera's height above mean water, so the waterline
     // sits that fraction up the frame and rides the swell as you bob.
-    splitAmount = Math.abs(eyeAboveMean) < 0.5 ? 1 - Math.abs(eyeAboveMean) / 0.5 : 0;
+    splitAmount = Math.abs(eyeAboveMean) < 0.12 ? 1 - Math.abs(eyeAboveMean) / 0.12 : 0;
 
     // ---- underwater volume (shafts, caustics, marine snow, bubbles, haze)
     // The group is anchored at the eye's local origin (the camera is always at 0),
@@ -2051,7 +2067,8 @@
       compMat.uniforms.uTime.value = elapsed;
       compMat.uniforms.uUnder.value = view.underwater ? 1 : 0;
       compMat.uniforms.uDepthM.value = Math.max(0, view.depth);
-      compMat.uniforms.uBloomAmt.value = view.underwater ? 0.30 + 0.25 * Math.exp(-view.depth / 200) : 0.55;
+      compMat.uniforms.uBloomAmt.value = view.underwater ? 0.02 + 0.14 * Math.exp(-view.depth / 200) : 0.30;
+      if (window.__whiteGuard === undefined) window.__whiteGuard = 0;
       if (splitAmount > 0.02 && state === 'playing') {
         // half in, half out: the waterline rides the swell as the eye bobs
         const halfTan = Math.tan((camera.fov * Math.PI) / 360);
