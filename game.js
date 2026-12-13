@@ -60,6 +60,7 @@
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   // the post chain tone-maps and sRGB-encodes in one place, so the scene pass
   // writes linear light into a half-float target
+  // the post pass reads display-referred colours and writes them straight out
   if ('outputEncoding' in renderer) renderer.outputEncoding = THREE.LinearEncoding;
   renderer.shadowMap.enabled = false;
 
@@ -1321,7 +1322,7 @@
     depthTest: false, depthWrite: false,
     uniforms: {
       uTex: { value: null },
-      uThreshold: { value: 0.95 },
+      uThreshold: { value: 1.0 },
     },
     vertexShader: `
       varying vec2 vUv;
@@ -1391,10 +1392,16 @@
       uniform vec2 uRes;
       varying vec2 vUv;
 
-      // ACES-style filmic curve: keeps highlights from clipping to white
+      // Conservative grade. The scene shader is authored in display-referred
+      // colours (it was tuned while rendering straight to an sRGB canvas), so any
+      // ACES/gamma on top would brighten the sea tenfold and turn it milky. This
+      // curve is the identity through the mid-tones and only ever *protects*
+      // highlights, which is all the post pass should do here.
       vec3 tone(vec3 x){
-        const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
-        return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+        x = max(x, 0.0);
+        // soft shoulder above 0.80: identity below, asymptotic above
+        vec3 over = max(x - 0.80, 0.0);
+        return min(x, 0.80) + over / (1.0 + over * 1.9);
       }
 
       void main(){
@@ -1455,12 +1462,10 @@
         float vig = 1.0 - uVignette * dot(q, q) * 1.8;
         col *= vig;
 
-        // 1.06 was enough to clip a bright window to pure white; 0.9 keeps detail
-        col = tone(col * 0.9);
-        // proper sRGB transfer: the linear toe below 0.0031 keeps the abyss black
-        // instead of lifting it to grey the way a plain pow(1/2.2) does
-        col = mix(col * 12.92, 1.055 * pow(max(col, 0.0), vec3(1.0 / 2.4)) - 0.055,
-                  step(vec3(0.0031308), col));
+        col = tone(col);
+        // no gamma here: the values are already what the eye should see
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        return;
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
@@ -1610,7 +1615,7 @@
     compMat.uniforms.uRes.value.set(W, H);
     compMat.uniforms.uUnder.value = 0;               // the wobble would break the line
     compMat.uniforms.uDepthM.value = 0;
-    compMat.uniforms.uBloomAmt.value = 0.22;
+    compMat.uniforms.uBloomAmt.value = 0.10;
     compMat.uniforms.uWaterline.value = clamp(wlTop, 0, 1);
     postQuad.material = compMat;
     compMat.uniforms.uColor.value = rtScene.texture;
@@ -2109,7 +2114,7 @@
       compMat.uniforms.uTime.value = elapsed;
       compMat.uniforms.uUnder.value = view.underwater ? 1 : 0;
       compMat.uniforms.uDepthM.value = Math.max(0, view.depth);
-      compMat.uniforms.uBloomAmt.value = view.underwater ? 0.02 + 0.14 * Math.exp(-view.depth / 200) : 0.30;
+      compMat.uniforms.uBloomAmt.value = view.underwater ? 0.02 + 0.10 * Math.exp(-view.depth / 200) : 0.12;
       if (window.__whiteGuard === undefined) window.__whiteGuard = 0;
       if (splitAmount > 0.02 && state === 'playing') {
         // half in, half out: the waterline rides the swell as the eye bobs
