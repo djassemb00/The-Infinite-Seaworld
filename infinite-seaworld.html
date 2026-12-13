@@ -361,7 +361,7 @@
 
 <!-- start screen -->
 <div id="splash" class="overlay">
-  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v20</span></div>
+  <div class="kicker">بحر لا نهائي · <span id="ver2">الإصدار v21</span></div>
   <h1>عالم البحار<br>اللانهائي<span>INFINITE SEAWORLD</span></h1>
   <p class="sub">بحر بمقياس <b>1:1 حقيقي</b> — كل وحدة = متر واحد: الموج 1–2 م، عينك على 1.8 م، وعرض الماء 1,392,700 كم. انزل تحت السطح بـ <b>🤿</b>: نافذة سنيل، أشعة الشمس المائلة، أضواء كثافة الماء (caustics)، وفقاعات حقيقية.</p>
   <div class="keys">
@@ -387,7 +387,7 @@
   </div>
 </div>
 
-<div class="credit">مقياس حقيقي 1:1 · 1 وحدة = 1 متر · بحجم الشمس — <span id="ver">v20</span></div>
+<div class="credit">مقياس حقيقي 1:1 · 1 وحدة = 1 متر · بحجم الشمس — <span id="ver">v21</span></div>
 
 <script>
 /**
@@ -427,8 +427,13 @@
   }
   const srgbToLinear = (c) => (c < 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
   const lin2srgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
-  function colorSRGBToLinear(col) {
+  function colorToLinear(col) {
     return new THREE.Color(srgbToLinear(col.r), srgbToLinear(col.g), srgbToLinear(col.b));
+  }
+  // THREE.ColorManagement converts on construction, so round-trip to recover the
+  // authored sRGB numbers before linearising them exactly once.
+  function colorSRGBToLinear(col) {
+    return colorToLinear(new THREE.Color(lin2srgb(col.r), lin2srgb(col.g), lin2srgb(col.b)));
   }
 
   // ------------------------------------------------------------- world scale
@@ -599,7 +604,6 @@
   }
 
   // --------------------------------------------------------------- textures
-  // tileable normal map (ripple detail, packed xz in rg) + foam mask
   function makeWaterTextures() {
     const N = 256;
     const canvasN = document.createElement('canvas');
@@ -614,16 +618,13 @@
 
     let seed = 1337;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    // ripples, not swells: high tile frequencies with falling amplitude, which is
-    // what a real sea surface looks like at arm's length
     const wavesDef = [];
-    const freqs = [[3, 5], [5, 8], [8, 11], [11, 6], [7, 13], [13, 9], [16, 14], [19, 17], [23, 20], [29, 26]];
-    for (let i = 0; i < freqs.length; i++) {
+    for (let i = 0; i < 14; i++) {
       wavesDef.push({
-        fx: freqs[i][0],
-        fy: freqs[i][1],
+        fx: Math.round(1 + rnd() * 5),
+        fy: Math.round(1 + rnd() * 5),
         ph: rnd() * TAU,
-        amp: 0.95 / (1 + i * 0.75),        // steep falloff: fine chop stays subtle
+        amp: 0.5 + rnd() * 0.9,
       });
     }
     const heightAt = (u, v) => {
@@ -632,8 +633,7 @@
         const w = wavesDef[i];
         h += w.amp * Math.sin(TAU * (w.fx * u + w.fy * v) + w.ph);
       }
-      // sharper crests: push the field through a soft ridge function
-      return h + 0.45 * Math.sin(h * 2.3);
+      return h;
     };
     const e = 1 / N;
     for (let y = 0; y < N; y++) {
@@ -641,10 +641,8 @@
         const u = x / N, v = y / N;
         const hL = heightAt(u - e, v), hR = heightAt(u + e, v);
         const hD = heightAt(u, v - e), hU = heightAt(u, v + e);
-        // amplify the slope so the ripples actually show at a distance
-        const K = 3.2;      // slope scale (9 pushed the map into noise)
-        const nx = -(hR - hL) * K;
-        const nz = -(hU - hD) * K;
+        const nx = -(hR - hL);
+        const nz = -(hU - hD);
         const len = Math.hypot(nx, 1, nz) || 1;
         const i4 = (y * N + x) * 4;
         imgN.data[i4] = clamp((nx / len) * 0.5 + 0.5, 0, 1) * 255;
@@ -671,6 +669,7 @@
     return { normalMap: nTex, foamMap: fTex };
   }
   const waterTex = makeWaterTextures();
+
 
   // -------------------------------------------------------------- caustics
   // two crossing voronoi-ish cells, baked once, scrolled and multiplied
@@ -724,8 +723,10 @@
   // quad near the eye). It is re-centred on the eye every frame and its vertices
   // are shaped so that a 30 km view never shows its edge: heights are multiplied
   // by an edge mask, and polar tiles stretch the far ring out to 22 km.
-  const SEA_SIZE = 44000;
-  const SEA_SEG = 200;
+  // the original sea patch: 1100 m across, 128 x 128 quads (8.6 m each).
+  // That density is what made the first surface look alive, so it comes back.
+  const SEA_SIZE = 1100;
+  const SEA_SEG = 128;
   const seaGeo = new THREE.PlaneGeometry(SEA_SIZE, SEA_SIZE, SEA_SEG, SEA_SEG);
   seaGeo.rotateX(-Math.PI / 2);
   {
@@ -738,11 +739,11 @@
       const v = uvAttr.getY(i) * 2 - 1;
       // power warp: vertices crowd around the eye (metre-scale detail) and thin
       // out toward the rim, where the 220 m quads are hidden by haze anyway
-      const wx = Math.sign(u) * Math.pow(Math.abs(u), 2.6);
-      const wz = Math.sign(v) * Math.pow(Math.abs(v), 2.6);
+      const wx = Math.sign(u) * Math.pow(Math.abs(u), 1.6);
+      const wz = Math.sign(v) * Math.pow(Math.abs(v), 1.6);
       const e = Math.max(Math.abs(wx), Math.abs(wz));   // 0 centre -> 1 rim
       mask[i] = 1 - Math.pow(e, 6);                     // waves flatten at the rim
-      const k = 1 + 0.42 * Math.pow(e, 12);             // rim stretches to ~31 km
+      const k = 1 + 0.9 * Math.pow(e, 6);               // rim stretches to ~1.9 km
       pos.setX(i, wx * HALF * k);
       pos.setZ(i, wz * HALF * k);
     }
@@ -773,102 +774,91 @@
       uTime: { value: 0 },
       uSunDir: { value: SUN_DIR.clone() },
       uCamPos: { value: new THREE.Vector3() },
-      uHorizon: { value: colorSRGBToLinear(hexSRGB('#8fb8c9')) },
+      uHorizon: { value: colorSRGBToLinear(hexSRGB('#d3ecf3')) },
       uDeep: { value: colorSRGBToLinear(hexSRGB('#03293e')) },
-      uShallow: { value: colorSRGBToLinear(hexSRGB('#0f8398')) },
+      uShallow: { value: colorSRGBToLinear(hexSRGB('#0d6f86')) },
       uCrest: { value: colorSRGBToLinear(hexSRGB('#7fd8de')) },
-      uFogNear: { value: 900 },
-      uFogFar: { value: 22000 },
+      // 120..340 of the original 1100 m patch -> 12..34 m looks too close,
+      // so 60..300 m keeps the same haze share without hiding the swell
+      uFogNear: { value: 60 },
+      uFogFar: { value: 300 },
       uNormalMap: { value: waterTex.normalMap },
       uFoamMap: { value: waterTex.foamMap },
-      uCaustic: { value: causticTex },
-      uSunLocal: { value: new THREE.Vector3(-0.62, -0.55, -0.44).normalize() }, // set after refraction
-      uAwake: { value: 0 },                      // 0 = just under, 1 = fully underwater
-      uDepthM: { value: 0 },                     // metres below the surface
-      uHazeTop: { value: colorSRGBToLinear(hexSRGB('#2f9fb4')) },
-      uHazeBottom: { value: colorSRGBToLinear(hexSRGB('#04202f')) },
-      uHazeAmount: { value: 0 },
       uDetail: { value: 1 },
-      uUnder: { value: 0 },
-      uFogStart: { value: 0.0 },
-      uEye: { value: new THREE.Vector3() },        // eye inside its 64 km chunk, m
-      uEyeFrac: { value: new THREE.Vector2() },    // exact sub-metre eye offset, m
-      uDrop: { value: 1.8 },                       // eye height above mean water, m
-      // phase of every swell at the chunk origin, in doubles on the CPU: this is
-      // what keeps the wave field continuous (and jitter-free) across thousands
-      // of kilometres, where 32-bit floats would only resolve 40 m steps
+      // --- kept for the surrounding engine (metre world, diving, post pass) ---
+      uEye: { value: new THREE.Vector3() },
+      uDrop: { value: 1.8 },
       uPhA: { value: new THREE.Vector4(0, 0, 0, 0) },
       uPhB: { value: 0 },
       uUv: { value: new THREE.Vector2(0, 0) },
+      uWorld0: { value: new THREE.Vector3(0, 0, 0) },   // chunk origin, for lighting
+      uUnder: { value: 0 },
+      uDepthM: { value: 0 },
+      uSunLocal: { value: new THREE.Vector3(-0.62, -0.55, -0.44).normalize() },
+      uHazeTop: { value: colorSRGBToLinear(hexSRGB('#2f9fb4')) },
+      uHazeBottom: { value: colorSRGBToLinear(hexSRGB('#04202f')) },
+      uHazeAmount: { value: 0 },
+      uCaustic: { value: causticTex },
     },
     vertexShader: `
       uniform float uTime;
-      uniform vec3 uEye;
-      uniform float uDrop;
-      uniform vec2 uUv;
-      varying vec3 vRel;          // vertex position relative to the eye, metres
-
-      uniform vec4 uPhA;
-      uniform float uPhB;
-      attribute float aMask;
       varying vec3 vWorld;
       varying vec3 vNrm;
       varying vec2 vUv;
       varying float vCrest;
       varying float vFogDepth;
 
-      void main(){
-        // patch position inside the current 64 km chunk of the world
-        vec2 p = position.xz + uEye.xz;   // uEye already carries the sub-metre part
+      uniform vec3 uEye;
+      uniform vec2 uUv;
+      uniform vec3 uWorld0;
 
-        // five swells, each running at its physically correct speed; the phase
-        // contribution of the chunk origin arrives pre-computed as uPhA/uPhB
+      void main(){
+        // the eye is the render origin; uEye carries where we are inside the
+        // current 64 km chunk, so the original swell math still sees world metres
+        vec2 p = position.xz + uEye.xz + vec2(uUv.x * 11.111, uUv.y * 11.111);
+
+        // four long swells, evaluated analytically on the GPU
         float h = 0.0;
         vec2 grad = vec2(0.0);
         {
-          vec2 d = vec2(0.9394, 0.3430); float k = 0.029921; float a = 1.15; float om = 0.541741;
-          float ph = k * dot(d, p) + uPhA.x - om * uTime; h += a * sin(ph); grad += a * k * d * cos(ph);
+          vec2 d = vec2(0.9394, 0.3430); float k = 0.1208; float a = 0.62; float sp = 0.50;
+          float ph = k * dot(d, p) - sp * uTime;
+          h += a * sin(ph); grad += a * k * d * cos(ph);
         }
         {
-          vec2 d = vec2(0.1205, 0.9927); float k = 0.053255; float a = 0.72; float om = 0.722796;
-          float ph = k * dot(d, p) + uPhA.y - om * uTime; h += a * sin(ph); grad += a * k * d * cos(ph);
+          vec2 d = vec2(0.1205, 0.9927); float k = 0.2327; float a = 0.34; float sp = 0.80;
+          float ph = k * dot(d, p) - sp * uTime;
+          h += a * sin(ph); grad += a * k * d * cos(ph);
         }
         {
-          vec2 d = vec2(-0.8317, 0.5552); float k = 0.098175; float a = 0.36; float om = 0.981403;
-          float ph = k * dot(d, p) + uPhA.z - om * uTime; h += a * sin(ph); grad += a * k * d * cos(ph);
+          vec2 d = vec2(-0.8317, 0.5552); float k = 0.4833; float a = 0.17; float sp = 1.20;
+          float ph = k * dot(d, p) - sp * uTime;
+          h += a * sin(ph); grad += a * k * d * cos(ph);
         }
         {
-          vec2 d = vec2(0.6594, -0.7518); float k = 0.202683; float a = 0.17; float om = 1.410239;
-          float ph = k * dot(d, p) + uPhA.w - om * uTime; h += a * sin(ph); grad += a * k * d * cos(ph);
-        }
-        {
-          vec2 d = vec2(-0.2419, -0.9703); float k = 0.392699; float a = 0.075; float om = 1.962637;
-          float ph = k * dot(d, p) + uPhB - om * uTime; h += a * sin(ph); grad += a * k * d * cos(ph);
+          vec2 d = vec2(0.6594, -0.7518); float k = 0.8976; float a = 0.07; float sp = 1.90;
+          float ph = k * dot(d, p) - sp * uTime;
+          h += a * sin(ph); grad += a * k * d * cos(ph);
         }
 
-        // waves fade out before the rim so the patch border never shows
-        float m = aMask;
-        h *= m;
-        grad *= m;
-
-        vec3 n = normalize(vec3(-grad.x, 1.0, -grad.y));           // 1 m in x, y, z
-        // fine ripples (10-40 cm) folded into the normal, in metres
-        vec2 rp = p * 0.35;
+        vec3 n = normalize(vec3(-grad.x, 1.0, -grad.y));
+        // ripple detail folded into the normal (cheap and stable)
+        vec2 rp = p * 0.11;
         vec2 rip = vec2(
-          sin(rp.x * 1.7 + uUv.x * 18.9 + uTime * 1.6) + sin(rp.y * 2.3 + uUv.y * 25.6 - uTime * 1.1),
-          cos(rp.y * 1.9 + uUv.y * 21.1 + uTime * 1.3) + sin((rp.x - rp.y) * 2.7 + uTime * 0.8)
-        ) * 0.085 * (0.35 + 0.65 * m);
+          sin(rp.x * 1.7 + uTime * 1.6) + sin(rp.y * 2.3 - uTime * 1.1),
+          cos(rp.y * 1.9 + uTime * 1.3) + sin((rp.x - rp.y) * 2.7 + uTime * 0.8)
+        ) * 0.12;
         n = normalize(vec3(n.x + rip.x, n.y, n.z + rip.y));
 
-        // the eye is the origin: the sea surface sits uDrop below it (metres)
-        vec3 lp = vec3(position.x, h - uDrop, position.z);
+        vec3 wp = vec3(position.x, h - uDrop, position.z);   // relative to the eye
         vNrm = n;
-        vWorld = vec3(p.x, h, p.y);           // metres inside the chunk
-        vUv = p * 0.09 + uUv;                 // texture tile = 11 m, kept seamless
-        vCrest = clamp((h + 0.45) * 1.05, 0.0, 1.0);
-        vRel = vec3(p.x - uEye.x, h - uDrop, p.y - uEye.z);   // relative to the eye
-        vFogDepth = length(lp.xz);            // metres from the eye
-        gl_Position = projectionMatrix * viewMatrix * vec4(lp, 1.0);
+        // world metres: the patch is at the origin, so p is chunk-space; add the
+        // chunk origin to get absolute metres for lighting and the sun lane
+        vWorld = vec3(p.x + uWorld0.x, h, p.y + uWorld0.z);
+        vUv = p * 0.035;                     // the original texture scale
+        vCrest = clamp((h + 0.34) * 0.95, 0.0, 1.0);
+        vFogDepth = length(wp);              // metres from the eye
+        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,
     fragmentShader: `
       precision highp float;
@@ -881,25 +871,22 @@
       uniform float uTime;
       uniform float uFogNear;
       uniform float uFogFar;
-      uniform sampler2D uNormalMap;
-      uniform sampler2D uFoamMap;
-      uniform sampler2D uCaustic;
-      uniform vec3 uSunLocal;
-      uniform float uAwake;
+      uniform float uUnder;
       uniform float uDepthM;
+      uniform vec3 uSunLocal;
       uniform vec3 uHazeTop;
       uniform vec3 uHazeBottom;
       uniform float uHazeAmount;
+      uniform sampler2D uCaustic;
+      uniform sampler2D uNormalMap;
+      uniform sampler2D uFoamMap;
       uniform float uDetail;
-      uniform float uUnder;
-      uniform float uFogStart;
 
       varying vec3 vWorld;
       varying vec3 vNrm;
       varying vec2 vUv;
       varying float vCrest;
       varying float vFogDepth;
-      varying vec3 vRel;
 
       ${skyGLSL}
 
@@ -908,11 +895,10 @@
       }
 
       void main(){
-        // The eye is the origin, so the view vector is simply -vRel. Deriving it
-        // from the chunk-space vWorld would give garbage angles (and a white
-        // screen once the post pass amplified it).
-        vec3 V = normalize(-vRel);
-        bool under = !gl_FrontFacing;
+        // vWorld is world metres now; the eye sits uDrop/p above it, so the true
+        // view vector is the world position minus the eye, normalised
+        vec3 V = normalize(uCamPos - vWorld);
+        // (uCamPos is the eye in world metres, so all angle maths below is exact)
 
         // detail normals: two scrolling layers of the baked normal map
         vec3 n1 = texture2D(uNormalMap, vUv * 1.3 + vec2(uTime * 0.010, -uTime * 0.008)).rgb * 2.0 - 1.0;
@@ -920,96 +906,50 @@
         vec3 detail = vec3(n1.x + n2.x * 0.55, 0.0, n1.y + n2.y * 0.55) * uDetail;
         float sp = 0.0;
 
-        float detailFade = 1.0 - smoothstep(400.0, 9000.0, vFogDepth);
-        vec3 N = normalize(normalize(vNrm) + detail * 1.25 * detailFade);
+        float detailFade = 1.0 - smoothstep(30.0, 300.0, vFogDepth);
+        vec3 N = normalize(normalize(vNrm) + detail * 0.85 * detailFade);
         if (!gl_FrontFacing) N = -N;
 
-        // ---------- seen from underneath -------------------------------------
-        // Techniques taken from how real underwater games/labs do it:
-        //  * Snell's window, computed from the critical angle (not hard-coded)
-        //  * Beer-Lambert attenuation *along the actual view path*, per channel
-        //  * in-scattering toward the equilibrium water colour
-        //  * Henyey-Greenstein phase: shafts glow ~hundreds of times brighter when
-        //    you look toward the sun, exactly as real diving footage does
-        //  * a spectral fringe on the window rim (chromatic dispersion)
-        if (under) {
-          vec3 D = -V;                                  // eye -> surface, upward
-          vec3 Nup = -N;                                // geometric normal, up
-          float cosi = clamp(dot(D, Nup), 0.0, 1.0);    // 1 = straight up
-
+        // ---------- seen from below: the same surface, read as its underside
+        if (!gl_FrontFacing) {
+          vec3 D = -V;                                   // eye -> surface, up
+          vec3 Nup = -N;
+          float cosi = clamp(dot(D, Nup), 0.0, 1.0);
           const float ETA = 1.333;
-          float critCos = sqrt(1.0 - 1.0 / (ETA * ETA));       // 0.6612 = 48.6 deg
-          float win = smoothstep(critCos - 0.030, critCos + 0.012, cosi);
-
-          // refract the upward ray into the air: what you actually see
-          vec3 skyDir = refract(D, N, 1.0 / ETA);       // N faces the ray (down)
+          float critCos = sqrt(1.0 - 1.0 / (ETA * ETA));
+          float win = smoothstep(critCos - 0.03, critCos + 0.012, cosi);
+          vec3 skyDir = refract(D, N, 1.0 / ETA);
           if (dot(skyDir, skyDir) < 0.01) skyDir = Nup;
-          vec3 sky = skyColor(skyDir) * 0.68;
-
+          // sky seen through the window: horizon haze near the rim, paler zenith
+          float zen = clamp(skyDir.y, 0.0, 1.0);
+          vec3 sky = mix(uHorizon, uCrest, zen * 0.55) * (0.72 + 0.30 * zen);
           float sunDot = max(dot(skyDir, uSunDir), 0.0);
-          sky += vec3(1.0, 0.96, 0.84) * (pow(sunDot, 2400.0) * 9.0 + pow(sunDot, 26.0) * 0.30);
-
-          // --- spectral fringe on the rim: water disperses blue more than red, so
-          //     the edge of the window splits into a thin rainbow, as in real dives
-          const float ETA_R = 1.328, ETA_B = 1.341;
-          float cr = sqrt(1.0 - 1.0 / (ETA_R * ETA_R));
-          float cb = sqrt(1.0 - 1.0 / (ETA_B * ETA_B));
-          float fringeR = smoothstep(cr - 0.012, cr + 0.004, cosi) * (1.0 - smoothstep(cr + 0.004, cr + 0.03, cosi));
-          float fringeB = smoothstep(cb - 0.012, cb + 0.004, cosi) * (1.0 - smoothstep(cb + 0.004, cb + 0.03, cosi));
-          sky += vec3(1.0, 0.55, 0.25) * fringeR * 0.10 + vec3(0.35, 0.65, 1.0) * fringeB * 0.10;
-
-          float rim = smoothstep(critCos - 0.10, critCos, cosi) * (1.0 - win);
-          sky = mix(sky, vec3(0.62, 0.86, 0.94), rim * 0.35);
-
-          // --- the whole view path through the water, in metres -----------------
+          sky += vec3(1.0, 0.96, 0.84) * (pow(sunDot, 2400.0) * 9.0 + pow(sunDot, 26.0) * 0.3);
           float dep = clamp(uDepthM, 0.0, 2.0e4);
           float pathLen = min(dep / max(cosi, 0.10), 6.0e3);
-          // extinction per metre, per channel: red is gone in tens of metres,
-          // blue carries for hundreds (measured clear-ocean values)
-          vec3 sigma = vec3(1.0 / 22.0, 1.0 / 62.0, 1.0 / 130.0);
-          vec3 T = exp(-sigma * pathLen);                       // transmittance
-
-          // --- in-scattering: light bouncing off the water itself toward the eye
+          vec3 T = exp(-vec3(1.0 / 22.0, 1.0 / 62.0, 1.0 / 130.0) * pathLen);
           float cosT = clamp(dot(V, uSunLocal), -1.0, 1.0);
-          float g = 0.78;                                       // forward-scattering
-          float hgRel = (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * cosT, 1e-3), 1.5);
-          float phase = clamp(hgRel * 0.25, 0.06, 1.8);         // normalised, clamped
+          float g = 0.78;
+          float hg = (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * cosT, 1e-3), 1.5);
+          float phase = clamp(hg * 0.25, 0.06, 1.8);
           vec3 inScatter = vec3(0.055, 0.215, 0.275) * exp(-dep / 75.0) * phase;
           inScatter += vec3(0.008, 0.038, 0.055) * exp(-dep / 220.0);
-
-          // --- caustic filaments, only inside the window, fading with depth
           vec2 cUv = vUv * 1.6 + uSunLocal.xz * clamp(dep * 0.02, 0.0, 1.0) * 0.9;
           float c1 = texture2D(uCaustic, cUv + vec2(0.013 * uTime, 0.008 * uTime)).r;
           float c2 = texture2D(uCaustic, cUv * 1.7 - vec2(0.009 * uTime, 0.014 * uTime)).r;
           float caus = pow(clamp(c1 * c2 * 1.8, 0.0, 1.0), 1.25) * exp(-dep / 55.0) * win;
-
-          // the window itself shimmers: the sky seen through a moving surface is
-          // displaced by the local wave slope, so the view wobbles a few degrees
-          float wob = sin(vUv.x * 8.0 + uTime * 0.9) * cos(vUv.y * 7.0 - uTime * 0.7);
-          sky *= 1.0 + wob * 0.04 * win;
-
-          // mirrored water outside the window (the deep column), lit by the same
-          // in-scatter: this is why the mirror is never pure black in real water
           vec3 deep = vec3(0.008, 0.048, 0.070);
-
-          // final: surface light attenuated by the path, plus what the path adds
-          vec3 surfLight = mix(deep, sky, win) * T;
-          vec3 colU = surfLight + inScatter * (1.0 - T);
+          vec3 colU = mix(deep, sky, win) * T + inScatter * (1.0 - T);
           colU += vec3(0.62, 0.95, 0.98) * caus * 0.55;
-
-          // with the water above you, the volume haze takes over: at the grazing
-          // horizon the surface fades into exactly the haze colour, so no seam
           float gz = 1.0 - clamp(abs(V.y) * 6.0, 0.0, 1.0);
           vec3 hazeCol = mix(uHazeBottom, uHazeTop, 0.55);
           colU = mix(colU, hazeCol, smoothstep(0.55, 1.0, gz) * (0.55 + 0.45 * uHazeAmount));
-
           gl_FragColor = vec4(clamp(colU, 0.0, 1.0), 1.0);
           return;
         }
 
         float NdV = clamp(dot(N, V), 0.0, 1.0);
-        float fres = clamp(0.03 + 0.97 * pow(1.0 - NdV, 5.0), 0.0, 1.0);
-        fres = clamp(fres * 0.78, 0.0, 0.82);
+        float fres = clamp(0.02 + 0.98 * pow(1.0 - NdV, 5.0), 0.0, 1.0);
 
         vec3 R = reflect(-V, N);
         R.y = abs(R.y) + 0.015;
@@ -1017,17 +957,16 @@
 
         float sunUp = smoothstep(-0.05, 0.18, uSunDir.y);
 
+        // water body + light scattering in the crests
         float depthT = clamp(vCrest * 0.85 + 0.10, 0.0, 1.0);
         vec3 body = mix(uDeep, uShallow, depthT);
-        float lambert = max(dot(N, uSunDir), 0.0);
-        body *= 0.42 + lambert * 1.05;
-        float facing = clamp(dot(N, V), 0.0, 1.0);
-        body *= 0.55 + 0.75 * facing;
+        body += body * max(dot(N, uSunDir), 0.0) * 0.45;
         float backlit = pow(clamp(dot(V, -uSunDir) * 0.5 + 0.5, 0.0, 1.0), 5.0);
-        body += uCrest * backlit * vCrest * 0.65;
+        body += uCrest * backlit * vCrest * 0.5;
 
         vec3 col = mix(body, skyRefl, fres);
-        col *= mix(0.90, 1.0, smoothstep(1.5, 30.0, vFogDepth));
+        // absorption: right under the eye the water is clearer (darker, saturated)
+        col *= mix(0.78, 1.0, smoothstep(8.0, 90.0, vFogDepth));
 
         // sun glitter: tight core + broad sheen
         vec3 H = normalize(uSunDir + V);
@@ -1038,30 +977,25 @@
         vec3 sunFlat = normalize(vec3(uSunDir.x, 0.0, uSunDir.z));
         vec3 viewFlat = normalize(vec3(-V.x, 0.0, -V.z));
         float lane = pow(max(dot(viewFlat, sunFlat), 0.0), 90.0);
-        // lane patches must be metres-wide chop, not hundreds of metres
-        float laneNoise = 0.55 + 0.45 * sin(vUv.x * 4.7 + uTime * 1.1) * sin(vUv.y * 4.1 - uTime * 0.9);
+        float laneNoise = 0.55 + 0.45 * sin(vWorld.x * 0.7 + uTime * 1.1) * sin(vWorld.z * 0.6 - uTime * 0.9);
         col += vec3(1.0, 0.94, 0.82) * lane * laneNoise * 0.30 * sunUp;
 
-        // single-pixel sparkles where micro facets catch the sun (metric cell size)
+        // single-pixel sparkles where micro facets catch the sun
         if (uDetail > 0.5) {
-          vec2 gp = vUv * 22.0 + vec2(uTime * 1.3, uTime * 0.9);
-          sp = step(0.9970, hash(floor(gp))) * fres * sunUp;
+          vec2 gp = vWorld.xz * 7.0 + vec2(uTime * 1.3, uTime * 0.9);
+          sp = step(0.9975, hash(floor(gp))) * fres * sunUp;
         }
         col += vec3(1.0, 0.98, 0.92) * sp * 1.5 * detailFade;
 
         // foam on the crests, fading out with distance
-        // vCrest is metres-driven: the tallest swells reach about +1.4 m
-        float crestFoam = smoothstep(0.80, 0.99, vCrest);
+        float crestFoam = smoothstep(0.70, 0.99, vCrest);
         float fm = texture2D(uFoamMap, vUv * 2.2 + vec2(uTime * 0.008, uTime * 0.004)).a;
         float foam = smoothstep(0.55, 0.9, fm * 0.9 + crestFoam * 0.7);
-        float nearFade = 1.0 - smoothstep(40.0, 700.0, vFogDepth);
+        float nearFade = 1.0 - smoothstep(25.0, 170.0, vFogDepth);
         col = mix(col, vec3(0.94, 0.985, 1.0), foam * 0.5 * nearFade);
 
-        // aerial perspective: 22 km out, the water settles into the very sky it
-        // meets at the horizon, so there is no seam where the plane ends
-        float haze = smoothstep(uFogNear, uFogFar, vFogDepth);
-        vec3 farSky = skyColor(normalize(vec3(-V.x, 0.02, -V.z)));
-        col = mix(col, mix(uHorizon, farSky, 0.85) * vec3(0.97, 0.99, 1.0), haze);
+        // aerial perspective into the horizon colour
+        col = mix(col, uHorizon, smoothstep(uFogNear, uFogFar, vFogDepth));
 
         gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
       }`,
@@ -1096,7 +1030,8 @@
     u.uEye.value.set(x - ox, 0, z - oz);
     u.uPhA.value.set(chunkPhase[0], chunkPhase[1], chunkPhase[2], chunkPhase[3]);
     u.uPhB.value = chunkPhase[4];
-    u.uUv.value.set(ox * 0.09, oz * 0.09);        // keeps the foam/normal tiles seamless
+    u.uUv.value.set(ox * 0.035, oz * 0.035);      // keeps the texture tiles seamless
+    if (u.uWorld0) u.uWorld0.value.set(ox, 0, oz);
   }
   // the swell height the eye actually sits on: chunk origin + local offset
   function waterHeightAt(x, z, t) {
@@ -2217,8 +2152,14 @@
 
     // the eye stays at the render origin; the patch is fed the eye's world metres
     seaMat.uniforms.uTime.value = t;
-    seaMat.uniforms.uCamPos.value.set(0, 0, 0);
     feedWater(view.x, view.z, t);
+    // the eye in world metres (the shader places itself around it)
+    seaMat.uniforms.uEye.value.set(
+      seaMat.uniforms.uEye.value.x,
+      0,
+      seaMat.uniforms.uEye.value.z
+    );
+    seaMat.uniforms.uCamPos.value.set(view.x, view.y, view.z);
 
     // ---- surface vs. underwater eye (all heights in metres)
     const surfY = waterHeightAt(view.x, view.z, t);
@@ -2301,7 +2242,6 @@
     seaMat.uniforms.uHazeTop.value.setRGB(hzT.r, hzT.g, hzT.b);
     seaMat.uniforms.uHazeBottom.value.setRGB(hzB.r, hzB.g, hzB.b);
     seaMat.uniforms.uHazeAmount.value = submerged ? 1 : 0;
-    seaMat.uniforms.uAwake.value = submerged ? 1 : 0;
     if (submerged) {
       // how much daylight is left: turquoise in the first 60 m, ink black past ~600
       const lum = Math.exp(-view.depth / 140);
