@@ -11,6 +11,24 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const rand = (a, b) => a + Math.random() * (b - a);
   const TAU = Math.PI * 2;
+  // Colours in this file are authored the way they should look on screen (sRGB,
+  // the values an artist picks). With ColorManagement enabled, THREE.Color would
+  // silently convert them to linear, which is right for the renderer's pipeline
+  // but wrong for a shader that outputs linear light itself — 0.012 would arrive
+  // as 0.0009, i.e. black. hexSRGB keeps the authored numbers.
+  function hexSRGB(hex) {
+    const h = hex.replace('#', '');
+    return new THREE.Color(
+      parseInt(h.slice(0, 2), 16) / 255,
+      parseInt(h.slice(2, 4), 16) / 255,
+      parseInt(h.slice(4, 6), 16) / 255
+    );
+  }
+  const srgbToLinear = (c) => (c < 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const lin2srgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  function colorSRGBToLinear(col) {
+    return new THREE.Color(srgbToLinear(col.r), srgbToLinear(col.g), srgbToLinear(col.b));
+  }
 
   // ------------------------------------------------------------- world scale
   // ONE WORLD UNIT = ONE METRE. Nothing is compressed: the eye sits 1.8 m above
@@ -351,10 +369,10 @@
       uTime: { value: 0 },
       uSunDir: { value: SUN_DIR.clone() },
       uCamPos: { value: new THREE.Vector3() },
-      uHorizon: { value: new THREE.Color('#8fb8c9') },
-      uDeep: { value: new THREE.Color('#03293e') },
-      uShallow: { value: new THREE.Color('#0f8398') },
-      uCrest: { value: new THREE.Color('#7fd8de') },
+      uHorizon: { value: colorSRGBToLinear(hexSRGB('#8fb8c9')) },
+      uDeep: { value: colorSRGBToLinear(hexSRGB('#03293e')) },
+      uShallow: { value: colorSRGBToLinear(hexSRGB('#0f8398')) },
+      uCrest: { value: colorSRGBToLinear(hexSRGB('#7fd8de')) },
       uFogNear: { value: 900 },
       uFogFar: { value: 22000 },
       uNormalMap: { value: waterTex.normalMap },
@@ -363,8 +381,8 @@
       uSunLocal: { value: new THREE.Vector3(-0.62, -0.55, -0.44).normalize() }, // set after refraction
       uAwake: { value: 0 },                      // 0 = just under, 1 = fully underwater
       uDepthM: { value: 0 },                     // metres below the surface
-      uHazeTop: { value: new THREE.Color('#2f9fb4') },
-      uHazeBottom: { value: new THREE.Color('#04202f') },
+      uHazeTop: { value: colorSRGBToLinear(hexSRGB('#2f9fb4')) },
+      uHazeBottom: { value: colorSRGBToLinear(hexSRGB('#04202f')) },
       uHazeAmount: { value: 0 },
       uDetail: { value: 1 },
       uUnder: { value: 0 },
@@ -1322,7 +1340,7 @@
     depthTest: false, depthWrite: false,
     uniforms: {
       uTex: { value: null },
-      uThreshold: { value: 1.0 },
+      uThreshold: { value: 1.1 },
     },
     vertexShader: `
       varying vec2 vUv;
@@ -1392,6 +1410,10 @@
       uniform vec2 uRes;
       varying vec2 vUv;
 
+      float lin2srgb(float c){
+        return c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1.0 / 2.4) - 0.055;
+      }
+
       // Conservative grade. The scene shader is authored in display-referred
       // colours (it was tuned while rendering straight to an sRGB canvas), so any
       // ACES/gamma on top would brighten the sea tenfold and turn it milky. This
@@ -1453,8 +1475,8 @@
         }
 
         // clamp before anything else can push the image to flat white
-        col = clamp(col, 0.0, 3.0);
-        vec3 bloom = clamp(texture2D(uBloom, uv).rgb, 0.0, 2.0);
+        col = clamp(col, 0.0, 6.0);          // linear light, real values exceed 1
+        vec3 bloom = clamp(texture2D(uBloom, uv).rgb, 0.0, 4.0);
         col += bloom * uBloomAmt;
 
         // vignette
@@ -1462,8 +1484,11 @@
         float vig = 1.0 - uVignette * dot(q, q) * 1.8;
         col *= vig;
 
+        // the whole scene pass is linear light: tone-map, then encode to sRGB.
+        // This is the same transfer THREE applies to its own output, so the sky
+        // and the water finally agree again.
         col = tone(col);
-        // no gamma here: the values are already what the eye should see
+        col = vec3(lin2srgb(col.r), lin2srgb(col.g), lin2srgb(col.b));
         gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
         return;
         gl_FragColor = vec4(col, 1.0);
@@ -1569,7 +1594,7 @@
 
     // ---- above the waterline: the camera sits just above the surface
     seaMat.uniforms.uUnder.value = 0;
-    seaMat.uniforms.uDrop.value = 0.12;
+    seaMat.uniforms.uDrop.value = 0.12;   // 12 cm above the surface
     underwater.visible = false;
     haze.visible = false;
     renderer.setViewport(0, yTop, W, Math.max(0, H - yTop));
@@ -1615,7 +1640,7 @@
     compMat.uniforms.uRes.value.set(W, H);
     compMat.uniforms.uUnder.value = 0;               // the wobble would break the line
     compMat.uniforms.uDepthM.value = 0;
-    compMat.uniforms.uBloomAmt.value = 0.10;
+    compMat.uniforms.uBloomAmt.value = 0.18;
     compMat.uniforms.uWaterline.value = clamp(wlTop, 0, 1);
     postQuad.material = compMat;
     compMat.uniforms.uColor.value = rtScene.texture;
@@ -1879,11 +1904,16 @@
       const nearSurface = view.depth < 260;
       underwater.position.set(0, 0, 0);
       // the haze layer behind everything: deep water + the pool of light above
+      // authored in sRGB, stored linear for the shader
       hazeMat.uniforms.uTop.value.setRGB(
-        lerp(0.212, 0.004, 1 - lumFar), lerp(0.663, 0.014, 1 - lumFar), lerp(0.769, 0.030, 1 - lumFar)
+        srgbToLinear(lerp(0.212, 0.004, 1 - lumFar)),
+        srgbToLinear(lerp(0.663, 0.014, 1 - lumFar)),
+        srgbToLinear(lerp(0.769, 0.030, 1 - lumFar))
       );
       hazeMat.uniforms.uBottom.value.setRGB(
-        lerp(0.055, 0.0, 1 - lumFar), lerp(0.321, 0.004, 1 - lumFar), lerp(0.435, 0.012, 1 - lumFar)
+        srgbToLinear(lerp(0.055, 0.0, 1 - lumFar)),
+        srgbToLinear(lerp(0.321, 0.004, 1 - lumFar)),
+        srgbToLinear(lerp(0.435, 0.012, 1 - lumFar))
       );
       hazeMat.uniforms.uGlow.value = lum;
       // shafts: parallel to the refracted sun, breathing slowly, gone below 120 m
@@ -2114,7 +2144,7 @@
       compMat.uniforms.uTime.value = elapsed;
       compMat.uniforms.uUnder.value = view.underwater ? 1 : 0;
       compMat.uniforms.uDepthM.value = Math.max(0, view.depth);
-      compMat.uniforms.uBloomAmt.value = view.underwater ? 0.02 + 0.10 * Math.exp(-view.depth / 200) : 0.12;
+      compMat.uniforms.uBloomAmt.value = view.underwater ? 0.03 + 0.16 * Math.exp(-view.depth / 200) : 0.22;
       if (window.__whiteGuard === undefined) window.__whiteGuard = 0;
       if (splitAmount > 0.02 && state === 'playing') {
         // half in, half out: the waterline rides the swell as the eye bobs
