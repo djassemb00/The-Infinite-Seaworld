@@ -43,6 +43,7 @@ import {
   lampKeyFor,
   makePlayerFurnitureSpec,
   partitionDoorKeyFor,
+  refreshAllPlayerFurnitureLayers,
   removePlayerFurnitureAt,
   resetDoorStates,
   resetLampStates,
@@ -384,6 +385,9 @@ async function start() {
       loadDetailTextures().catch(() => ({})),
       loadBuildingAssetLibrary().catch(() => null),
     ]);
+    // Lazy bulk decor parts keep streaming in after boot; once they land,
+    // swap any procedural fallbacks in placed furniture for real models.
+    buildingAssetLibrary?.backgroundDone?.then(() => refreshAllPlayerFurnitureLayers()).catch(() => {});
     setLoadingStage('جارٍ تجهيز محرك العرض والعالم…');
     await nextPaint();
     // One procedural building-texture library shared by the spawn village

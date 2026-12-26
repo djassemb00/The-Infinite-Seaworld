@@ -212,9 +212,22 @@ function getSourceBounds(source) {
     source.scene.updateMatrixWorld(true);
     // Precise vertex bounds, not rotated bounding-box corners: scanned parts
     // sit at small angles in their source scenes, and corner-union bounds
-    // would mis-scale them by a few percent in depth.
-    const box = new THREE.Box3().setFromObject(source.scene, true);
-    if (!box.isEmpty()) bounds = new THREE.Box3(box.min.clone(), box.max.clone());
+    // would mis-scale them by a few percent in depth. Box3.setFromObject's
+    // precise path goes through Mesh.getVertexPosition, which can inflate
+    // bounds for some converted parts (stale accessor bounds / morph path),
+    // so scan the position attribute directly instead.
+    const box = new THREE.Box3();
+    const vector = new THREE.Vector3();
+    source.scene.traverse((object) => {
+      if (!object.isMesh) return;
+      const position = object.geometry?.attributes?.position;
+      if (!position) return;
+      for (let i = 0; i < position.count; i++) {
+        vector.fromBufferAttribute(position, i).applyMatrix4(object.matrixWorld);
+        box.expandByPoint(vector);
+      }
+    });
+    if (!box.isEmpty()) bounds = box;
   } catch {
     // A malformed optional part falls back to its procedural replacement.
   }

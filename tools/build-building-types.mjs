@@ -25,6 +25,9 @@ if (!template.includes('/*__BUILDING_TEXTURE_DATA__*/')) {
 }
 
 const manifest = JSON.parse(await readFile('public/models/buildings/manifest.json', 'utf8'));
+// Lazy bulk decor parts (150+) stream in at runtime; the offline showcase
+// embeds only the always-loaded building kit parts.
+manifest.parts = manifest.parts.filter((part) => !part.lazy);
 const files = {};
 for (const part of manifest.parts) {
   const data = await readFile(`public/models/buildings/${part.file}`);

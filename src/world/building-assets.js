@@ -95,7 +95,7 @@ export async function loadBuildingAssetLibrary({
   if (!manifest || !Array.isArray(manifest.parts)) throw new TypeError('Invalid building asset manifest');
 
   const parts = new Map();
-  await Promise.all(manifest.parts.map(async (part) => {
+  const loadOne = async (parts, part) => {
     if (!part || typeof part.id !== 'string' || typeof part.file !== 'string') return;
     try {
       const gltf = await loader.loadAsync(`${root}/${part.file}`);
@@ -104,7 +104,16 @@ export async function loadBuildingAssetLibrary({
       // A single optional detail must never prevent the world from starting.
       console.warn(`Building part ${part.id} could not be loaded; using procedural fallback.`, error);
     }
-  }));
+  };
+  const eager = manifest.parts.filter((part) => part && !part.lazy);
+  const lazy = manifest.parts.filter((part) => part && part.lazy);
+  await Promise.all(eager.map((part) => loadOne(parts, part)));
 
-  return createAssetLibrary(manifest, parts);
+  const library = createAssetLibrary(manifest, parts);
+  // Bulk decor parts (lazy) stream in after the world can start. Each
+  // arrival merges into the shared parts map; kit.asset falls back to
+  // procedural builds until a part lands, and callers can await
+  // backgroundDone to refresh dynamic layers with the real models.
+  library.backgroundDone = Promise.all(lazy.map((part) => loadOne(parts, part))).then(() => undefined);
+  return library;
 }
