@@ -392,6 +392,7 @@ export function getCollisionRects(building) {
     ...structuralWalls,
     ...getWindowSpecs(building).map((spec) => rect(spec.x, spec.z, spec.w, spec.d, spec.minY, spec.maxY, 'window')),
     ...getPartitionRects(building),
+    ...getRoomDividerRects(building),
     ...annexRects,
   ];
   if (building.gtaInterior) {
@@ -946,6 +947,74 @@ export function getPartitionRects(building) {
 }
 
 /**
+ * Second room divider: splits the rear zone behind the main partition into
+ * two real rooms (bedroom / kitchen side for homes, stockroom / office for
+ * shops, twin guest rooms for inns, ...). It runs from the main partition
+ * to the back wall with one open doorway near the partition, so both rear
+ * rooms stay reachable from the entry hall. Only where the rear zone is
+ * deep enough and the role has two distinct rear functions; wet/industrial
+ * halls that need one open workspace (bathhouse pool, granary stores,
+ * boathouse hull, watch post) keep the single-room plan.
+ */
+const ROOM_DIVIDER_SKIP_VARIANTS = new Set([
+  'bathhouse', 'granary', 'boathouse', 'watchtower', 'tower', 'observatory', 'lighthouse',
+]);
+
+export function getRoomDividerSpec(building) {
+  const partition = getPartitionSpec(building);
+  if (!partition) return null;
+  if (ROOM_DIVIDER_SKIP_VARIANTS.has(building.variant || 'house')) return null;
+  const rearDepth = partition.z + partition.innerD / 2;
+  if (rearDepth < 3.4 || partition.innerW < 6.0) return null;
+  const thickness = partition.thickness;
+  const openingWidth = 0.88;
+  // Doorway flush with the main partition: entering the rear zone through
+  // the partition opening leads straight through the divider doorway, so
+  // the centreline route is never walled off by a stub segment.
+  const openingZ = partition.z - openingWidth / 2;
+  if (openingZ - openingWidth / 2 < -partition.innerD / 2 + 0.55) return null;
+  // Offset from the centreline, on the side opposite the door offset, so
+  // the entry axis (door -> partition opening -> room centre) never runs
+  // into the divider wall itself; the doorway sits just behind the
+  // partition for a short diagonal step into either rear room.
+  const door = getDoorSpec(building);
+  const x = (door.x >= 0 ? -1 : 1) * partition.innerW * 0.16;
+  return {
+    x,
+    thickness,
+    minY: partition.minY,
+    maxY: partition.maxY,
+    openingTop: partition.openingTop,
+    openingZ,
+    openingWidth,
+    zFrom: partition.z,
+    zTo: -partition.innerD / 2 + thickness / 2,
+    innerW: partition.innerW,
+    innerD: partition.innerD,
+  };
+}
+
+/** Wall rectangles of the rear room divider, with its doorway gap. */
+export function getRoomDividerRects(building) {
+  const divider = getRoomDividerSpec(building);
+  if (!divider) return [];
+  const { x, thickness, minY, maxY, openingTop, openingZ, openingWidth, zFrom, zTo } = divider;
+  const result = [];
+  const segBackLen = (openingZ - openingWidth / 2) - zTo;
+  if (segBackLen > 0.01) {
+    result.push(rect(x, zTo + segBackLen / 2, thickness, segBackLen, minY, maxY, 'partition'));
+  }
+  const segFrontLen = zFrom - (openingZ + openingWidth / 2);
+  if (segFrontLen > 0.01) {
+    result.push(rect(x, openingZ + openingWidth / 2 + segFrontLen / 2, thickness, segFrontLen, minY, maxY, 'partition'));
+  }
+  if (openingTop < maxY - 0.01) {
+    result.push(rect(x, openingZ, thickness, openingWidth, openingTop, maxY, 'lintel'));
+  }
+  return result;
+}
+
+/**
  * Courtyards keep their thick side wings but gain a real front opening. These
  * rectangles deliberately mirror addCourtyardWalls in the renderer.
  */
@@ -1262,6 +1331,13 @@ export const PLAYER_FURNITURE_CATALOG = {
   basket: { w: 0.45, d: 0.45, h: 0.4, material: 'wood', price: 5, label: 'سلة فواكه منسوجة' },
   crate: { w: 0.45, d: 0.45, h: 0.42, material: 'wood', price: 6, label: 'صندوق خشبي' },
   barrel: { w: 0.55, d: 0.55, h: 0.85, material: 'wood', price: 9, label: 'برميل خشبي' },
+  // Fixed kitchen/bath fixtures (procedural, also used by default room plans).
+  'kitchen-counter': { w: 1.8, d: 0.65, h: 0.92, material: 'wood', price: 38, label: 'كونتر مطبخ بحوض' },
+  stove: { w: 0.65, d: 0.68, h: 0.92, material: 'stone', price: 30, label: 'موقد' },
+  toilet: { w: 0.5, d: 0.72, h: 0.82, material: 'stone', price: 18, label: 'مرحاض' },
+  bathtub: { w: 1.75, d: 0.8, h: 0.62, material: 'stone', price: 34, label: 'حوض استحمام' },
+  shower: { w: 0.95, d: 0.95, h: 2.15, material: 'metal', price: 28, label: 'كشك دش' },
+  wardrobe: { w: 1.6, d: 0.62, h: 2.05, material: 'wood', price: 32, label: 'خزانة ملابس' },
   // Bulk CC0 decor collection (tools/bulk-assets.json, lazy-loaded parts).
   'bar-chair-round-01': { w: 0.48, d: 0.49, h: 0.75, material: 'wood', price: 12, label: 'كرسي' },
   'barbershopchair-01': { w: 0.76, d: 1.33, h: 1.49, material: 'wood', price: 26, label: 'Barbershopchair' },
@@ -1825,6 +1901,7 @@ function getFurnitureSpecsBase(building) {
   const annexSpec = getAnnexSpec(building);
   if (annexSpec) specs.push(...annexFurnitureSpecs(building, annexSpec));
   const partition = getPartitionSpec(building);
+  const divider = getRoomDividerSpec(building);
   const add = (kind, x, z, w, d, h, material = 'wood', avoidOverlap = true) => {
     const actualW = Math.min(w, innerW);
     const actualD = Math.min(d, innerD);
@@ -1864,6 +1941,31 @@ function getFurnitureSpecsBase(building) {
           : partition.z - clearance - spec.d / 2;
         if (targetZ + spec.d / 2 > innerD / 2 || targetZ - spec.d / 2 < -innerD / 2) return;
         spec.z = targetZ;
+      }
+    }
+    if (divider && isSolidFurniture(spec)) {
+      // Keep solid pieces out of the rear divider wall and out of the
+      // doorway approach on both sides of it: slide to the piece's own
+      // side when it fits, otherwise drop the piece (route safety first).
+      const inSpanZ = spec.z + spec.d / 2 > divider.zTo && spec.z - spec.d / 2 < divider.zFrom;
+      if (inSpanZ) {
+        const halfT = divider.thickness / 2 + 0.08;
+        if (Math.abs(spec.x - divider.x) < halfT + spec.w / 2) {
+          const side = spec.x >= divider.x ? 1 : -1;
+          const targetX = divider.x + side * (halfT + spec.w / 2);
+          const targetHalfW = partition ? partition.innerW : innerW;
+          if (Math.abs(targetX) + spec.w / 2 > targetHalfW / 2 + 0.001) return;
+          spec.x = targetX;
+        }
+        const corridorHalfX = divider.openingWidth / 2 + 0.35;
+        const corridorHalfZ = divider.openingWidth / 2 + 0.35;
+        if (Math.abs(spec.x - divider.x) < corridorHalfX + spec.w / 2
+          && Math.abs(spec.z - divider.openingZ) < corridorHalfZ + spec.d / 2) {
+          const sideZ = spec.z >= divider.openingZ ? 1 : -1;
+          const targetZ = divider.openingZ + sideZ * (corridorHalfZ + spec.d / 2);
+          if (targetZ + spec.d / 2 > innerD / 2 || targetZ - spec.d / 2 < -innerD / 2) return;
+          spec.z = targetZ;
+        }
       }
     }
     if (annexSpec && isSolidFurniture(spec)) {
@@ -1983,6 +2085,13 @@ function getFurnitureSpecsBase(building) {
     add('crate', innerW * 0.42, innerD * 0.34, 0.4, 0.4, 0.4);
     add('shelf', -innerW * 0.42, innerD * 0.02, 0.3, innerD * 0.2, 1.35);
     add('shelf', innerW * 0.42, innerD * 0.02, 0.3, innerD * 0.2, 1.35);
+    // Rear divider splits shop back into stockroom (right wall: tall shelf
+    // + crate stack) and a small office with a desk (left rear).
+    add('shelf', innerW / 2 - 0.35, -innerD * 0.18, 0.5, 1.6, 1.7);
+    add('crate', innerW / 2 - 0.38, -innerD * 0.02, 0.48, 0.48, 0.48);
+    add('crate', innerW / 2 - 0.38, innerD * 0.06, 0.42, 0.42, 0.42);
+    add('desk', -innerW * 0.30, -innerD * 0.22, 1.1, 0.55, 0.76);
+    add('chair', -innerW * 0.30, -innerD * 0.22 + 0.62, 0.4, 0.4, 0.48);
     return specs;
   }
   if (variant === 'workshop') {
@@ -1995,6 +2104,10 @@ function getFurnitureSpecsBase(building) {
     add('cabinet', clearSideX(0.38), -innerD * 0.34, 0.52, 0.36, 0.9);
     add('spinning-wheel', -clearSideX(0.30), innerD * 0.18, 0.56, 1.18, 1.11);
     add('tool-chest', innerW * 0.40, innerD * 0.30, 0.62, 0.40, 0.65, 'stone');
+    // Forge corner on the left wall (rear divider keeps it out of the
+    // machine room's main bench) plus a tall tool cabinet by the door.
+    add('stove', -(innerW / 2 - 0.45), -innerD * 0.12, 0.68, 0.85, 0.92, 'stone');
+    add('cabinet', -(innerW / 2 - 0.4), innerD * 0.24, 0.55, 1.1, 1.5);
     return specs;
   }
   if (variant === 'bathhouse') {
@@ -2008,6 +2121,11 @@ function getFurnitureSpecsBase(building) {
     add('bench', innerW * 0.36, -innerD * 0.10, 0.68, 0.3, 0.42);
     add('towel', -innerW * 0.36, innerD * 0.12, 0.42, 0.24, 0.52, 'fabric');
     add('cabinet', 0, -innerD * 0.44, 0.7, 0.32, 0.8);
+    // Shower stalls and WCs along both rear side walls, flanking the pool.
+    for (const side of [-1, 1]) {
+      add('shower', side * (innerW / 2 - 0.55), -innerD * 0.30, 0.95, 0.95, 2.1, 'stone');
+      add('toilet', side * (innerW / 2 - 0.42), -innerD * 0.08, 0.5, 0.72, 0.8, 'stone');
+    }
     return specs;
   }
   if (variant === 'boathouse') {
@@ -2045,6 +2163,10 @@ function getFurnitureSpecsBase(building) {
     add('bench', 0, innerD * 0.28 + 0.42, 0.68, 0.28, 0.42);
     add('barrel', -innerW * 0.40, innerD * 0.30, 0.38, 0.38, 0.5);
     add('chair', -firstTableX, innerD * 0.16, 0.38, 0.38, 0.48);
+    // Kitchen run along the left wall behind the bar (counter + stove);
+    // the rear divider keeps it apart from the fireside seats opposite.
+    add('kitchen-counter', -(innerW / 2 - 0.42), -innerD * 0.20, 0.62, 1.9, 0.9);
+    add('stove', -(innerW / 2 - 0.42), -innerD * 0.02, 0.62, 0.7, 0.92, 'stone');
     return specs;
   }
   if (variant === 'inn') {
@@ -2069,6 +2191,13 @@ function getFurnitureSpecsBase(building) {
     add('cabinet', clearSideX(0.38), -innerD * 0.36, 0.52, 0.38, 0.88);
     add('chair', 0, innerD * 0.34, 0.4, 0.4, 0.48);
     add('rug', 0, -innerD * 0.18, Math.min(1.3, innerW * 0.4), Math.min(0.85, innerD * 0.2), 0.025, 'fabric');
+    // The rear divider makes the two rear beds separate guest rooms; the
+    // right-hand room gains an ensuite bath corner, the left wall a
+    // kitchen run serving the hearth side.
+    add('bathtub', innerW / 2 - 0.55, -innerD * 0.30, 0.8, 1.8, 0.62, 'stone');
+    add('toilet', innerW / 2 - 0.42, -innerD * 0.03, 0.5, 0.72, 0.8, 'stone');
+    add('kitchen-counter', -(innerW / 2 - 0.42), -innerD * 0.18, 0.62, 1.9, 0.9);
+    add('stove', -(innerW / 2 - 0.42), innerD * 0.02, 0.62, 0.7, 0.92, 'stone');
     return specs;
   }
   if (variant === 'granary') {
@@ -2094,6 +2223,11 @@ function getFurnitureSpecsBase(building) {
     add('drill-press', -clearSideX(0.32), -innerD * 0.08, 0.56, 0.92, 1.40, 'stone');
     add('workbench', -clearSideX(0.30), innerD * 0.30, 0.82, 0.44, 0.76);
     add('tool-chest', innerW * 0.40, innerD * 0.30, 0.62, 0.40, 0.65, 'stone');
+    // Forge hearth on the left wall plus spare-parts storage on the right;
+    // the rear divider keeps both clear of the central machine.
+    add('stove', -(innerW / 2 - 0.45), -innerD * 0.26, 0.68, 0.85, 0.92, 'stone');
+    add('cabinet', innerW / 2 - 0.4, -innerD * 0.10, 0.55, 1.2, 1.5);
+    add('crate', -(innerW / 2 - 0.4), innerD * 0.24, 0.44, 0.44, 0.44);
     return specs;
   }
   if (variant === 'observatory') {
@@ -2118,6 +2252,10 @@ function getFurnitureSpecsBase(building) {
     add('table', 0, -innerD * 0.18, Math.min(2.3, innerW * 0.5), 0.72, 0.76);
     add('bench', 0, -innerD * 0.18 + 0.55, 1.1, 0.3, 0.44);
     add('weapon-rack', innerW * 0.38, -innerD * 0.34, 0.52, 0.18, 0.92);
+    // The rear divider makes the left rear a private bedchamber (bed +
+    // wardrobe) apart from the armory/hearth side opposite.
+    add('bed', -innerW * 0.42, -innerD * 0.32, 1.4, 2.0, 0.72, 'fabric');
+    add('wardrobe', -innerW * 0.42, -innerD * 0.06, 1.5, 0.5, 2.0);
     return specs;
   }
   if (variant === 'watchtower' || variant === 'tower') {
@@ -2160,6 +2298,12 @@ function getFurnitureSpecsBase(building) {
     add('shelf', -clearSideX(0.40), innerD * 0.36, 0.6, 0.4, 1.35);
     add('cabinet', clearSideX(0.40), -innerD * 0.30, 0.72, 0.44, 1.6);
     add('rug', 0, partition ? (partition.z + innerD * 0.48) * 0.5 : innerD * 0.14, Math.min(1.6, innerW * 0.46), Math.min(1.0, innerW * 0.2), 0.025, 'fabric');
+    // Rear divider: kitchen run along the hearth wall, ensuite bath strip
+    // along the bedroom wall.
+    add('kitchen-counter', clearSide * (innerW / 2 - 0.42), -innerD * 0.12, 0.62, 1.9, 0.9);
+    add('stove', clearSide * (innerW / 2 - 0.42), innerD * 0.10, 0.62, 0.7, 0.92, 'stone');
+    add('bathtub', -clearSide * (innerW / 2 - 0.55), -innerD * 0.30, 0.8, 1.8, 0.62, 'stone');
+    add('toilet', -clearSide * (innerW / 2 - 0.42), -innerD * 0.03, 0.5, 0.72, 0.8, 'stone');
     return specs;
   }
 
@@ -2172,7 +2316,7 @@ function getFurnitureSpecsBase(building) {
   const bedHeight = Math.min(0.78, Math.max(0.46, bedDepth * 0.42));
   add('bed', -clearSideX(0.30), -innerD * 0.27, bedWidth, bedDepth, bedHeight, 'fabric');
   add('fireplace', clearSideX(0.34), -innerD * 0.36, 1.5, 0.55, 1.3, 'stone');
-  if (innerW >= 6.5) add('sofa', clearSideX(0.34), -innerD * 0.36 + 1.05, 1.7, 0.8, 0.72, 'fabric');
+  if (innerW >= 10) add('sofa', clearSideX(0.34), -innerD * 0.36 + 1.05, 1.7, 0.8, 0.72, 'fabric');
   else add('armchair', clearSideX(0.34), -innerD * 0.36 + 0.98, 0.82, 0.76, 0.98, 'fabric');
   const tableWidth = Math.min(0.95, innerW * 0.30);
   const tableDepth = Math.min(0.72, innerD * 0.22);
@@ -2194,6 +2338,12 @@ function getFurnitureSpecsBase(building) {
   add('cabinet', -clearSideX(0.38), -innerD * 0.34, 0.58, 0.42, 0.82);
   add('shelf', clearSideX(0.38), innerD * 0.34, 0.6, 0.4, 1.35);
   add('rug', 0, -innerD * 0.14, Math.min(1.3, innerW * 0.44), Math.min(0.85, innerD * 0.22), 0.025, 'fabric');
+  // Room program behind the rear divider: kitchen run (counter + stove)
+  // along the hearth wall, bath strip (tub + WC) along the bedroom wall.
+  add('kitchen-counter', clearSide * (innerW / 2 - 0.42), -innerD * 0.12, 0.62, 1.9, 0.9);
+  add('stove', clearSide * (innerW / 2 - 0.42), innerD * 0.10, 0.62, 0.7, 0.92, 'stone');
+  add('bathtub', -clearSide * (innerW / 2 - 0.55), -innerD * 0.30, 0.8, 1.8, 0.62, 'stone');
+  add('toilet', -clearSide * (innerW / 2 - 0.42), -innerD * 0.03, 0.5, 0.72, 0.8, 'stone');
   return specs;
 }
 
@@ -2487,6 +2637,74 @@ function addFurniture(kit, group, building, spec, materials, index) {
   if (spec.kind === 'pool') {
     addBox(kit, group, stone, [spec.w + 0.12, spec.h, spec.d + 0.12], [spec.x, y + spec.h / 2, spec.z], `${id}-pool-rim`, 'base', 'pool');
     addBox(kit, group, material, [spec.w, 0.035, spec.d], [spec.x, y + spec.h + 0.02, spec.z], `${id}-pool-water`, 'base', 'water');
+    return;
+  }
+  if (spec.kind === 'kitchen-counter') {
+    const metal = materials.metal || stone;
+    const bodyH = spec.h * 0.84;
+    addBox(kit, group, wood, [spec.w, bodyH, spec.d], [spec.x, y + bodyH / 2, spec.z], `${id}-kitchen-body`, 'base', 'kitchen-counter');
+    addBox(kit, group, stone, [spec.w + 0.08, 0.07, spec.d + 0.08], [spec.x, y + spec.h - 0.035, spec.z], `${id}-kitchen-top`, 'high', 'kitchen-counter');
+    // Sink basin near one end of the top, with a gooseneck tap behind it.
+    const sinkZ = spec.z - spec.d / 2 + spec.d * 0.24;
+    const sinkX = spec.d > spec.w ? spec.x : spec.x - spec.w / 2 + spec.w * 0.24;
+    addBox(kit, group, metal, [Math.min(spec.w * 0.62, 0.5), 0.045, Math.min(spec.d * 0.3, 0.55)], [sinkX, y + spec.h + 0.005, sinkZ], `${id}-kitchen-sink`, 'high', 'kitchen-counter');
+    kit.cylinder(group, metal, [0.022], 0.3, 8, [sinkX, y + spec.h + 0.15, sinkZ - 0.16], `${id}-kitchen-tap`, 'high', 'kitchen-counter');
+    kit.cylinder(group, metal, [0.018], 0.22, 8, [sinkX, y + spec.h + 0.29, sinkZ - 0.05], `${id}-kitchen-spout`, 'high', 'kitchen-counter', [Math.PI / 2.4, 0, 0]);
+    // Drawer fronts on the room-facing side (long axis decides the face).
+    if (spec.d > spec.w) {
+      const faceSign = spec.x >= 0 ? -1 : 1;
+      for (const off of [-0.3, 0.05, 0.4]) {
+        addBox(kit, group, materials.shutter || wood, [0.04, bodyH * 0.55, spec.d * 0.26],
+          [spec.x + faceSign * (spec.w / 2 + 0.02), y + bodyH * 0.55, spec.z + off * spec.d], `${id}-kitchen-drawer`, 'high', 'kitchen-counter');
+      }
+    } else {
+      for (const off of [-0.25, 0.25]) {
+        addBox(kit, group, materials.shutter || wood, [spec.w * 0.4, bodyH * 0.55, 0.04],
+          [spec.x + off * spec.w, y + bodyH * 0.55, spec.z + spec.d / 2 + 0.02], `${id}-kitchen-drawer`, 'high', 'kitchen-counter');
+      }
+    }
+    return;
+  }
+  if (spec.kind === 'stove') {
+    const metal = materials.metal || stone;
+    addBox(kit, group, stone, [spec.w, spec.h * 0.8, spec.d], [spec.x, y + spec.h * 0.4, spec.z], `${id}-stove-body`, 'base', 'stove');
+    addBox(kit, group, metal, [spec.w + 0.05, 0.06, spec.d + 0.05], [spec.x, y + spec.h * 0.83, spec.z], `${id}-stove-top`, 'high', 'stove');
+    addBox(kit, group, metal, [spec.w * 0.62, spec.h * 0.42, 0.05], [spec.x, y + spec.h * 0.42, spec.z + spec.d / 2 + 0.025], `${id}-stove-door`, 'high', 'stove');
+    kit.cylinder(group, metal, [0.085], 0.6, 10, [spec.x, y + spec.h + 0.28, spec.z - spec.d * 0.22], `${id}-stove-pipe`, 'high', 'stove');
+    return;
+  }
+  if (spec.kind === 'toilet') {
+    addBox(kit, group, stone, [0.44, 0.52, 0.16], [spec.x, y + 0.5, spec.z - spec.d / 2 + 0.08], `${id}-toilet-tank`, 'base', 'toilet');
+    addBox(kit, group, stone, [0.48, 0.06, 0.2], [spec.x, y + 0.79, spec.z - spec.d / 2 + 0.08], `${id}-toilet-lid`, 'high', 'toilet');
+    kit.cylinder(group, stone, [0.15, 0.19], 0.42, 12, [spec.x, y + 0.21, spec.z + 0.06], `${id}-toilet-bowl`, 'base', 'toilet');
+    kit.cylinder(group, materials.water || stone, [0.21], 0.07, 14, [spec.x, y + 0.45, spec.z + 0.06], `${id}-toilet-seat`, 'high', 'toilet');
+    return;
+  }
+  if (spec.kind === 'bathtub') {
+    const metal = materials.metal || stone;
+    addBox(kit, group, stone, [spec.w, spec.h, spec.d], [spec.x, y + spec.h / 2, spec.z], `${id}-bath-body`, 'base', 'bathtub');
+    addBox(kit, group, stone, [spec.w + 0.08, 0.09, spec.d + 0.08], [spec.x, y + spec.h - 0.045, spec.z], `${id}-bath-rim`, 'high', 'bathtub');
+    addBox(kit, group, materials.water || stone, [spec.w - 0.14, 0.04, spec.d - 0.14], [spec.x, y + spec.h - 0.07, spec.z], `${id}-bath-water`, 'high', 'water');
+    kit.cylinder(group, metal, [0.022], 0.26, 8, [spec.x, y + spec.h + 0.1, spec.z - spec.d / 2 + 0.1], `${id}-bath-tap`, 'high', 'bathtub');
+    return;
+  }
+  if (spec.kind === 'shower') {
+    const metal = materials.metal || stone;
+    addBox(kit, group, stone, [spec.w, 0.09, spec.d], [spec.x, y + 0.045, spec.z], `${id}-shower-tray`, 'base', 'shower');
+    addBox(kit, group, metal, [spec.w, spec.h * 0.82, 0.06], [spec.x, y + spec.h * 0.5, spec.z - spec.d / 2 + 0.03], `${id}-shower-panel`, 'high', 'shower');
+    kit.cylinder(group, metal, [0.026], spec.h * 0.78, 8, [spec.x - spec.w * 0.3, y + spec.h * 0.45, spec.z - spec.d / 2 + 0.16], `${id}-shower-pipe`, 'high', 'shower');
+    kit.cylinder(group, metal, [0.095], 0.05, 12, [spec.x - spec.w * 0.3, y + spec.h * 0.84, spec.z - spec.d / 2 + 0.38], `${id}-shower-head`, 'high', 'shower', [Math.PI / 2, 0, 0]);
+    return;
+  }
+  if (spec.kind === 'wardrobe') {
+    addBox(kit, group, wood, [spec.w, spec.h, spec.d], [spec.x, y + spec.h / 2, spec.z], `${id}-wardrobe-body`, 'base', 'wardrobe');
+    addBox(kit, group, wood, [spec.w + 0.1, 0.09, spec.d + 0.08], [spec.x, y + spec.h + 0.045, spec.z], `${id}-wardrobe-cornice`, 'high', 'wardrobe');
+    for (const side of [-1, 1]) {
+      addBox(kit, group, materials.shutter || fabric, [spec.w * 0.43, spec.h * 0.82, 0.045],
+        [spec.x + side * spec.w * 0.235, y + spec.h * 0.47, spec.z + spec.d / 2 + 0.025], `${id}-wardrobe-door`, 'high', 'wardrobe');
+      addBox(kit, group, materials.metal || stone, [0.04, 0.16, 0.05],
+        [spec.x + side * 0.06, y + spec.h * 0.5, spec.z + spec.d / 2 + 0.06], `${id}-wardrobe-handle`, 'high', 'wardrobe');
+    }
     return;
   }
   if (spec.kind === 'bed') {
@@ -3577,6 +3795,27 @@ export function addBuildingInterior(kit, group, building, materials, options = {
   }
   if (partition && !courtyard && !lighthouse) {
     addPartitionDecor(kit, group, building, materials, partition, partitionRects, partitionStyle, id);
+  }
+  // Rear room divider (second room split behind the main partition): same
+  // wall language as the partition, with jamb trim around its doorway.
+  const divider = getRoomDividerSpec(building);
+  if (divider && !courtyard && !lighthouse) {
+    for (const part of getRoomDividerRects(building)) {
+      addBox(kit, group, partitionWallMat, [part.w, part.maxY - part.minY, part.d],
+        [part.x, (part.minY + part.maxY) / 2, part.z], `${id}-room-divider`, 'base', 'interior-partition');
+    }
+    const openingH = divider.openingTop - divider.minY;
+    for (const side of [-1, 1]) {
+      for (const face of [-1, 1]) {
+        addBox(kit, group, trim,
+          [0.05, openingH + 0.06, 0.1],
+          [divider.x + face * (divider.thickness / 2 + 0.025), divider.minY + openingH / 2, divider.openingZ + side * (divider.openingWidth / 2 + 0.05)],
+          `${id}-room-divider-jamb`, 'high', 'interior-partition');
+      }
+    }
+    addBox(kit, group, trim, [0.06, 0.16, divider.openingWidth + 0.34],
+      [divider.x + (divider.thickness / 2 + 0.03), divider.openingTop + 0.04, divider.openingZ],
+      `${id}-room-divider-lintel`, 'high', 'interior-partition');
   }
 
   // Baseboards, wall art and a warm lamp make the room readable without

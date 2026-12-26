@@ -111,22 +111,30 @@ export function assignBuildingVariants(buildings, options = {}) {
  * GTA-style separate interiors: every ordinary rectangular building gets a
  * pseudo-building describing a real room built far below its facade (same
  * xz and rotation, 80 m down, safely under the terrain). Interior
- * width/depth come from the building's role, NOT its footprint — a small
- * facade can hide a big shop hall, and massing annexes become an extra
- * room inside the interior rather than a room sized by the exterior wing.
+ * width/depth derive from the facade footprint times a per-role factor with
+ * generous minimums (a shop hall still feels larger than its storefront,
+ * but a cottage no longer hides a mansion), and fractional window bands
+ * then roughly line up between facade and room. Massing annexes become an
+ * extra room inside the interior rather than a room sized by the wing.
  * The kit dresses the facade doorway with a shut panel and the movement
  * layer fades/teleports between the two doors. Special interiors that are
  * the architecture itself (courtyard court, lighthouse drum, observatory
  * dome with its telescope) stay walk-in.
  */
-// Generous halls, roughly double the floor area of the first pass: the
-// fixed-size furniture now keeps clear floor around it instead of feeling
-// crowded, and the widest room (castle 17.5 x 1.10) plus facing annex wings
-// still fits the 26 m anchor grid below (worst pair extent ~25.3 m).
-const GTA_INTERIOR_SIZES = {
-  house: [11, 9], shop: [13.5, 10], tavern: [13, 10], inn: [16, 12],
-  workshop: [13.5, 10.5], factory: [17, 13], granary: [12, 10.5], bathhouse: [15, 12],
-  villa: [15, 12], castle: [17.5, 13], boathouse: [11, 9.5],
+// Interior size is derived from the facade footprint (proportional, with a
+// per-role minimum) instead of one fixed hall per role: a small facade no
+// longer hides a mansion, window bands (generated as fractions of width)
+// line up between street and room, and even landmark castles stay inside
+// the 26 m anchor grid below (clamps 19 x 16 m plus annex extents).
+const GTA_INTERIOR_FACTORS = {
+  house: [2.05, 1.95], shop: [2.15, 2.0], tavern: [2.1, 2.0], inn: [2.3, 2.1],
+  workshop: [2.15, 2.0], factory: [2.4, 2.15], granary: [2.1, 2.0], bathhouse: [2.3, 2.1],
+  villa: [2.3, 2.1], castle: [2.5, 2.2], boathouse: [2.0, 1.95],
+};
+const GTA_INTERIOR_MIN_SIZES = {
+  house: [8.5, 7], shop: [10.5, 8.5], tavern: [10.5, 8.5], inn: [13, 10],
+  workshop: [10.5, 8.5], factory: [14, 11], granary: [10, 8.5], bathhouse: [12.5, 10],
+  villa: [12.5, 10], castle: [14.5, 11], boathouse: [9, 8],
 };
 
 export function assignGtaInteriors(buildings, origin) {
@@ -136,7 +144,14 @@ export function assignGtaInteriors(buildings, origin) {
     if (building.type === 'courtyard' || building.variant === 'lighthouse' || building.variant === 'observatory') {
       continue;
     }
-    const size = GTA_INTERIOR_SIZES[building.variant] || GTA_INTERIOR_SIZES.house;
+    const factors = GTA_INTERIOR_FACTORS[building.variant] || GTA_INTERIOR_FACTORS.house;
+    const mins = GTA_INTERIOR_MIN_SIZES[building.variant] || GTA_INTERIOR_MIN_SIZES.house;
+    const clampSize = (value, min, max) => Math.max(min, Math.min(max, value));
+    // Rooms scale with the facade they hide behind (bounded so the largest
+    // castle still fits its anchor cell), keeping a believable 2x-ish
+    // GTA relationship instead of an unrelated fixed hall.
+    const roomWidth = clampSize((building.width || mins[0] / factors[0]) * factors[0], mins[0], 19);
+    const roomDepth = clampSize((building.depth || mins[1] / factors[1]) * factors[1], mins[1], 16);
     const variation = 0.92 + hashUnit(building.id, 'gta-interior-size') * 0.18;
     const cell = anchorIndex;
     anchorIndex += 1;
@@ -161,8 +176,12 @@ export function assignGtaInteriors(buildings, origin) {
       variant: building.variant,
       type: building.type === 'courtyard' ? 'rect' : building.type,
       roofStyle: 'flat',
-      width: size[0] * variation,
-      depth: size[1] * variation,
+      width: roomWidth * variation,
+      depth: roomDepth * variation,
+      // The room's entry door keeps the facade door's proportional offset,
+      // so the axis you enter on outside continues inside instead of
+      // snapping to the room centre.
+      doorOffset: (building.doorOffset || 0) * (roomWidth / Math.max(1, building.width || roomWidth)),
       // Facades of two or more stories get a real two-story room: upper
       // floor + stair (see getInteriorStairSpec), with window bands that
       // follow the taller shell automatically.

@@ -19,6 +19,8 @@ import {
   getLampStatesSnapshot,
   getPartitionRects,
   getPartitionSpec,
+  getRoomDividerRects,
+  getRoomDividerSpec,
   getPlayerFurnitureSnapshot,
   getPlayerFurnitureSpecs,
   getWindowSpecs,
@@ -392,4 +394,50 @@ test('player furniture placement validates, collides, seats, and persists', () =
   assert.equal(removed.kind, 'chair');
   assert.equal(getPlayerFurnitureSpecs(building).length, 0);
   resetPlayerFurniture();
+});
+
+test('rear room divider splits the back zone with a reachable doorway', () => {
+  const building = makeBuilding({ id: 'test-divider-house', width: 11, depth: 9, height: 3.2 });
+  const divider = getRoomDividerSpec(building);
+  assert.ok(divider, 'a deep house rear zone gets a second room divider');
+  const rects = getRoomDividerRects(building);
+  assert.ok(rects.length >= 2, 'divider has wall segments around its doorway');
+  // Solid on the wall line, open at the doorway.
+  const wallPoint = worldPoint(building, divider.x, divider.zTo + 0.4);
+  assert.equal(isBuildingBlocked(building, wallPoint.x, wallPoint.z, wallPoint.y), true, 'divider wall blocks');
+  const doorPoint = worldPoint(building, divider.x, divider.openingZ);
+  assert.equal(isBuildingBlocked(building, doorPoint.x, doorPoint.z, doorPoint.y), false, 'divider doorway is passable');
+  // Both rear sub-rooms stay reachable from the main partition opening:
+  // walk the clearance corridor from the partition opening to the divider
+  // doorway, then into each side.
+  const partition = getPartitionSpec(building);
+  const lanePoints = [
+    [partition.openingX, partition.z - 0.5],
+    [partition.openingX * 0.5, partition.z - 1.0],
+    [divider.x, divider.openingZ],
+    [divider.x - 1.7, divider.openingZ - 1.6],
+    [divider.x + 1.7, divider.openingZ - 1.6],
+  ];
+  for (const [lx, lz] of lanePoints) {
+    const p = worldPoint(building, lx, lz);
+    assert.equal(isBuildingBlocked(building, p.x, p.z, p.y), false, `rear route point (${lx}, ${lz}) is clear`);
+  }
+});
+
+test('room program fixtures land in residential and bathhouse plans', () => {
+  const house = makeBuilding({ id: 'test-program-house', width: 11, depth: 9, height: 3.2 });
+  const houseKinds = new Set(getFurnitureSpecs(house).map((s) => s.kind));
+  for (const kind of ['kitchen-counter', 'stove', 'bathtub', 'toilet']) {
+    assert.ok(houseKinds.has(kind), `house plan includes ${kind}`);
+  }
+  const bath = makeBuilding({ id: 'test-program-bath', variant: 'bathhouse', width: 13, depth: 10, height: 3.2 });
+  assert.equal(getRoomDividerSpec(bath), null, 'bathhouse keeps one open pool hall');
+  const bathKinds = new Set(getFurnitureSpecs(bath).map((s) => s.kind));
+  assert.ok(bathKinds.has('shower'), 'bathhouse plan includes showers');
+  assert.ok(bathKinds.has('toilet'), 'bathhouse plan includes WC');
+  // Fixtures are player-placeable catalog kinds too.
+  for (const kind of ['kitchen-counter', 'stove', 'toilet', 'bathtub', 'shower', 'wardrobe']) {
+    assert.ok(PLAYER_FURNITURE_CATALOG[kind], `catalog includes ${kind}`);
+    assert.ok(makePlayerFurnitureSpec(kind, 0, 0), `catalog kind ${kind} produces a spec`);
+  }
 });

@@ -361,3 +361,22 @@ test('embedded walk-in buildings gain reachable upper floors', () => {
   const galMid = getBuildingFloor(courtyard, midX, midZ, midSurface + 1.4);
   assert.ok(Math.abs(galMid - midSurface) < 0.03, `gallery flight slope (${galMid} vs ${midSurface})`);
 });
+
+test('GTA room size and entry axis derive from the facade footprint', () => {
+  const small = makeFacade({ id: 'align-small', width: 4, depth: 3.6, doorOffset: 0.6, rotation: 0 });
+  const large = makeFacade({ id: 'align-large', width: 8, depth: 7, doorOffset: 0.6, rotation: 0 });
+  assignGtaInteriors([small, large], { x: 0, y: 0, z: 0 });
+  assert.ok(
+    small.gtaInterior.width < large.gtaInterior.width * 0.78,
+    `room width scales with facade (${small.gtaInterior.width.toFixed(1)} vs ${large.gtaInterior.width.toFixed(1)})`,
+  );
+  assert.ok(small.gtaInterior.width > small.width, 'room still exceeds its cottage facade (GTA generosity)');
+  // The facade door offset transfers proportionally, so the entry axis is
+  // continuous between street and room; getDoorSpec then resolves it.
+  for (const facade of [small, large]) {
+    assert.ok(facade.gtaInterior.doorOffset > facade.doorOffset, 'door offset grows with the room');
+    assert.ok(facade.gtaInterior.doorOffset < facade.doorOffset * 3, 'door offset stays proportional');
+    const spec = getDoorSpec(facade.gtaInterior);
+    assert.ok(Math.abs(spec.x - facade.gtaInterior.doorOffset) < 0.01, 'resolved door matches transferred offset');
+  }
+});
