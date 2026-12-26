@@ -1240,6 +1240,28 @@ export const PLAYER_FURNITURE_CATALOG = {
   'spinning-wheel': { w: 0.8, d: 0.6, h: 1.1, material: 'wood', price: 30, label: 'دولاب غزل' },
   sofa: { w: 1.81, d: 0.81, h: 0.71, material: 'fabric', price: 35, label: 'أريكة' },
   'drill-press': { w: 0.7, d: 0.5, h: 1.2, material: 'wood', price: 45, label: 'مثقاب عمودي' },
+  // Cultural decor furniture (CC0 GLBs converted by tools/build-decor-assets.mjs).
+  pouf: { w: 0.88, d: 0.62, h: 0.62, material: 'fabric', price: 14, label: 'وسادة عثمانية' },
+  'chinese-armchair': { w: 0.85, d: 0.79, h: 1.59, material: 'wood', price: 38, label: 'كرسي صيني تقليدي' },
+  'chinese-tea-table': { w: 0.84, d: 0.83, h: 0.5, material: 'wood', price: 22, label: 'طاولة شاي صينية' },
+  'chinese-stool': { w: 0.6, d: 0.5, h: 0.63, material: 'wood', price: 10, label: 'مقعد صيني' },
+  'rocking-chair': { w: 0.71, d: 0.83, h: 0.99, material: 'wood', price: 24, label: 'كرسي هزاز' },
+  nightstand: { w: 0.57, d: 0.42, h: 0.7, material: 'wood', price: 12, label: 'طاولة سرير جانبية' },
+  'round-table': { w: 1.4, d: 1.4, h: 1.0, material: 'wood', price: 26, label: 'طاولة مستديرة خشبية' },
+  'painted-chair': { w: 0.42, d: 0.54, h: 0.96, material: 'wood', price: 9, label: 'كرسي شعبي ملوّن' },
+  'lounge-chair': { w: 1.01, d: 1.19, h: 1.17, material: 'fabric', price: 34, label: 'كرسي استرخاء اسكندنافي' },
+  'monobloc-chair': { w: 0.64, d: 0.63, h: 0.88, material: 'fabric', price: 4, label: 'كرسي بلاستيك' },
+  'side-table': { w: 0.55, d: 0.45, h: 0.55, material: 'wood', price: 8, label: 'طاولة جانبية' },
+  // Procedural decor (no external model needed).
+  'potted-plant': { w: 0.45, d: 0.45, h: 0.95, material: 'stone', price: 7, label: 'نبتة في أصيص' },
+  'floor-lamp': { w: 0.35, d: 0.35, h: 1.6, material: 'wood', price: 16, label: 'مصباح أرضي' },
+  lantern: { w: 0.3, d: 0.3, h: 0.55, material: 'wood', price: 11, label: 'فانوس مغربي' },
+  'floor-cushion': { w: 0.7, d: 0.7, h: 0.28, material: 'fabric', price: 6, label: 'وسادة أرضية شرقيّة' },
+  'room-divider': { w: 1.8, d: 0.12, h: 1.7, material: 'wood', price: 28, label: 'حاجز ياباني' },
+  amphora: { w: 0.5, d: 0.5, h: 1.0, material: 'stone', price: 13, label: 'أمفورة فخارية' },
+  basket: { w: 0.45, d: 0.45, h: 0.4, material: 'wood', price: 5, label: 'سلة فواكه منسوجة' },
+  crate: { w: 0.45, d: 0.45, h: 0.42, material: 'wood', price: 6, label: 'صندوق خشبي' },
+  barrel: { w: 0.55, d: 0.55, h: 0.85, material: 'wood', price: 9, label: 'برميل خشبي' },
 };
 
 const playerFurnitureByKey = new Map();
@@ -1435,7 +1457,11 @@ export function resetPlayerFurniture() {
 }
 
 /** Furniture kinds the player can sit on, with the seat top above its base. */
-export const SITTABLE_KINDS = new Set(['chair', 'armchair', 'sofa', 'bench', 'bed']);
+export const SITTABLE_KINDS = new Set([
+  'chair', 'armchair', 'sofa', 'bench', 'bed',
+  'pouf', 'chinese-armchair', 'chinese-stool', 'rocking-chair',
+  'painted-chair', 'lounge-chair', 'monobloc-chair', 'floor-cushion',
+]);
 const SEAT_TOP_METERS = { chair: 0.45, armchair: 0.47, sofa: 0.47 };
 
 export function seatEyeHeight(spec) {
@@ -2232,6 +2258,17 @@ function addFurniture(kit, group, building, spec, materials, index) {
     boat: 'boat',
     'drill-press': 'drill-press',
     'spinning-wheel': 'spinning-wheel',
+    pouf: 'pouf',
+    'chinese-armchair': 'chinese-armchair',
+    'chinese-tea-table': 'chinese-tea-table',
+    'chinese-stool': 'chinese-stool',
+    'rocking-chair': 'rocking-chair',
+    nightstand: 'nightstand',
+    'round-table': 'round-table',
+    'painted-chair': 'painted-chair',
+    'lounge-chair': 'lounge-chair',
+    'monobloc-chair': 'monobloc-chair',
+    'side-table': 'side-table',
   }[spec.kind];
   if (furnitureAsset) {
     const placed = kit.asset?.(group, furnitureAsset, {
@@ -2276,7 +2313,8 @@ function addFurniture(kit, group, building, spec, materials, index) {
     }
     return;
   }
-  if (spec.kind === 'table' || spec.kind === 'counter' || spec.kind === 'workbench' || spec.kind === 'desk') {
+  if (spec.kind === 'table' || spec.kind === 'counter' || spec.kind === 'workbench' || spec.kind === 'desk'
+    || spec.kind === 'side-table' || spec.kind === 'chinese-tea-table') {
     addBox(kit, group, material, [spec.w, 0.10, spec.d], [spec.x, y + spec.h, spec.z], `${id}-top`, 'base', spec.kind);
     for (const xSide of [-1, 1]) {
       for (const zSide of [-1, 1]) {
@@ -2389,7 +2427,7 @@ function addFurniture(kit, group, building, spec, materials, index) {
     addBox(kit, group, wood, [spec.w * 0.5, 0.04, spec.d * 0.18], [spec.x + spec.w * 0.05, y + spec.h * 0.10, spec.z + spec.d * 0.30], `${id}-wheel-treadle`, 'high', 'spinning-wheel', [0.3, 0, 0]);
     return;
   }
-  if (spec.kind === 'chair') {
+  if (spec.kind === 'chair' || spec.kind === 'painted-chair' || spec.kind === 'monobloc-chair') {
     addBox(kit, group, material, [spec.w, 0.08, spec.d], [spec.x, y + spec.h * 0.55, spec.z], `${id}-chair-seat`, 'base', 'chair');
     addBox(kit, group, wood, [spec.w, spec.h * 0.48, 0.07], [spec.x, y + spec.h * 0.80, spec.z - spec.d * 0.40], `${id}-chair-back`, 'high', 'chair');
     for (const xSide of [-1, 1]) {
@@ -2418,7 +2456,7 @@ function addFurniture(kit, group, building, spec, materials, index) {
     addBox(kit, group, stone, [spec.w + 0.06, 0.07, spec.d + 0.06], [spec.x, y + spec.h + 0.035, spec.z], `${id}-cabinet-top`, 'high', 'cabinet');
     return;
   }
-  if (spec.kind === 'armchair') {
+  if (spec.kind === 'armchair' || spec.kind === 'chinese-armchair' || spec.kind === 'lounge-chair') {
     addBox(kit, group, fabric, [spec.w, 0.18, spec.d], [spec.x, y + 0.38, spec.z], `${id}-armchair-seat`, 'base', 'armchair');
     addBox(kit, group, fabric, [spec.w, spec.h * 0.58, 0.16], [spec.x, y + spec.h * 0.68, spec.z - spec.d / 2 + 0.08], `${id}-armchair-back`, 'high', 'armchair');
     for (const side of [-1, 1]) {
@@ -2458,7 +2496,7 @@ function addFurniture(kit, group, building, spec, materials, index) {
     addBox(kit, group, stone, [0.055, spec.h * 0.82, 0.045], [spec.x, y + spec.h / 2, spec.z + spec.d / 2 + 0.03], `${id}-crate-brace`, 'high', 'crate', [0, 0, 0.65]);
     return;
   }
-  if (spec.kind === 'planter') {
+  if (spec.kind === 'planter' || spec.kind === 'potted-plant') {
     kit.cylinder(group, stone, [spec.w * 0.42, spec.w * 0.50], spec.h * 0.62, 12, [spec.x, y + spec.h * 0.31, spec.z], `${id}-planter-pot`, 'base', 'planter');
     kit.sphere(group, materials.leaf || fabric, spec.w * 0.46, [spec.x, y + spec.h * 0.82, spec.z], `${id}-planter-leaves`, 'high', 'planter', [1, 0.85, 1]);
     return;
@@ -2524,6 +2562,104 @@ function addFurniture(kit, group, building, spec, materials, index) {
   }
   if (spec.kind === 'rope') {
     kit.torus(group, material, spec.w * 0.42, 0.025, [spec.x, y + spec.h, spec.z], `${id}-rope`, 'high', 'rope', [Math.PI / 2, 0, 0]);
+    return;
+  }
+  // Cultural decor fallbacks (the GLB kinds reach here only when their
+  // canonical asset is unavailable; the rest are procedural by design).
+  if (spec.kind === 'pouf') {
+    kit.cylinder(group, fabric, [spec.w * 0.46, spec.w * 0.5], spec.h, 14, [spec.x, y + spec.h / 2, spec.z], `${id}-pouf-body`, 'base', 'pouf');
+    kit.sphere(group, fabric, 0.045, [spec.x, y + spec.h + 0.01, spec.z], `${id}-pouf-button`, 'high', 'pouf', [1, 0.5, 1]);
+    return;
+  }
+  if (spec.kind === 'chinese-stool') {
+    addBox(kit, group, wood, [spec.w, 0.07, spec.d], [spec.x, y + spec.h - 0.035, spec.z], `${id}-stool-seat`, 'base', 'chinese-stool');
+    for (const xSide of [-1, 1]) {
+      for (const zSide of [-1, 1]) {
+        addBox(kit, group, wood, [0.06, spec.h - 0.07, 0.06], [spec.x + xSide * (spec.w / 2 - 0.07), y + (spec.h - 0.07) / 2, spec.z + zSide * (spec.d / 2 - 0.07)], `${id}-stool-leg`, 'high', 'chinese-stool');
+      }
+    }
+    addBox(kit, group, wood, [spec.w * 0.8, 0.05, 0.05], [spec.x, y + spec.h * 0.3, spec.z - spec.d / 2 + 0.07], `${id}-stool-stretcher`, 'high', 'chinese-stool');
+    addBox(kit, group, wood, [spec.w * 0.8, 0.05, 0.05], [spec.x, y + spec.h * 0.3, spec.z + spec.d / 2 - 0.07], `${id}-stool-stretcher`, 'high', 'chinese-stool');
+    return;
+  }
+  if (spec.kind === 'rocking-chair') {
+    addBox(kit, group, wood, [spec.w, 0.08, spec.d * 0.72], [spec.x, y + spec.h * 0.48, spec.z + spec.d * 0.08], `${id}-rocker-seat`, 'base', 'rocking-chair');
+    addBox(kit, group, wood, [spec.w, spec.h * 0.52, 0.07], [spec.x, y + spec.h * 0.74, spec.z - spec.d * 0.34], `${id}-rocker-back`, 'high', 'rocking-chair', [-0.16, 0, 0]);
+    for (const side of [-1, 1]) {
+      addBox(kit, group, wood, [0.06, spec.h * 0.48, 0.06], [spec.x + side * spec.w * 0.38, y + spec.h * 0.24, spec.z + spec.d * 0.3], `${id}-rocker-leg`, 'high', 'rocking-chair');
+      addBox(kit, group, wood, [0.06, spec.h * 0.48, 0.06], [spec.x + side * spec.w * 0.38, y + spec.h * 0.24, spec.z - spec.d * 0.22], `${id}-rocker-leg`, 'high', 'rocking-chair');
+      addBox(kit, group, wood, [0.055, 0.05, spec.d * 1.04], [spec.x + side * spec.w * 0.38, y + 0.035, spec.z], `${id}-rocker-runner`, 'high', 'rocking-chair');
+      addBox(kit, group, wood, [0.07, 0.06, spec.d * 0.62], [spec.x + side * spec.w * 0.44, y + spec.h * 0.66, spec.z + spec.d * 0.05], `${id}-rocker-arm`, 'high', 'rocking-chair');
+    }
+    return;
+  }
+  if (spec.kind === 'nightstand') {
+    addBox(kit, group, wood, [spec.w, spec.h, spec.d], [spec.x, y + spec.h / 2, spec.z], `${id}-nightstand-body`, 'base', 'nightstand');
+    addBox(kit, group, materials.shutter || fabric, [spec.w * 0.82, spec.h * 0.34, 0.04], [spec.x, y + spec.h * 0.68, spec.z + spec.d / 2 + 0.02], `${id}-nightstand-drawer`, 'high', 'nightstand');
+    addBox(kit, group, materials.light || stone, [0.05, 0.05, 0.05], [spec.x, y + spec.h * 0.68, spec.z + spec.d / 2 + 0.055], `${id}-nightstand-knob`, 'high', 'nightstand');
+    addBox(kit, group, stone, [spec.w + 0.05, 0.05, spec.d + 0.05], [spec.x, y + spec.h + 0.025, spec.z], `${id}-nightstand-top`, 'high', 'nightstand');
+    return;
+  }
+  if (spec.kind === 'round-table') {
+    kit.cylinder(group, wood, [spec.w / 2, spec.w / 2], 0.06, 18, [spec.x, y + spec.h - 0.03, spec.z], `${id}-round-top`, 'base', 'round-table');
+    kit.cylinder(group, wood, [0.07, 0.09], spec.h - 0.12, 10, [spec.x, y + (spec.h - 0.12) / 2, spec.z], `${id}-round-leg`, 'high', 'round-table');
+    kit.cylinder(group, wood, [spec.w * 0.3, spec.w * 0.34], 0.05, 14, [spec.x, y + 0.025, spec.z], `${id}-round-base`, 'high', 'round-table');
+    return;
+  }
+  if (spec.kind === 'floor-lamp') {
+    const darkMetal = materials.metal || wood;
+    kit.cylinder(group, darkMetal, [0.15, 0.17], 0.04, 12, [spec.x, y + 0.02, spec.z], `${id}-lamp-base`, 'base', 'floor-lamp');
+    kit.cylinder(group, darkMetal, [0.02], spec.h * 0.78, 8, [spec.x, y + spec.h * 0.41, spec.z], `${id}-lamp-pole`, 'high', 'floor-lamp');
+    kit.cylinder(group, materials.light || fabric, [spec.w * 0.36, spec.w * 0.52], spec.h * 0.2, 14, [spec.x, y + spec.h * 0.9, spec.z], `${id}-lamp-shade`, 'high', 'floor-lamp');
+    kit.sphere(group, getEmberMaterial(), spec.w * 0.16, [spec.x, y + spec.h * 0.84, spec.z], `${id}-lamp-bulb`, 'high', 'floor-lamp', [1, 1.25, 1]);
+    return;
+  }
+  if (spec.kind === 'lantern') {
+    const darkMetal = materials.metal || wood;
+    addBox(kit, group, darkMetal, [spec.w, 0.045, spec.d], [spec.x, y + 0.025, spec.z], `${id}-lantern-base`, 'base', 'lantern');
+    addBox(kit, group, darkMetal, [spec.w, 0.05, spec.d], [spec.x, y + spec.h - 0.025, spec.z], `${id}-lantern-top`, 'high', 'lantern');
+    kit.cylinder(group, getEmberMaterial(), [spec.w * 0.24], spec.h * 0.62, 10, [spec.x, y + spec.h / 2, spec.z], `${id}-lantern-glow`, 'high', 'lantern');
+    for (const xSide of [-1, 1]) {
+      for (const zSide of [-1, 1]) {
+        addBox(kit, group, darkMetal, [0.035, spec.h * 0.82, 0.035], [spec.x + xSide * (spec.w / 2 - 0.02), y + spec.h / 2, spec.z + zSide * (spec.d / 2 - 0.02)], `${id}-lantern-post`, 'high', 'lantern');
+      }
+    }
+    kit.torus(group, darkMetal, spec.w * 0.3, 0.018, [spec.x, y + spec.h + spec.w * 0.22, spec.z], `${id}-lantern-ring`, 'high', 'lantern');
+    return;
+  }
+  if (spec.kind === 'floor-cushion') {
+    addBox(kit, group, fabric, [spec.w, spec.h * 0.55, spec.d], [spec.x, y + spec.h * 0.27, spec.z], `${id}-cushion-base`, 'base', 'floor-cushion');
+    addBox(kit, group, fabric, [spec.w * 0.8, spec.h * 0.5, spec.d * 0.8], [spec.x, y + spec.h * 0.72, spec.z], `${id}-cushion-top`, 'high', 'floor-cushion', [0, 0.5, 0]);
+    return;
+  }
+  if (spec.kind === 'room-divider') {
+    const panel = materials.interiorGlass || fabric;
+    for (const side of [-1, 1]) {
+      addBox(kit, group, wood, [0.06, spec.h, 0.06], [spec.x + side * (spec.w / 2 - 0.03), y + spec.h / 2, spec.z], `${id}-divider-post`, 'base', 'room-divider');
+    }
+    for (const fy of [0.06, 0.5, 0.94]) {
+      addBox(kit, group, wood, [spec.w, 0.07, 0.055], [spec.x, y + spec.h * fy, spec.z], `${id}-divider-rail`, 'high', 'room-divider');
+    }
+    for (const side of [-1, 1]) {
+      addBox(kit, group, panel, [spec.w * 0.44, spec.h * 0.38, 0.02], [spec.x + side * spec.w * 0.24, y + spec.h * 0.72, spec.z], `${id}-divider-panel`, 'high', 'room-divider');
+      addBox(kit, group, panel, [spec.w * 0.44, spec.h * 0.36, 0.02], [spec.x + side * spec.w * 0.24, y + spec.h * 0.28, spec.z], `${id}-divider-panel`, 'high', 'room-divider');
+    }
+    return;
+  }
+  if (spec.kind === 'amphora') {
+    kit.cylinder(group, stone, [0.13, 0.17], spec.h * 0.16, 12, [spec.x, y + spec.h * 0.08, spec.z], `${id}-amphora-base`, 'base', 'amphora');
+    kit.cylinder(group, stone, [0.25, 0.14], spec.h * 0.42, 14, [spec.x, y + spec.h * 0.37, spec.z], `${id}-amphora-belly`, 'high', 'amphora');
+    kit.cylinder(group, stone, [0.12, 0.25], spec.h * 0.16, 12, [spec.x, y + spec.h * 0.66, spec.z], `${id}-amphora-shoulder`, 'high', 'amphora');
+    kit.cylinder(group, stone, [0.105, 0.12], spec.h * 0.18, 12, [spec.x, y + spec.h * 0.83, spec.z], `${id}-amphora-neck`, 'high', 'amphora');
+    kit.torus(group, stone, 0.11, 0.022, [spec.x, y + spec.h * 0.94, spec.z], `${id}-amphora-rim`, 'high', 'amphora', [Math.PI / 2, 0, 0]);
+    return;
+  }
+  if (spec.kind === 'basket') {
+    kit.cylinder(group, wood, [spec.w * 0.46, spec.w * 0.34], spec.h * 0.78, 12, [spec.x, y + spec.h * 0.39, spec.z], `${id}-basket-body`, 'base', 'basket');
+    kit.torus(group, wood, spec.w * 0.46, 0.028, [spec.x, y + spec.h * 0.79, spec.z], `${id}-basket-rim`, 'high', 'basket', [Math.PI / 2, 0, 0]);
+    for (const [dx, dz] of [[-0.09, 0.02], [0.07, -0.06], [0.01, 0.1]]) {
+      kit.sphere(group, materials.light || fabric, 0.075, [spec.x + dx, y + spec.h * 0.84, spec.z + dz], `${id}-basket-fruit`, 'high', 'basket', [1, 0.95, 1]);
+    }
     return;
   }
   addBox(kit, group, material, [spec.w, spec.h, spec.d], [spec.x, y + spec.h / 2, spec.z], `${id}-${spec.kind}`, 'base', spec.kind);

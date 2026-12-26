@@ -329,8 +329,9 @@ test('player furniture placement validates, collides, seats, and persists', () =
   });
 
   // Catalog sanity + rotation swaps footprint dims.
-  for (const entry of Object.values(PLAYER_FURNITURE_CATALOG)) {
-    assert.ok(entry.price > 0 && entry.w > 0 && entry.d > 0 && entry.h > 0);
+  for (const [kind, entry] of Object.entries(PLAYER_FURNITURE_CATALOG)) {
+    assert.ok(entry.price > 0 && entry.w > 0 && entry.d > 0 && entry.h > 0, kind);
+    assert.ok(makePlayerFurnitureSpec(kind, 0, 0), `catalog kind ${kind} must produce a spec`);
   }
   const rotated = makePlayerFurnitureSpec('sofa', 0, 0, 1);
   const plain = makePlayerFurnitureSpec('sofa', 0, 0, 0);

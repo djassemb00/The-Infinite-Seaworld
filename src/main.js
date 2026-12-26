@@ -694,7 +694,7 @@ function ensureInteractPrompt() {
  * back up. All state persists in the save's furniture field.
  */
 const STARTER_INVENTORY = { chair: 2, bench: 1, rug: 1, table: 1 };
-const SPECIAL_LOOT_CYCLE = ['armchair', 'cabinet', 'sofa', 'tool-chest', 'spinning-wheel', 'drill-press'];
+const SPECIAL_LOOT_CYCLE = ['armchair', 'pouf', 'cabinet', 'rocking-chair', 'sofa', 'lounge-chair', 'tool-chest', 'chinese-armchair', 'spinning-wheel', 'drill-press'];
 const CATALOG_KINDS = Object.keys(PLAYER_FURNITURE_CATALOG);
 let furnitureInventory = new Map(Object.entries(STARTER_INVENTORY));
 let furnitureCoins = 0;

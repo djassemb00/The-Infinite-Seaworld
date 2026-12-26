@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generator": "tools/build-realistic-building-assets.mjs",
-  "description": "Realistic CC0 furniture and castle/industrial parts plus CC BY 4.0 vinish.dev casement windows and a harvested BabylonJS inn roof panel, CC0 landmark assemblies (lighthouse lantern, observatory dome, factory chimney), CC0 workshop/factory machines (drill press, spinning wheel), CC0 interior light fixtures (lantern chandelier, hanging industrial lamp), with procedural fallbacks.",
+  "description": "Realistic CC0 furniture and castle/industrial parts plus CC BY 4.0 vinish.dev casement windows and a harvested BabylonJS inn roof panel, CC0 landmark assemblies (lighthouse lantern, observatory dome, factory chimney), CC0 workshop/factory machines (drill press, spinning wheel), CC0 interior light fixtures (lantern chandelier, hanging industrial lamp) plus CC0 cultural decor furniture (Ottoman pouf, Chinese tea set, rocking chair, folk painted chair, mid-century lounge chair, monobloc chair), with procedural fallbacks.",
   "parts": [
     {
       "id": "door",
@@ -1019,6 +1019,512 @@
         "ship_pinnace/1k/textures/ship_pinnace_sails_arm_1k.jpg": "625a1a3e82d20ddba3ad6a05c5a9223ad0f1ab7690b04f1acec9be526a63a1df",
         "ship_pinnace/1k/textures/ship_pinnace_sails_diff_1k.jpg": "8aedb5c11ce8fec0ee9e2c369848e5fa3d41df299e1f886a25f0ae3b6587f5c0",
         "ship_pinnace/1k/textures/ship_pinnace_sails_nor_gl_1k.jpg": "f27589c79ebb986e865e4492506e4ce6633c2896a721f980734f159c13fd00ef"
+      }
+    },
+    {
+      "id": "pouf",
+      "file": "pouf.glb",
+      "kind": "pouf",
+      "canonical": {
+        "width": 0.8842,
+        "height": 0.6243,
+        "depth": 0.6211,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.442115,
+          0,
+          -0.310574
+        ],
+        "max": [
+          0.442115,
+          0.624324,
+          0.310574
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Ottoman_01",
+        "page": "https://polyhaven.com/a/ottoman_01",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "Ottoman_01/1k/Ottoman_01.bin": "ca62a1ee87a30c69142ff15f1bca216842448f57d5b3d64de1d627014b347117",
+        "Ottoman_01/1k/Ottoman_01_1k.gltf": "cb515553924d7ca85b94807aba7d7d5110fafa0fedf7132573b105ac8b900584",
+        "Ottoman_01/1k/textures/Ottoman_01_arm_1k.jpg": "e894458d15a90e22e4290198929c8fb76e872526fe1f0bdf6d395a91d438bc7c",
+        "Ottoman_01/1k/textures/Ottoman_01_diff_1k.jpg": "03f05a4a2e54ea1e6829a7d1b43dcfad5d2873078bd72534dc46e692c01f97a5",
+        "Ottoman_01/1k/textures/Ottoman_01_nor_gl_1k.jpg": "3220215de4173c81c4128619a0000ce5368a3d125409f5e7d64e1269e258d923"
+      }
+    },
+    {
+      "id": "chinese-armchair",
+      "file": "chinese-armchair.glb",
+      "kind": "chinese-armchair",
+      "canonical": {
+        "width": 0.8483,
+        "height": 1.5875,
+        "depth": 0.7878,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.424137,
+          0,
+          -0.393914
+        ],
+        "max": [
+          0.424137,
+          1.587483,
+          0.393914
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "chinese_armchair",
+        "page": "https://polyhaven.com/a/chinese_armchair",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "chinese_armchair/1k/chinese_armchair.bin": "7e72b5360513057bdc453d6c03d5a837d32a8c9a2e6185f1b016c1bc62dc5b27",
+        "chinese_armchair/1k/chinese_armchair_1k.gltf": "e0649ac9e63135627b824035e9a45a7c06411062589b971e633e5ab5f9e17f04",
+        "chinese_armchair/1k/textures/chinese_armchair_arm_1k.jpg": "5daef0846dd4f4a32a50106ee12930e547c8a577d60687e6e88b370f0ed84d28",
+        "chinese_armchair/1k/textures/chinese_armchair_diff_1k.jpg": "41332d6df2c5abad15ba227382bda160e55e9c75f2b4ecc079f8171aecd8d689",
+        "chinese_armchair/1k/textures/chinese_armchair_nor_gl_1k.jpg": "8599f79dcd01b20ba4916a959a2e0dcf4beaa21597356acc6abe0c13cb330eff"
+      }
+    },
+    {
+      "id": "chinese-tea-table",
+      "file": "chinese-tea-table.glb",
+      "kind": "chinese-tea-table",
+      "canonical": {
+        "width": 0.838,
+        "height": 0.4986,
+        "depth": 0.8324,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.418993,
+          0,
+          -0.416189
+        ],
+        "max": [
+          0.418993,
+          0.498641,
+          0.416189
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "chinese_tea_table",
+        "page": "https://polyhaven.com/a/chinese_tea_table",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "chinese_tea_table/1k/chinese_tea_table.bin": "e584dbcf8d654c662ef849ef6111b11dc9f87e9a7ea8dc98c7d32dbfe10b7e52",
+        "chinese_tea_table/1k/chinese_tea_table_1k.gltf": "4c1987aa1978c4fe1dfd0f5f10739df399346fc4c9373315d8d4b0cc798d8b01",
+        "chinese_tea_table/1k/textures/chinese_tea_table_arm_1k.jpg": "5d93474de9d0560d8a9a46a498fc6f64fb030f9cec6e6eb8f95c36dfc8e09e94",
+        "chinese_tea_table/1k/textures/chinese_tea_table_diff_1k.jpg": "beaff8984d8fd498b7cfecc2e5decd4db3ba6c87583acc41d18767326cb3ae3c",
+        "chinese_tea_table/1k/textures/chinese_tea_table_nor_gl_1k.jpg": "4b6eea9bbf344912313a1046fd3e5183970a907b6dbd55d1ef465e27dd2d0859"
+      }
+    },
+    {
+      "id": "chinese-stool",
+      "file": "chinese-stool.glb",
+      "kind": "chinese-stool",
+      "canonical": {
+        "width": 0.5957,
+        "height": 0.6306,
+        "depth": 0.5035,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.297854,
+          0,
+          -0.251753
+        ],
+        "max": [
+          0.297854,
+          0.630558,
+          0.251753
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "chinese_stool",
+        "page": "https://polyhaven.com/a/chinese_stool",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "chinese_stool/1k/chinese_stool.bin": "e35c9440fc0751aa9346e6edbfe0bf948f0f7dd1b40be2ef57d0b6debec5b8af",
+        "chinese_stool/1k/chinese_stool_1k.gltf": "6db83b16076496830f956780890480d3cb1e34c80359b5ea8cb0e7afd42572c6",
+        "chinese_stool/1k/textures/chinese_stool_arm_1k.jpg": "59fb42eb0c3c1684905d94bbf11fd640921325e19dfe8b46cae04ac5b7be36d5",
+        "chinese_stool/1k/textures/chinese_stool_diff_1k.jpg": "a7f84ff302df80b079b47a268ecaea6e9f072b51d7e5dcebdeb7ee6278595e85",
+        "chinese_stool/1k/textures/chinese_stool_nor_gl_1k.jpg": "a44344f2d8ea289ec7642272de42d449059f2f2b175cf64d5db5d2447c56f7aa"
+      }
+    },
+    {
+      "id": "rocking-chair",
+      "file": "rocking-chair.glb",
+      "kind": "rocking-chair",
+      "canonical": {
+        "width": 0.7081,
+        "height": 0.9949,
+        "depth": 0.8335,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.354064,
+          0,
+          -0.416741
+        ],
+        "max": [
+          0.354064,
+          0.994928,
+          0.416741
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Rockingchair_01",
+        "page": "https://polyhaven.com/a/rockingchair_01",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "Rockingchair_01/1k/Rockingchair_01.bin": "6c7c3c32a033a3697d9adf3e8c9d966265cf11b519717d92c1eb5a9cffe736e2",
+        "Rockingchair_01/1k/Rockingchair_01_1k.gltf": "eb8c3a8f9c2c1bd6ca6d76804b8361dd0fd779498249d554536e5683e08f565b",
+        "Rockingchair_01/1k/textures/Rockingchair_01_arm_1k.jpg": "21c6a462d6865a6e839b7dfe966f845df885a6dfe3ad64b3a87438db1598cf5d",
+        "Rockingchair_01/1k/textures/Rockingchair_01_diff_1k.jpg": "d42426fe153296909d45abcbc4e91a3410b90d5a9cd58f01b1fa9af93a712ef0",
+        "Rockingchair_01/1k/textures/Rockingchair_01_nor_gl_1k.jpg": "225008fcb16b3ee3b16372b4085d60e20dd660ab30b6a489b77b7e25a874b391"
+      }
+    },
+    {
+      "id": "nightstand",
+      "file": "nightstand.glb",
+      "kind": "nightstand",
+      "canonical": {
+        "width": 0.5678,
+        "height": 0.7,
+        "depth": 0.4242,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.283876,
+          0,
+          -0.212096
+        ],
+        "max": [
+          0.283876,
+          0.699965,
+          0.212096
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "ClassicNightstand_01",
+        "page": "https://polyhaven.com/a/classic_nightstand_01",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "ClassicNightstand_01/1k/ClassicNightstand_01.bin": "1ac0f3065df040e5a85c3807fa07947de7185ad40ed064f3399fa9fc93387a7f",
+        "ClassicNightstand_01/1k/ClassicNightstand_01_1k.gltf": "e8218ceead6c07d2641a0bd54974a67b13dd7ebc110e07e9738e17c206c7b892",
+        "ClassicNightstand_01/1k/textures/ClassicNightstand_01_arm_1k.jpg": "2a2ba3094e6baedebdddc1660684f42aa8556e405ef8e540f08ffa5a083adbf3",
+        "ClassicNightstand_01/1k/textures/ClassicNightstand_01_diff_1k.jpg": "aa841a5dcea9154bb1a26eb1be37d6b69fc8b2777f3dfcc3f7c7880c7048a5c6",
+        "ClassicNightstand_01/1k/textures/ClassicNightstand_01_nor_gl_1k.jpg": "42692b8c2645559db4803135c9e3b1e1f11bd8b2022bbe0b750f4c3e5d65c225"
+      }
+    },
+    {
+      "id": "round-table",
+      "file": "round-table.glb",
+      "kind": "round-table",
+      "canonical": {
+        "width": 1.3993,
+        "height": 1.0044,
+        "depth": 1.398,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.699674,
+          0,
+          -0.698999
+        ],
+        "max": [
+          0.699674,
+          1.004395,
+          0.698999
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "round_wooden_table_01",
+        "page": "https://polyhaven.com/a/round_wooden_table_01",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "round_wooden_table_01/1k/round_wooden_table_01.bin": "c2635368bc86239a73fafdd8bce20b4261155ce7241e95e809a753ed4693f157",
+        "round_wooden_table_01/1k/round_wooden_table_01_1k.gltf": "dd09c1663b10d15a1fda12ba4f53743e8b8379b17254a78be22100d584738b48",
+        "round_wooden_table_01/1k/textures/round_wooden_table_01_arm_1k.jpg": "32b5056dc36e3081987c20cd03f15e73298266c1aff3e573b832e9dd0f8145b9",
+        "round_wooden_table_01/1k/textures/round_wooden_table_01_diff_1k.jpg": "d83659d8d584bbadf160760b825f990c6264901e33051643d19fcd389b0d19ae",
+        "round_wooden_table_01/1k/textures/round_wooden_table_01_nor_gl_1k.jpg": "5f80ed76e2eccaea8ab7c0cc9c85d29cc9b164aabfa2403304e1ec79dc47150c"
+      }
+    },
+    {
+      "id": "painted-chair",
+      "file": "painted-chair.glb",
+      "kind": "painted-chair",
+      "canonical": {
+        "width": 0.4238,
+        "height": 0.9558,
+        "depth": 0.5386,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.211923,
+          0,
+          -0.269277
+        ],
+        "max": [
+          0.211923,
+          0.955811,
+          0.269277
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "painted_wooden_chair_01",
+        "page": "https://polyhaven.com/a/painted_wooden_chair_01",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "painted_wooden_chair_01/1k/painted_wooden_chair_01.bin": "eaf952048db1e770c45898049b8abe28deb83d3dbbaad81d5e7e43e22a322295",
+        "painted_wooden_chair_01/1k/painted_wooden_chair_01_1k.gltf": "34f55ebe1851b89c045dc62d4461c848de3b93c0668e752a2b5f6cbed2d91a5e",
+        "painted_wooden_chair_01/1k/textures/painted_wooden_chair_01_arm_1k.jpg": "9d2de0ea0d630e8e5af05424b1f41b1ae4a80465d27a78eb471cd7f8556db84e",
+        "painted_wooden_chair_01/1k/textures/painted_wooden_chair_01_diff_1k.jpg": "de67d1f8a0318616a7ee769cbe5c513301c2b25056542d011bb4359498f9e25d",
+        "painted_wooden_chair_01/1k/textures/painted_wooden_chair_01_nor_gl_1k.jpg": "27301c3ac6a7daf9e0ba418ec85feaa44cc898e61d048211bca57133f22e1807"
+      }
+    },
+    {
+      "id": "lounge-chair",
+      "file": "lounge-chair.glb",
+      "kind": "lounge-chair",
+      "canonical": {
+        "width": 1.0063,
+        "height": 1.1678,
+        "depth": 1.1896,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.503164,
+          0,
+          -0.594796
+        ],
+        "max": [
+          0.503164,
+          1.1678,
+          0.594796
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "mid_century_lounge_chair",
+        "page": "https://polyhaven.com/a/mid_century_lounge_chair",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "mid_century_lounge_chair/1k/mid_century_lounge_chair.bin": "26346cdc548ad74b1b6db5734c8c231c3c740656b012de2cc3bbc2b3b975200c",
+        "mid_century_lounge_chair/1k/mid_century_lounge_chair_1k.gltf": "47c5769ee4dfa350e2506a6a76d8ef58a1e1060344acda35c503ddff46645d26",
+        "mid_century_lounge_chair/1k/textures/mid_century_lounge_chair_arm_1k.jpg": "9fa5fa4af5306576a3a27886767feec5431f41d94df9119f2ccced8f0b024f1a",
+        "mid_century_lounge_chair/1k/textures/mid_century_lounge_chair_diff_1k.jpg": "ae1f80e964426b49f70b402403c444a655bdaa363d8d43fee5b57fcb3b492c54",
+        "mid_century_lounge_chair/1k/textures/mid_century_lounge_chair_nor_gl_1k.jpg": "4bb4b325e4478f5d9063e4e061cf34bc6ccc3067abda608c1548c4a367f50397"
+      }
+    },
+    {
+      "id": "monobloc-chair",
+      "file": "monobloc-chair.glb",
+      "kind": "monobloc-chair",
+      "canonical": {
+        "width": 0.6419,
+        "height": 0.8798,
+        "depth": 0.6276,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.320931,
+          0,
+          -0.313796
+        ],
+        "max": [
+          0.320931,
+          0.879827,
+          0.313796
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "plastic_monobloc_chair_01",
+        "page": "https://polyhaven.com/a/plastic_monobloc_chair_01",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "plastic_monobloc_chair_01/1k/plastic_monobloc_chair_01.bin": "db5c778488d01d7e7d3409e2cda53ee8f6dd523a327c080000d549dd0f83b375",
+        "plastic_monobloc_chair_01/1k/plastic_monobloc_chair_01_1k.gltf": "899bf148139ab8d1718c25ec06112a652631f9476b5aaeeacb9eb1da9b7f1d3a",
+        "plastic_monobloc_chair_01/1k/textures/plastic_monobloc_chair_01_arm_1k.jpg": "78a67659a19a9df9efc0ef71789de0c949a727db62ade4c4c8887cd2c803c1a2",
+        "plastic_monobloc_chair_01/1k/textures/plastic_monobloc_chair_01_diff_1k.jpg": "fdd1255a02bf684cfcff2eae75c0e3eea0db1fb5ecbfbd8c4f9beab8fd83ff6c",
+        "plastic_monobloc_chair_01/1k/textures/plastic_monobloc_chair_01_nor_gl_1k.jpg": "9ffa876b37d72ae1c0aed84d4dc1f62c956c844b3efec1f786f9080c10f63c9e"
+      }
+    },
+    {
+      "id": "side-table",
+      "file": "side-table.glb",
+      "kind": "side-table",
+      "canonical": {
+        "width": 0.5485,
+        "height": 0.5507,
+        "depth": 0.4486,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.27424,
+          0,
+          -0.224299
+        ],
+        "max": [
+          0.27424,
+          0.550662,
+          0.224299
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "side_table_01",
+        "page": "https://polyhaven.com/a/side_table_01",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "side_table_01/1k/side_table_01.bin": "b1f2a0519fc61cded1fdeac8169ac5b077836052671cd39a35cb56576c9aa11e",
+        "side_table_01/1k/side_table_01_1k.gltf": "a441125a4f660a23a31601aedd9aa379c6febf2b35171c08814187b5ec5a3309",
+        "side_table_01/1k/textures/side_table_01_arm_1k.jpg": "ebaef894800faa2e09df7001c1536055c97648428410a9de76bb191aec00c014",
+        "side_table_01/1k/textures/side_table_01_diff_1k.jpg": "e0d9f2f91bede592868f9b89d141f5e8542524b8356f1b68f0f5c6bb6447731d",
+        "side_table_01/1k/textures/side_table_01_nor_gl_1k.jpg": "14850c49ae1e06cf8701eac4fed2163c2ad075978d2878fcaa079dffe1fd1195"
       }
     }
   ]

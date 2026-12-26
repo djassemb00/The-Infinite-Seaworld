@@ -4,7 +4,7 @@ import { hash32 } from './random.js';
 import { addBuildingVariantDetails } from './building-variants.js';
 import { addExteriorDoorDress, courtyardDimensions, getAnnexSpec, getAnnexWallRects, getDoorSpec, getWindowSpecs, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
 
-export const BUILDING_KIT_VERSION = 15;
+export const BUILDING_KIT_VERSION = 16;
 
 function rounded(value) {
   return Number(Number(value).toFixed(4));
