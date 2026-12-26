@@ -1217,6 +1217,223 @@ export function resetLampStates() {
   }
 }
 
+/**
+ * Player-placed furniture. Template furniture keeps each building's
+ * identity (fixed themed pieces such as the boathouse boat or bathhouse
+ * pool stay); the owner adds personal pieces from this catalog, sourced
+ * from dungeon loot, pickups (gathering back what was placed) and the
+ * shop. Placed pieces are plain specs merged into getFurnitureSpecs, so
+ * collision, seats and audits see them immediately; rendering routes
+ * them into a dynamic subgroup that the settlement bake skips (same
+ * trick as door pivots) and refreshes can rebuild in place.
+ */
+export const PLAYER_FURNITURE_CATALOG = {
+  chair: { w: 0.45, d: 0.58, h: 0.95, material: 'wood', price: 5, label: 'كرسي' },
+  bench: { w: 1.1, d: 0.32, h: 0.44, material: 'wood', price: 6, label: 'مقعد خشبي' },
+  rug: { w: 1.8, d: 1.2, h: 0.03, material: 'fabric', price: 8, label: 'سجادة' },
+  table: { w: 1.2, d: 0.8, h: 0.75, material: 'wood', price: 12, label: 'طاولة' },
+  'tool-chest': { w: 0.68, d: 0.41, h: 0.65, material: 'wood', price: 15, label: 'صندوق أدوات' },
+  shelf: { w: 1.4, d: 0.35, h: 1.8, material: 'wood', price: 15, label: 'رف كتب' },
+  armchair: { w: 0.85, d: 0.77, h: 1.07, material: 'fabric', price: 18, label: 'كرسي استرخاء' },
+  bed: { w: 0.95, d: 1.95, h: 0.62, material: 'fabric', price: 20, label: 'سرير' },
+  cabinet: { w: 1.72, d: 1.13, h: 2.36, material: 'wood', price: 25, label: 'خزانة' },
+  'spinning-wheel': { w: 0.8, d: 0.6, h: 1.1, material: 'wood', price: 30, label: 'دولاب غزل' },
+  sofa: { w: 1.81, d: 0.81, h: 0.71, material: 'fabric', price: 35, label: 'أريكة' },
+  'drill-press': { w: 0.7, d: 0.5, h: 1.2, material: 'wood', price: 45, label: 'مثقاب عمودي' },
+};
+
+const playerFurnitureByKey = new Map();
+const playerFurnitureLayers = new Map();
+let playerFurnitureEpoch = 0;
+
+export function makePlayerFurnitureSpec(kind, x, z, rot = 0, baseY = 0) {
+  const entry = PLAYER_FURNITURE_CATALOG[kind];
+  if (!entry) return null;
+  const quarter = ((Math.round(rot) % 4) + 4) % 4;
+  const swap = quarter % 2 === 1;
+  return {
+    kind, x, z,
+    w: swap ? entry.d : entry.w,
+    d: swap ? entry.w : entry.d,
+    h: entry.h,
+    material: entry.material,
+    baseY: baseY || 0,
+    rotY: (quarter * Math.PI) / 2,
+    rot: quarter,
+    playerOwned: true,
+  };
+}
+
+export function getPlayerFurnitureSpecs(building) {
+  const key = doorKeyFor(building);
+  return key ? [...(playerFurnitureByKey.get(key) || [])] : [];
+}
+
+function playerAabbOverlap(ax, az, aw, ad, bx, bz, bw, bd) {
+  return Math.abs(ax - bx) < (aw + bw) / 2 - 0.02 && Math.abs(az - bz) < (ad + bd) / 2 - 0.02;
+}
+
+/** Placement rules: inside the room (or annex), clear of partition walls,
+ * the entry swing zone, stairs, and every solid piece already there. */
+export function validatePlayerFurniturePlacement(host, spec) {
+  if (!host || !spec || !PLAYER_FURNITURE_CATALOG[spec.kind]) return { ok: false, reason: 'invalid' };
+  const baseY = spec.baseY ?? 0;
+  const reject = (reason) => ({ ok: false, reason });
+  const partition = getPartitionSpec(host);
+  const halfW = (partition ? partition.innerW : Math.max(0.4, host.width - 0.5)) / 2;
+  const halfD = (partition ? partition.innerD : Math.max(0.4, host.depth - 0.5)) / 2;
+  let zone = Math.abs(spec.x) + spec.w / 2 <= halfW + 0.02 && Math.abs(spec.z) + spec.d / 2 <= halfD + 0.02;
+  if (!zone) {
+    const annex = getAnnexSpec(host);
+    const bounds = annex?.inner || annex?.bounds;
+    if (bounds) {
+      zone = spec.x - spec.w / 2 >= bounds.minX - 0.02 && spec.x + spec.w / 2 <= bounds.maxX + 0.02
+        && spec.z - spec.d / 2 >= bounds.minZ - 0.02 && spec.z + spec.d / 2 <= bounds.maxZ + 0.02;
+    }
+  }
+  if (!zone) return reject('bounds');
+  for (const rect of getPartitionRects(host)) {
+    if (baseY < rect.maxY && baseY + spec.h > rect.minY
+      && playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, rect.x, rect.z, rect.w, rect.d)) {
+      return reject('partition');
+    }
+  }
+  if (baseY < 0.1) {
+    const door = getDoorSpec(host);
+    if (door) {
+      const entryZ = Math.min(door.z - 0.45, host.depth / 2 - 0.3);
+      if (playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, door.x, entryZ, 1.25, 1.05)) return reject('entry');
+    }
+    const stair = getInteriorStairSpec(host);
+    if (stair) {
+      const cz = (stair.slabEdgeZ + stair.zBottom) / 2;
+      const cd = stair.zBottom - stair.slabEdgeZ + 0.2;
+      if (playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, stair.centerX, cz, stair.width, cd)) return reject('stair');
+    }
+    const gallery = getCourtyardGallerySpec(host);
+    if (gallery) {
+      const cz = (gallery.stripMinZ + gallery.stairFrontZ) / 2;
+      const cd = gallery.stairFrontZ - gallery.stripMinZ;
+      const cx = (gallery.stairMinX + gallery.stairMaxX) / 2;
+      const cw = gallery.stairMaxX - gallery.stairMinX;
+      if (playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, cx, cz, cw, cd)) return reject('stair');
+    }
+  }
+  if (isSolidFurniture(spec)) {
+    for (const other of getFurnitureSpecs(host)) {
+      if (!isSolidFurniture(other)) continue;
+      if (Math.abs((other.baseY ?? 0) - baseY) > 0.6) continue;
+      if (playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, other.x, other.z, other.w, other.d)) return reject('overlap');
+    }
+  }
+  return { ok: true };
+}
+
+export function addPlayerFurniture(host, spec) {
+  const key = doorKeyFor(host);
+  if (!key || !validatePlayerFurniturePlacement(host, spec).ok) return null;
+  const placed = { ...spec };
+  const list = playerFurnitureByKey.get(key) || [];
+  list.push(placed);
+  playerFurnitureByKey.set(key, list);
+  playerFurnitureEpoch += 1;
+  refreshPlayerFurnitureLayers(key);
+  return placed;
+}
+
+export function removePlayerFurnitureAt(host, index) {
+  const key = doorKeyFor(host);
+  const list = key ? playerFurnitureByKey.get(key) : null;
+  if (!list || index < 0 || index >= list.length) return null;
+  const [removed] = list.splice(index, 1);
+  playerFurnitureEpoch += 1;
+  refreshPlayerFurnitureLayers(key);
+  return removed;
+}
+
+export function findPlayerFurnitureAt(building, x, z, baseY = 0, maxDist = 1.8) {
+  const key = doorKeyFor(building);
+  const list = key ? playerFurnitureByKey.get(key) || [] : [];
+  let best = null;
+  list.forEach((spec, index) => {
+    if (Math.abs((spec.baseY ?? 0) - baseY) > 0.6) return;
+    const dist = Math.hypot(spec.x - x, spec.z - z);
+    if (dist <= maxDist && (!best || dist < best.dist)) best = { index, spec, dist };
+  });
+  return best;
+}
+
+function renderPlayerFurnitureLayer(layer) {
+  const { group, host, kit, materials, key } = layer;
+  while (group.children.length) group.remove(group.children[0]);
+  (playerFurnitureByKey.get(key) || []).forEach((spec, index) => {
+    const holder = new THREE.Group();
+    holder.position.set(spec.x, 0, spec.z);
+    holder.rotation.y = spec.rotY || 0;
+    group.add(holder);
+    addFurniture(kit, holder, host, { ...spec, x: 0, z: 0 }, materials, index);
+  });
+}
+
+export function registerPlayerFurnitureLayer(key, group, host, kit, materials) {
+  if (!key || !group) return;
+  let layers = playerFurnitureLayers.get(key);
+  if (!layers) {
+    layers = new Set();
+    playerFurnitureLayers.set(key, layers);
+  }
+  const layer = { group, host, kit, materials, key };
+  layers.add(layer);
+  renderPlayerFurnitureLayer(layer);
+}
+
+export function refreshPlayerFurnitureLayers(key) {
+  const layers = playerFurnitureLayers.get(key);
+  if (!layers) return;
+  for (const layer of [...layers]) {
+    if (!doorPivotAttached(layer.group)) {
+      layers.delete(layer);
+      continue;
+    }
+    renderPlayerFurnitureLayer(layer);
+  }
+}
+
+export function getPlayerFurnitureSnapshot() {
+  const snapshot = {};
+  for (const [key, list] of playerFurnitureByKey) {
+    if (!list.length) continue;
+    snapshot[key] = list.map((spec) => ({
+      kind: spec.kind,
+      x: Math.round(spec.x * 1000) / 1000,
+      z: Math.round(spec.z * 1000) / 1000,
+      rot: spec.rot || 0,
+      baseY: Math.round((spec.baseY || 0) * 1000) / 1000,
+    }));
+  }
+  return snapshot;
+}
+
+export function restorePlayerFurniture(states) {
+  if (!states || typeof states !== 'object') return;
+  for (const [key, items] of Object.entries(states)) {
+    if (typeof key !== 'string' || !Array.isArray(items)) continue;
+    const list = items
+      .map((item) => (item ? makePlayerFurnitureSpec(item.kind, item.x, item.z, item.rot, item.baseY) : null))
+      .filter(Boolean);
+    if (list.length) playerFurnitureByKey.set(key, list);
+    playerFurnitureEpoch += 1;
+    refreshPlayerFurnitureLayers(key);
+  }
+}
+
+export function resetPlayerFurniture() {
+  const keys = [...playerFurnitureByKey.keys()];
+  playerFurnitureByKey.clear();
+  playerFurnitureEpoch += 1;
+  for (const key of keys) refreshPlayerFurnitureLayers(key);
+}
+
 /** Furniture kinds the player can sit on, with the seat top above its base. */
 export const SITTABLE_KINDS = new Set(['chair', 'armchair', 'sofa', 'bench', 'bed']);
 const SEAT_TOP_METERS = { chair: 0.45, armchair: 0.47, sofa: 0.47 };
@@ -1379,6 +1596,10 @@ export function getFurnitureSpecs(building) {
       w: 1.2, d: 0.4, h: 1.6, material: 'wood', baseY: lighthouseStair.deckY,
     });
   }
+  // Player-placed pieces join the same spec stream (collision, seats,
+  // audits); rendering routes them into the dynamic layer instead.
+  const owned = playerFurnitureByKey.get(doorKeyFor(building));
+  if (owned?.length) for (const spec of owned) specs.push({ ...spec });
   return specs;
 }
 
@@ -1774,11 +1995,12 @@ const collisionCache = new WeakMap();
 
 function collisionData(building) {
   let data = collisionCache.get(building);
-  if (!data) {
+  if (!data || data.playerEpoch !== playerFurnitureEpoch) {
     data = {
       walls: building.variant === 'lighthouse' ? [] : getCollisionRects(building),
       horizontal: getHorizontalCollisionRects(building),
       furniture: getFurnitureSpecs(building),
+      playerEpoch: playerFurnitureEpoch,
     };
     collisionCache.set(building, data);
   }
@@ -3123,7 +3345,16 @@ export function addBuildingInterior(kit, group, building, materials, options = {
     }
   }
 
-  getFurnitureSpecs(building).forEach((spec, index) => addFurniture(kit, group, building, spec, materials, index));
+  getFurnitureSpecs(building).forEach((spec, index) => {
+    if (!spec.playerOwned) addFurniture(kit, group, building, spec, materials, index);
+  });
+  // Player-owned pieces live in a dynamic subgroup (bake skips Group
+  // children) so placing/picking up rebuilds only this layer.
+  const playerLayer = new THREE.Group();
+  playerLayer.name = `${building.id}-player-furniture`;
+  playerLayer.userData.playerFurnitureLayer = true;
+  group.add(playerLayer);
+  registerPlayerFurnitureLayer(doorKeyFor(building), playerLayer, building, kit, materials);
   // Exterior door frames and steps stay visible from the street. Only the
   // room and furniture detail is eligible for distance LOD; the structural
   // shell and its collision rectangles never depend on this visual flag.

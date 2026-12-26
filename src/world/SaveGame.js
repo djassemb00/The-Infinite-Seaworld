@@ -1,4 +1,5 @@
 import { BLUEPRINT_VERSION } from './blueprints.js';
+import { PLAYER_FURNITURE_CATALOG } from './building-interior.js';
 
 export const SAVE_SCHEMA = 'sea-world-save';
 export const SAVE_VERSION = 2;
@@ -123,6 +124,7 @@ function normalizeDocument(value) {
     dungeon: normalizeDungeon(value.dungeon),
     doors: normalizeDoors(value.doors),
     lamps: normalizeDoors(value.lamps),
+    furniture: normalizeFurniture(value.furniture),
   };
 }
 
@@ -140,6 +142,68 @@ function normalizeDoors(value) {
   return doors;
 }
 
+const FURNITURE_KINDS = new Set(Object.keys(PLAYER_FURNITURE_CATALOG));
+
+function normalizeFurnitureCount(value, label) {
+  finiteNumber(value, label);
+  if (!Number.isInteger(value) || value < 0 || value > 1_000_000_000) {
+    throw new Error(`Invalid save: ${label} must be a non-negative integer`);
+  }
+  return value;
+}
+
+function normalizeFurniture(value) {
+  const empty = { inventory: {}, coins: 0, lootCounter: 0, placed: {} };
+  if (value === undefined || value === null) return empty;
+  if (!isRecord(value)) throw new Error('Invalid save: furniture must be an object');
+
+  const inventory = {};
+  if (value.inventory !== undefined) {
+    if (!isRecord(value.inventory)) throw new Error('Invalid save: furniture.inventory must be an object');
+    for (const [kind, count] of Object.entries(value.inventory)) {
+      if (!FURNITURE_KINDS.has(kind)) throw new Error('Invalid save: unknown furniture kind in inventory');
+      const n = normalizeFurnitureCount(count, `furniture.inventory.${kind}`);
+      if (n > 999) throw new Error('Invalid save: furniture inventory count too large');
+      if (n > 0) inventory[kind] = n;
+    }
+  }
+
+  const coins = value.coins === undefined ? 0 : normalizeFurnitureCount(value.coins, 'furniture.coins');
+  const lootCounter = value.lootCounter === undefined
+    ? 0 : normalizeFurnitureCount(value.lootCounter, 'furniture.lootCounter');
+
+  const placed = {};
+  if (value.placed !== undefined) {
+    if (!isRecord(value.placed)) throw new Error('Invalid save: furniture.placed must be an object');
+    let total = 0;
+    for (const [key, items] of Object.entries(value.placed)) {
+      if (typeof key !== 'string' || key.length === 0 || key.length > 80) {
+        throw new Error('Invalid save: furniture.placed keys must be building ids');
+      }
+      if (!Array.isArray(items) || items.length > 128) {
+        throw new Error('Invalid save: furniture.placed entries must be arrays of at most 128 pieces');
+      }
+      const normalized = items.map((item) => {
+        if (!isRecord(item) || !FURNITURE_KINDS.has(item.kind)) {
+          throw new Error('Invalid save: placed furniture pieces must use catalog kinds');
+        }
+        const x = finiteNumber(item.x, 'placed furniture x');
+        const z = finiteNumber(item.z, 'placed furniture z');
+        if (Math.abs(x) > 1000 || Math.abs(z) > 1000) throw new Error('Invalid save: placed furniture out of range');
+        const rot = item.rot === undefined ? 0 : item.rot;
+        if (!Number.isInteger(rot) || rot < 0 || rot > 3) throw new Error('Invalid save: placed furniture rot must be 0..3');
+        const baseY = item.baseY === undefined ? 0 : finiteNumber(item.baseY, 'placed furniture baseY');
+        if (baseY < 0 || baseY > 50) throw new Error('Invalid save: placed furniture baseY out of range');
+        return { kind: item.kind, x, z, rot, baseY };
+      });
+      total += normalized.length;
+      if (total > 8192) throw new Error('Invalid save: too many placed furniture pieces');
+      if (normalized.length) placed[key] = normalized;
+    }
+  }
+  return { inventory, coins, lootCounter, placed };
+}
+
 export function createSaveDocument({
   worldSeed,
   player,
@@ -147,6 +211,7 @@ export function createSaveDocument({
   dungeon = { collectedLoot: [] },
   doors = {},
   lamps = {},
+  furniture = { inventory: {}, coins: 0, lootCounter: 0, placed: {} },
   savedAt = new Date().toISOString(),
 }) {
   return normalizeDocument({
@@ -159,6 +224,7 @@ export function createSaveDocument({
     dungeon,
     doors,
     lamps,
+    furniture,
   });
 }
 

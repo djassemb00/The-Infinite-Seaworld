@@ -18,28 +18,41 @@ import { loadBuildingAssetLibrary } from './world/building-assets.js';
 import { bindTouchControls } from './touch.js';
 import {
   INTERIOR_FLOOR_HEIGHT,
+  INTERIOR_STAIR_RISE,
+  PLAYER_FURNITURE_CATALOG,
+  addPlayerFurniture,
   doorKeyFor,
+  findPlayerFurnitureAt,
   findSeatSpec,
+  getAnnexSpec,
   getDoorRecordFor,
   getDoorSpec,
   getDoorStatesSnapshot,
   getEmbeddedInteriorLightSpecs,
+  getFurnitureSpecs,
   getGtaInteriorBounds,
   getGtaRoomLampSpecs,
   getGtaTransition,
+  getInteriorStairSpec,
   getLampStatesSnapshot,
   getPartitionSpec,
+  getPlayerFurnitureSnapshot,
   isAtBuildingDoor,
   isDoorPassable,
   isLampOn,
   lampKeyFor,
+  makePlayerFurnitureSpec,
   partitionDoorKeyFor,
+  removePlayerFurnitureAt,
   resetDoorStates,
   resetLampStates,
+  resetPlayerFurniture,
   restoreDoorStates,
   restoreLampStates,
+  restorePlayerFurniture,
   seatEyeHeight,
   toggleDoor,
+  validatePlayerFurniturePlacement,
   toggleLamp,
   updateDoorPivots,
   worldToBuildingLocal,
@@ -329,8 +342,10 @@ function animate() {
   updateGtaDoorTransitions();
   updateDoorPivots(delta);
   updateInteraction();
+  updatePlacementGhost();
   if (player.dungeonMode) {
-    dungeon.collectLoot(player.position);
+    const gainedLoot = dungeon.collectLoot(player.position);
+    if (gainedLoot.length) grantLootRewards(gainedLoot.length);
     dungeon.updateEnemies(delta, player.position);
   }
   if (!player.dungeonMode && !player.interiorMode) {
@@ -669,6 +684,187 @@ function ensureInteractPrompt() {
   return interactPromptEl;
 }
 
+/**
+ * Player furniture customization: buildings keep their fixed themed
+ * pieces; the player places personal furniture (catalog pieces) from an
+ * inventory earned through dungeon loot (+coins, occasional furniture
+ * drops), gathering placed pieces back up, and buying at shop buildings.
+ * G toggles placement mode (ghost preview, [ ] choose, R rotate, F
+ * place), T opens the shop near shop buildings, F picks a placed piece
+ * back up. All state persists in the save's furniture field.
+ */
+const STARTER_INVENTORY = { chair: 2, bench: 1, rug: 1, table: 1 };
+const SPECIAL_LOOT_CYCLE = ['armchair', 'cabinet', 'sofa', 'tool-chest', 'spinning-wheel', 'drill-press'];
+const CATALOG_KINDS = Object.keys(PLAYER_FURNITURE_CATALOG);
+let furnitureInventory = new Map(Object.entries(STARTER_INVENTORY));
+let furnitureCoins = 0;
+let furnitureLootCounter = 0;
+let placementMode = false;
+let shopMode = false;
+let placementKind = 'chair';
+let placementRot = 0;
+let shopKindIndex = 0;
+let placementGhost = null;
+let placementCandidate = null;
+
+function grantFurniture(kind, count = 1) {
+  furnitureInventory.set(kind, (furnitureInventory.get(kind) || 0) + count);
+}
+
+function grantLootRewards(count) {
+  furnitureCoins += count * 5;
+  for (let i = 0; i < count; i++) {
+    furnitureLootCounter += 1;
+    if (furnitureLootCounter % 4 === 0) {
+      const kind = SPECIAL_LOOT_CYCLE[(furnitureLootCounter / 4 - 1) % SPECIAL_LOOT_CYCLE.length];
+      grantFurniture(kind);
+    }
+  }
+}
+
+function firstOwnedKind() {
+  return CATALOG_KINDS.find((kind) => (furnitureInventory.get(kind) || 0) > 0) || null;
+}
+
+function findFurnitureHost() {
+  if (!player || player.dungeonMode) return null;
+  if (player.interiorMode) {
+    const host = findBuildingById(player.interiorBuildingId)?.gtaInterior;
+    return host ? { building: host, host } : null;
+  }
+  for (const buildings of gtaBuildingSources()) {
+    for (const building of buildings) {
+      if (building.gtaInterior) continue;
+      const local = worldToBuildingLocal(building, player.position.x, player.position.z);
+      const inMain = Math.abs(local.x) <= building.width / 2 && Math.abs(local.z) <= building.depth / 2;
+      let inAnnex = false;
+      if (!inMain) {
+        const bounds = getAnnexSpec(building)?.bounds;
+        inAnnex = Boolean(bounds && local.x >= bounds.minX && local.x <= bounds.maxX
+          && local.z >= bounds.minZ && local.z <= bounds.maxZ);
+      }
+      if (inMain || inAnnex) return { building, host: building };
+    }
+  }
+  return null;
+}
+
+const _aimDir = new THREE.Vector3();
+function placementAimLocal(host) {
+  camera.getWorldDirection(_aimDir);
+  _aimDir.y = 0;
+  if (_aimDir.lengthSq() < 1e-6) _aimDir.set(0, 0, -1);
+  _aimDir.normalize();
+  return worldToBuildingLocal(host, player.position.x + _aimDir.x * 1.6, player.position.z + _aimDir.z * 1.6);
+}
+
+function computePlacementCandidate() {
+  const found = findFurnitureHost();
+  if (!found || !camera) return null;
+  const { host } = found;
+  const local = placementAimLocal(host);
+  const snap = (v) => Math.round(v / 0.25) * 0.25;
+  const relativeY = player.position.y - host.position.y;
+  const floors = [...new Set(getFurnitureSpecs(host).map((s) => s.baseY ?? 0))].sort((a, b) => a - b);
+  if (host.floors >= 2 && !floors.some((fy) => fy > 0.1) && getInteriorStairSpec(host)) {
+    floors.push(INTERIOR_STAIR_RISE);
+  }
+  let baseY = floors[0] ?? 0;
+  let bestDiff = Infinity;
+  for (const fy of floors) {
+    const diff = Math.abs(relativeY - 1.65 - fy);
+    if (diff < bestDiff) { bestDiff = diff; baseY = fy; }
+  }
+  const spec = makePlayerFurnitureSpec(placementKind, snap(local.x), snap(local.z), placementRot, baseY);
+  if (!spec) return null;
+  return { host, spec, valid: validatePlayerFurniturePlacement(host, spec).ok };
+}
+
+function ensurePlacementGhost() {
+  if (!placementGhost) {
+    placementGhost = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial({ color: 0x7dff7a, transparent: true, opacity: 0.45, depthWrite: false }),
+    );
+    placementGhost.visible = false;
+    scene.add(placementGhost);
+  }
+  return placementGhost;
+}
+
+function updatePlacementGhost() {
+  const ghost = ensurePlacementGhost();
+  if (!placementMode || !scene) {
+    ghost.visible = false;
+    placementCandidate = null;
+    return;
+  }
+  const candidate = computePlacementCandidate();
+  placementCandidate = candidate;
+  if (!candidate) {
+    ghost.visible = false;
+    return;
+  }
+  const { host, spec } = candidate;
+  const world = localToWorld(host, spec.x, spec.z);
+  ghost.visible = true;
+  ghost.position.set(world.x, host.position.y + (spec.baseY ?? 0) + spec.h / 2 + 0.04, world.z);
+  ghost.scale.set(spec.w, spec.h, spec.d);
+  ghost.rotation.set(0, (host.rotation || 0) + (spec.rotY || 0), 0);
+  ghost.material.color.setHex(candidate.valid ? 0x7dff7a : 0xff5555);
+}
+
+function cyclePlacementKind(dir) {
+  const owned = CATALOG_KINDS.filter((kind) => (furnitureInventory.get(kind) || 0) > 0);
+  if (!owned.length) return;
+  const idx = owned.indexOf(placementKind);
+  placementKind = owned[(idx + dir + owned.length) % owned.length];
+}
+
+function isNearShop() {
+  const building = findInteractBuilding();
+  return Boolean(building && building.variant === 'shop');
+}
+
+function updateModePrompt() {
+  const prompt = ensureInteractPrompt();
+  if (placementMode) {
+    const candidate = placementCandidate || computePlacementCandidate();
+    const entry = PLAYER_FURNITURE_CATALOG[placementKind];
+    const owned = furnitureInventory.get(placementKind) || 0;
+    const valid = candidate?.valid && owned > 0;
+    prompt.textContent = `وضع الأثاث: ${entry.label} (لديك ×${owned}) — [ ] اختيار · R تدوير · F ${valid ? 'ضع هنا' : owned > 0 ? 'المكان غير صالح' : 'انتهت القطع'} · G خروج`;
+  } else if (shopMode) {
+    const kind = CATALOG_KINDS[shopKindIndex];
+    const entry = PLAYER_FURNITURE_CATALOG[kind];
+    const afford = furnitureCoins >= entry.price;
+    prompt.textContent = `متجر الأثاث: ${entry.label} — ${entry.price} عملة (لديك ${furnitureCoins}) · [ ] تنقّل · F ${afford ? 'شراء' : 'لا تملك ما يكفي'} · T خروج`;
+  }
+  prompt.style.display = 'block';
+}
+
+function confirmPlacement() {
+  const candidate = placementCandidate || computePlacementCandidate();
+  if (!candidate || !candidate.valid) return;
+  const owned = furnitureInventory.get(placementKind) || 0;
+  if (owned <= 0) return;
+  if (!addPlayerFurniture(candidate.host, candidate.spec)) return;
+  furnitureInventory.set(placementKind, owned - 1);
+  if (owned - 1 <= 0) {
+    const next = firstOwnedKind();
+    if (next) placementKind = next;
+    else placementMode = false;
+  }
+}
+
+function buyShopItem() {
+  const kind = CATALOG_KINDS[shopKindIndex];
+  const price = PLAYER_FURNITURE_CATALOG[kind]?.price;
+  if (price === undefined || furnitureCoins < price) return;
+  furnitureCoins -= price;
+  grantFurniture(kind);
+}
+
 function findInteractBuilding() {
   if (!player) return null;
   if (player.interiorMode) {
@@ -703,6 +899,17 @@ function updateInteraction() {
     currentInteract = { type: 'stand' };
     prompt.textContent = 'F — قف';
     prompt.style.display = 'block';
+    return;
+  }
+  if (placementMode || shopMode) {
+    updatePlacementGhost();
+    if ((placementMode && !findFurnitureHost()) || (shopMode && !isNearShop())) {
+      placementMode = false;
+      shopMode = false;
+      prompt.style.display = 'none';
+      return;
+    }
+    updateModePrompt();
     return;
   }
   const building = findInteractBuilding();
@@ -758,6 +965,16 @@ function updateInteraction() {
       bestDistance = distance;
     }
   });
+  // Pick up a player-placed piece in front of the player (gathering:
+  // the piece returns to the inventory). Only inside a real room.
+  if (player.interiorMode || !building.gtaInterior) {
+    const aim = placementAimLocal(building);
+    const picked = findPlayerFurnitureAt(building, aim.x, aim.z, Math.max(0, relativeY - 1.65), 1.8);
+    if (picked && picked.dist < bestDistance) {
+      best = { type: 'pickup', building, index: picked.index, kind: picked.spec.kind, dist: picked.dist };
+      bestDistance = picked.dist;
+    }
+  }
   if (!best) {
     prompt.style.display = 'none';
     return;
@@ -767,12 +984,22 @@ function updateInteraction() {
     ? (getDoorRecordFor(best.key)?.open ? 'F — أغلق الباب' : 'F — افتح الباب')
     : best.type === 'lamp'
       ? (isLampOn(best.key) ? 'F — أطفئ المصباح' : 'F — شغّل المصباح')
-      : 'F — اجلس';
+      : best.type === 'pickup'
+        ? `F — التقط (${PLAYER_FURNITURE_CATALOG[best.kind]?.label || best.kind})`
+        : 'F — اجلس';
   prompt.style.display = 'block';
 }
 
 function interactWithTarget() {
   if (!player || worldMap?.isOpen || !player.inputEnabled || doorTransitionBusy) return;
+  if (placementMode) {
+    confirmPlacement();
+    return;
+  }
+  if (shopMode) {
+    buyShopItem();
+    return;
+  }
   if (player.isSitting) {
     player.standUp();
     return;
@@ -790,6 +1017,11 @@ function interactWithTarget() {
     if (player.interiorMode && player.interiorBuildingId) {
       setBuildingInteriorLit(player.interiorBuildingId, true);
     }
+    return;
+  }
+  if (target.type === 'pickup') {
+    const removed = removePlayerFurnitureAt(target.building, target.index);
+    if (removed) grantFurniture(removed.kind);
     return;
   }
   if (target.type === 'seat') {
@@ -815,6 +1047,12 @@ function saveGame() {
       dungeon: { collectedLoot: dungeon.getLootSnapshot() },
       doors: getDoorStatesSnapshot(),
       lamps: getLampStatesSnapshot(),
+      furniture: {
+        inventory: Object.fromEntries(furnitureInventory),
+        coins: furnitureCoins,
+        lootCounter: furnitureLootCounter,
+        placed: getPlayerFurnitureSnapshot(),
+      },
     });
     saveStore.save(document);
     setSaveStatus('تم حفظ التقدم محليًا');
@@ -855,6 +1093,10 @@ function loadGame() {
     });
     restoreDoorStates(document.doors);
     restoreLampStates(document.lamps);
+    furnitureCoins = document.furniture.coins;
+    furnitureLootCounter = document.furniture.lootCounter;
+    furnitureInventory = new Map(Object.entries(document.furniture.inventory));
+    restorePlayerFurniture(document.furniture.placed);
     if (player.interiorMode && player.interiorBuildingId) {
       setBuildingInteriorLit(player.interiorBuildingId, true);
     }
@@ -886,6 +1128,46 @@ window.addEventListener('keydown', (event) => {
   if (event.code === 'Escape' && worldMap?.isOpen && !event.repeat) {
     event.preventDefault();
     setMapOpen(false);
+    return;
+  }
+  if (event.code === 'Escape' && (placementMode || shopMode) && !event.repeat) {
+    event.preventDefault();
+    placementMode = false;
+    shopMode = false;
+    return;
+  }
+  if (event.code === 'KeyG' && !event.repeat) {
+    event.preventDefault();
+    if (placementMode) {
+      placementMode = false;
+    } else if (!shopMode && player && !player.isSitting && findFurnitureHost()) {
+      placementMode = true;
+      if (!((furnitureInventory.get(placementKind) || 0) > 0)) {
+        placementKind = firstOwnedKind() || placementKind;
+      }
+    }
+    return;
+  }
+  if (event.code === 'KeyT' && !event.repeat) {
+    event.preventDefault();
+    if (shopMode) {
+      shopMode = false;
+    } else if (!placementMode && isNearShop()) {
+      shopMode = true;
+    }
+    return;
+  }
+  if (placementMode && event.code === 'KeyR' && !event.repeat) {
+    event.preventDefault();
+    placementRot = (placementRot + 1) % 4;
+    return;
+  }
+  if ((placementMode || shopMode)
+    && (event.code === 'BracketLeft' || event.code === 'BracketRight') && !event.repeat) {
+    event.preventDefault();
+    const dir = event.code === 'BracketRight' ? 1 : -1;
+    if (placementMode) cyclePlacementKind(dir);
+    else shopKindIndex = (shopKindIndex + dir + CATALOG_KINDS.length) % CATALOG_KINDS.length;
     return;
   }
   if (event.code === 'KeyF' && !event.repeat) {
@@ -936,6 +1218,12 @@ resetButton.addEventListener('click', () => {
   player.reset();
   resetDoorStates();
   resetLampStates();
+  resetPlayerFurniture();
+  furnitureInventory = new Map(Object.entries(STARTER_INVENTORY));
+  furnitureCoins = 0;
+  furnitureLootCounter = 0;
+  placementMode = false;
+  shopMode = false;
   setSceneMode(false);
   world.update(player.position, { instant: true });
   environment.update(player.position, { instant: true });

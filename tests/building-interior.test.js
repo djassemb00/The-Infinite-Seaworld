@@ -5,7 +5,10 @@ import { PlayerController } from '../src/world/PlayerController.js';
 import { localToWorld } from '../src/world/building-geometry.js';
 import {
   INTERIOR_FLOOR_HEIGHT,
+  PLAYER_FURNITURE_CATALOG,
+  addPlayerFurniture,
   createLighthouseWallGeometry,
+  findPlayerFurnitureAt,
   findSeatSpec,
   getBuildingFloor,
   getDoorSpec,
@@ -16,6 +19,8 @@ import {
   getLampStatesSnapshot,
   getPartitionRects,
   getPartitionSpec,
+  getPlayerFurnitureSnapshot,
+  getPlayerFurnitureSpecs,
   getWindowSpecs,
   getWallRects,
   isBuildingBlocked,
@@ -23,16 +28,21 @@ import {
   isLampOn,
   lampKeyFor,
   lampVisibleFactor,
+  makePlayerFurnitureSpec,
   partitionDoorKeyFor,
   registerDoorPivot,
   registerLampLight,
+  removePlayerFurnitureAt,
   resetLampStates,
+  resetPlayerFurniture,
   restoreLampStates,
+  restorePlayerFurniture,
   seatEyeHeight,
   setDoorOpen,
   toggleDoor,
   toggleLamp,
   updateDoorPivots,
+  validatePlayerFurniturePlacement,
   worldToBuildingLocal,
 } from '../src/world/building-interior.js';
 
@@ -306,3 +316,79 @@ test('interior lamps toggle, persist via snapshot, and prune disposed lights', (
 function setLampOffViaRestore(key) {
   restoreLampStates({ [key]: false });
 }
+
+test('player furniture placement validates, collides, seats, and persists', () => {
+  resetPlayerFurniture();
+  const building = makeBuilding({
+    id: 'test-player-furniture-house',
+    width: 8,
+    depth: 7,
+    height: 3.2,
+    rotation: 0,
+    position: { x: 0, y: 0, z: 0 },
+  });
+
+  // Catalog sanity + rotation swaps footprint dims.
+  for (const entry of Object.values(PLAYER_FURNITURE_CATALOG)) {
+    assert.ok(entry.price > 0 && entry.w > 0 && entry.d > 0 && entry.h > 0);
+  }
+  const rotated = makePlayerFurnitureSpec('sofa', 0, 0, 1);
+  const plain = makePlayerFurnitureSpec('sofa', 0, 0, 0);
+  assert.equal(rotated.w, plain.d);
+  assert.equal(rotated.d, plain.w);
+  assert.equal(makePlayerFurnitureSpec('not-a-kind', 0, 0), null);
+
+  // Find a legal spot against the real template layout.
+  let spot = null;
+  for (let x = -3; x <= 3 && !spot; x += 0.25) {
+    for (let z = -3; z <= 3 && !spot; z += 0.25) {
+      const candidate = makePlayerFurnitureSpec('chair', x, z, 0, 0);
+      if (validatePlayerFurniturePlacement(building, candidate).ok) spot = candidate;
+    }
+  }
+  assert.ok(spot, 'a free placement spot must exist in the test house');
+
+  // Bounds and partition rejections carry reasons.
+  const far = makePlayerFurnitureSpec('chair', 100, 100, 0, 0);
+  assert.equal(validatePlayerFurniturePlacement(building, far).reason, 'bounds');
+  const partition = getPartitionSpec(building);
+  if (partition) {
+    const segStart = partition.openingX + partition.openingWidth / 2;
+    const segEnd = partition.innerW / 2;
+    if (segEnd - segStart > 1.2) {
+      const onWall = makePlayerFurnitureSpec('bench', (segStart + segEnd) / 2, partition.z, 0, 0);
+      assert.equal(validatePlayerFurniturePlacement(building, onWall).reason, 'partition');
+    }
+  }
+
+  // Place: joins the shared spec stream, collides, and seats the player.
+  const placed = addPlayerFurniture(building, spot);
+  assert.ok(placed);
+  assert.ok(getFurnitureSpecs(building).some((s) => s.playerOwned && s.kind === 'chair' && s.x === spot.x));
+  const seat = findSeatSpec(building, { x: spot.x + 0.3, z: spot.z }, INTERIOR_FLOOR_HEIGHT + 1.4);
+  assert.ok(seat && seat.kind === 'chair', 'a placed chair must be sittable');
+  const blockedPoint = worldPoint(building, spot.x, spot.z);
+  assert.equal(isBuildingBlocked(building, blockedPoint.x, blockedPoint.z, blockedPoint.y), true);
+
+  // Same spot again overlaps the placed piece.
+  const again = makePlayerFurnitureSpec('chair', spot.x, spot.z, 0, 0);
+  assert.equal(validatePlayerFurniturePlacement(building, again).reason, 'overlap');
+  assert.equal(addPlayerFurniture(building, again), null);
+  assert.equal(getPlayerFurnitureSpecs(building).length, 1);
+
+  // Snapshot / reset / restore round-trip.
+  const snapshot = getPlayerFurnitureSnapshot();
+  assert.equal(snapshot['test-player-furniture-house'][0].kind, 'chair');
+  resetPlayerFurniture();
+  assert.equal(getPlayerFurnitureSpecs(building).length, 0);
+  restorePlayerFurniture(snapshot);
+  assert.equal(getPlayerFurnitureSpecs(building).length, 1);
+
+  // Pickup targeting + removal (gathering the piece back).
+  const found = findPlayerFurnitureAt(building, spot.x + 0.4, spot.z, 0, 1.8);
+  assert.ok(found && found.spec.kind === 'chair');
+  const removed = removePlayerFurnitureAt(building, found.index);
+  assert.equal(removed.kind, 'chair');
+  assert.equal(getPlayerFurnitureSpecs(building).length, 0);
+  resetPlayerFurniture();
+});

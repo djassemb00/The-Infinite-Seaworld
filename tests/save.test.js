@@ -147,3 +147,43 @@ test('save documents round-trip lamp switch states and reject malformed ones', (
   bad.lamps = { 'village-building-1#lamp0': 'off' };
   assert.throws(() => parseSaveDocument(JSON.stringify(bad)), /booleans/);
 });
+
+test('save documents round-trip furniture state and reject malformed pieces', () => {
+  const furniture = {
+    inventory: { chair: 2, sofa: 1 },
+    coins: 120,
+    lootCounter: 7,
+    placed: {
+      'village-building-1': [{ kind: 'armchair', x: 1.25, z: -2.5, rot: 2, baseY: 0 }],
+      'village-building-19': [{ kind: 'rug', x: 0, z: 0.5, rot: 0, baseY: 0 }],
+    },
+  };
+  const document = createSaveDocument({
+    worldSeed: 'SEA-2026',
+    player: overworldPlayer,
+    furniture,
+    savedAt: '2026-12-18T12:00:00.000Z',
+  });
+  assert.deepEqual(document.furniture, furniture);
+  assert.deepEqual(parseSaveDocument(JSON.stringify(document)), document);
+
+  // Older saves without furniture normalize to the empty state.
+  const legacy = JSON.parse(JSON.stringify(document));
+  delete legacy.furniture;
+  assert.deepEqual(parseSaveDocument(JSON.stringify(legacy)).furniture,
+    { inventory: {}, coins: 0, lootCounter: 0, placed: {} });
+
+  const mutations = [
+    (doc) => { doc.furniture.inventory = { throne: 1 }; },
+    (doc) => { doc.furniture.inventory = { chair: -1 }; },
+    (doc) => { doc.furniture.coins = 1.5; },
+    (doc) => { doc.furniture.placed['village-building-1'][0].kind = 'throne'; },
+    (doc) => { doc.furniture.placed['village-building-1'][0].rot = 4; },
+    (doc) => { doc.furniture.placed['village-building-1'][0].x = 'east'; },
+  ];
+  for (const mutate of mutations) {
+    const bad = JSON.parse(JSON.stringify(document));
+    mutate(bad);
+    assert.throws(() => parseSaveDocument(JSON.stringify(bad)), /Invalid save/);
+  }
+});
