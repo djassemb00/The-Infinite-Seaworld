@@ -1,0 +1,986 @@
+import * as THREE from 'three';
+import './style.css';
+import { Ocean } from './world/Ocean.js';
+import { DungeonField } from './world/DungeonField.js';
+import { EnvironmentField } from './world/Environment.js';
+import { PlayerController, isEditableTarget } from './world/PlayerController.js';
+import { SaveStore, createSaveDocument } from './world/SaveGame.js';
+import { SkyIslandField } from './world/SkyIslands.js';
+import { InhabitedIslandRegistry } from './world/InhabitedIslands.js';
+import { InhabitedSettlementField } from './world/InhabitedSettlementField.js';
+import { SettlementField } from './world/Settlements.js';
+import { UnderwaterField } from './world/UnderwaterField.js';
+import { World } from './world/World.js';
+import { WorldMap, formatMapCoordinate, formatMapScale } from './world/WorldMap.js';
+import { CHUNK_SEGMENTS, sampleHeight } from './world/terrain.js';
+import { createBuildingTextureLibrary, loadDetailTextures } from './world/textures.js';
+import { loadBuildingAssetLibrary } from './world/building-assets.js';
+import { bindTouchControls } from './touch.js';
+import {
+  INTERIOR_FLOOR_HEIGHT,
+  doorKeyFor,
+  findSeatSpec,
+  getDoorRecordFor,
+  getDoorSpec,
+  getDoorStatesSnapshot,
+  getEmbeddedInteriorLightSpecs,
+  getGtaInteriorBounds,
+  getGtaRoomLampSpecs,
+  getGtaTransition,
+  getLampStatesSnapshot,
+  getPartitionSpec,
+  isAtBuildingDoor,
+  isDoorPassable,
+  isLampOn,
+  lampKeyFor,
+  partitionDoorKeyFor,
+  resetDoorStates,
+  resetLampStates,
+  restoreDoorStates,
+  restoreLampStates,
+  seatEyeHeight,
+  toggleDoor,
+  toggleLamp,
+  updateDoorPivots,
+  worldToBuildingLocal,
+} from './world/building-interior.js';
+import { localToWorld } from './world/building-geometry.js';
+
+const canvas = document.querySelector('#world');
+const loading = document.querySelector('#loading');
+const errorPanel = document.querySelector('#error');
+const coordinates = document.querySelector('#coordinates');
+const layerLabel = document.querySelector('#layer');
+const altitude = document.querySelector('#altitude');
+const chunkLabel = document.querySelector('#chunks');
+const inhabitedCount = document.querySelector('#inhabited-count');
+const loadedSettlements = document.querySelector('#loaded-settlements');
+const discovery = document.querySelector('#discovery');
+const seedInput = document.querySelector('#seed-input');
+const seedForm = document.querySelector('#seed-form');
+const qualityButton = document.querySelector('#quality-button');
+const resetButton = document.querySelector('#reset-button');
+const saveButton = document.querySelector('#save-button');
+const loadButton = document.querySelector('#load-button');
+const saveStatus = document.querySelector('#save-status');
+const mapButton = document.querySelector('#map-button');
+const mapPanel = document.querySelector('#world-map');
+const mapCanvas = document.querySelector('#world-map-canvas');
+const mapGlobeButton = document.querySelector('#map-globe');
+const mapGestureHint = document.querySelector('#map-gesture-hint');
+const mapCloseButton = document.querySelector('#map-close');
+const mapWorldButton = document.querySelector('#map-world');
+const mapPlayerButton = document.querySelector('#map-player');
+const mapZoomInButton = document.querySelector('#map-zoom-in');
+const mapZoomOutButton = document.querySelector('#map-zoom-out');
+const mapCoordinates = document.querySelector('#map-coordinates');
+const mapScale = document.querySelector('#map-scale');
+const mapVisibleCount = document.querySelector('#map-visible-count');
+const mapVisibleLabel = document.querySelector('#map-visible-label');
+const mapInhabitedCount = document.querySelector('#map-inhabited-count');
+const mapMode = document.querySelector('#map-mode');
+const mapLegendLand = document.querySelector('#map-legend-land');
+const mapLegendLandLabel = document.querySelector('#map-legend-land-label');
+const mapLegendFlying = document.querySelector('#map-legend-flying');
+const mapLegendFlyingLabel = document.querySelector('#map-legend-flying-label');
+const gameUi = [...document.querySelectorAll('.topbar, .status-panel, .discovery, .touch-controls, .controls')];
+
+const params = new URLSearchParams(window.location.search);
+const worldSeed = (params.get('seed') || 'SEA-2026').slice(0, 48);
+seedInput.value = worldSeed;
+
+let renderer;
+let scene;
+let camera;
+let world;
+let ocean;
+let skyIslands;
+let inhabitedIslands;
+let inhabitedSettlements;
+let settlements;
+let environment;
+let underwater;
+let dungeon;
+let player;
+let sunLight = null;
+let fillLight = null;
+let saveStore = null;
+let worldMap = null;
+let mapReturnFocus = null;
+let highQuality = true;
+let softwareRenderer = false;
+let lastSettlementRevision = null;
+let lastHudUpdate = 0;
+
+function showError(error) {
+  console.error(error);
+  loading.hidden = true;
+  errorPanel.hidden = false;
+  errorPanel.textContent = `تعذر بدء النموذج: ${error.message}`;
+}
+
+function setSaveStatus(message, isError = false) {
+  saveStatus.textContent = message;
+  saveStatus.classList.toggle('error-text', isError);
+}
+
+function getMapPlayerPosition() {
+  // A dungeon has its own local coordinates; the world map shows the return
+  // position while the player is inside one.
+  return player.dungeonMode && player.worldReturn ? player.worldReturn.position : player.position;
+}
+
+function updateMapHud() {
+  if (!worldMap?.isOpen) return;
+  const position = getMapPlayerPosition();
+  const globe = worldMap.globeMode;
+  mapCoordinates.textContent = `X ${formatMapCoordinate(position.x)} · Z ${formatMapCoordinate(position.z)}`;
+  mapGlobeButton.textContent = globe ? 'الخريطة المسطحة' : 'كرة أرضية 3D';
+  mapGlobeButton.setAttribute('aria-pressed', String(globe));
+  mapScale.textContent = globe
+    ? `كروي · ${(worldMap.globeZoom ?? 1).toFixed(1)}×`
+    : formatMapScale(worldMap.view.scale);
+  mapVisibleCount.textContent = worldMap.visibleIslandCount.toLocaleString('en-US');
+  mapVisibleLabel.textContent = globe ? 'جزر في النصف الظاهر' : 'جزر في الإطار';
+  mapInhabitedCount.textContent = worldMap.visibleInhabitedCount.toLocaleString('en-US');
+  mapMode.textContent = globe
+    ? worldMap.showingAllIslands
+      ? 'كرة العالم: كل الفئات (تنسيق تلقائي)'
+      : worldMap.overviewCategory === 'giant'
+        ? 'كرة العالم: الجزر العملاقة فقط'
+        : 'كرة العالم: الجزر الكبيرة والعملاقة'
+    : worldMap.showingAllIslands
+      ? 'عرض كل الجزر في الإطار'
+      : worldMap.overviewCategory === 'giant'
+        ? 'العالم كله: الجزر العملاقة فقط'
+        : 'الجزر الكبيرة والعملاقة';
+  const legend = worldMap.showingAllIslands
+    ? {
+        landLabel: 'أرضية: كل الفئات', landBackground: '#7fe0a8',
+        flyingLabel: 'طائرة: كل الفئات', flyingBackground: '#d0c2ff',
+      }
+    : worldMap.overviewCategory === 'giant'
+      ? {
+          landLabel: 'أرضية عملاقة', landBackground: '#ff8c69',
+          flyingLabel: 'طائرة عملاقة', flyingBackground: '#ffd1f2',
+        }
+      : {
+          landLabel: 'أرضية كبيرة/عملاقة', landBackground: 'linear-gradient(135deg, #ffd166 50%, #ff8c69 50%)',
+          flyingLabel: 'طائرة كبيرة/عملاقة', flyingBackground: 'linear-gradient(135deg, #f0c2ff 50%, #ffd1f2 50%)',
+        };
+  mapLegendLandLabel.textContent = legend.landLabel;
+  mapLegendFlyingLabel.textContent = legend.flyingLabel;
+  mapLegendLand.style.background = legend.landBackground;
+  mapLegendFlying.style.background = legend.flyingBackground;
+  mapGestureHint.textContent = globe
+    ? 'اسحب لتدوير الكرة · عجلة الفأرة للتكريب'
+    : 'اسحب للتحريك · عجلة الفأرة للتكبير';
+}
+
+function refreshMap() {
+  if (!worldMap?.isOpen || !player || !skyIslands) return;
+  worldMap.update(getMapPlayerPosition(), {
+    yaw: player.yaw,
+    discoveredIds: skyIslands.discoveredIds,
+  });
+  updateMapHud();
+}
+
+function setMapOpen(open) {
+  if (!worldMap || !player || open === worldMap.isOpen) return;
+  if (open) {
+    mapReturnFocus = document.activeElement;
+    mapPanel.hidden = false;
+    for (const element of gameUi) element.inert = true;
+    player.setInputEnabled(false);
+    worldMap.open(getMapPlayerPosition());
+    refreshMap();
+    mapButton.setAttribute('aria-expanded', 'true');
+    mapCloseButton.focus();
+  } else {
+    worldMap.close();
+    mapPanel.hidden = true;
+    for (const element of gameUi) element.inert = false;
+    player.setInputEnabled(true);
+    mapButton.setAttribute('aria-expanded', 'false');
+    mapReturnFocus?.focus?.();
+    mapReturnFocus = null;
+  }
+}
+
+function setSceneMode(isDungeon) {
+  world.group.visible = !isDungeon;
+  ocean.mesh.visible = !isDungeon;
+  skyIslands.group.visible = !isDungeon;
+  settlements.group.visible = !isDungeon;
+  if (inhabitedSettlements) inhabitedSettlements.group.visible = !isDungeon;
+  if (environment) environment.group.visible = !isDungeon;
+  if (underwater) underwater.group.visible = !isDungeon;
+  dungeon.setVisible(isDungeon);
+}
+
+function syncInhabitedEnvironment() {
+  if (!environment || !inhabitedSettlements) return;
+  const revision = inhabitedSettlements.revision;
+  if (lastSettlementRevision === null) {
+    lastSettlementRevision = revision;
+    return;
+  }
+  if (revision === lastSettlementRevision) return;
+  // Environment chunks are generated only once. Refresh the loaded local
+  // window so vegetation cannot remain inside a newly streamed building.
+  environment.refresh();
+  lastSettlementRevision = revision;
+}
+
+function updateEnvironment() {
+  // Keep the ocean and nearby terrain visible when the player is hundreds of
+  // kilometres above or below sea level, while retaining the original view at
+  // ordinary altitudes.
+  const desiredFar = Math.max(2600, Math.abs(camera.position.y) * 2 + 1000);
+  if (camera.far !== desiredFar) {
+    camera.far = desiredFar;
+    camera.updateProjectionMatrix();
+  }
+  const altitudeScale = Math.max(1, Math.abs(camera.position.y) / 1000);
+
+  if (player.dungeonMode) {
+    scene.background.set(0x050b12);
+    scene.fog.color.set(0x050b12);
+    scene.fog.density = 0.035;
+    return;
+  }
+  const underwater = camera.position.y < 0;
+  const sky = camera.position.y > 35;
+  scene.background.set(underwater ? 0x062f47 : sky ? 0xb7d2dc : 0xa9c9d4);
+  scene.fog.color.set(underwater ? 0x062f47 : sky ? 0xb7d2dc : 0xa9c9d4);
+  scene.fog.density = (underwater ? 0.010 : sky ? 0.0011 : 0.0015) / altitudeScale;
+
+  // Keep the short shadow frustum centred on the player. The world is far too
+  // large for one static shadow camera, but settlements are local geometry.
+  if (sunLight && player) {
+    sunLight.position.set(player.position.x - 55, player.position.y + 85, player.position.z + 38);
+    sunLight.target.position.copy(player.position);
+    sunLight.target.updateMatrixWorld();
+  }
+  if (fillLight && player) {
+    fillLight.position.set(player.position.x + 70, player.position.y + 45, player.position.z - 55);
+    fillLight.target.position.copy(player.position);
+    fillLight.target.updateMatrixWorld();
+  }
+}
+
+function updateInhabitedHud() {
+  if (!inhabitedIslands || !inhabitedSettlements) return;
+  const registryStats = inhabitedIslands.stats;
+  const fieldStats = inhabitedSettlements.stats;
+  inhabitedCount.textContent = `${registryStats.inhabited.toLocaleString('en-US')} / ${registryStats.habitable.toLocaleString('en-US')}`;
+  loadedSettlements.textContent = `${fieldStats.loaded} · ${fieldStats.buildings} مبنى`;
+}
+
+function updateHud(time) {
+  if (time - lastHudUpdate < 0.12) return;
+  lastHudUpdate = time;
+  updateInhabitedHud();
+  coordinates.textContent = `${Math.round(player.position.x)}, ${Math.round(player.position.z)}`;
+  altitude.textContent = `${Math.round(player.position.y)} م`;
+  chunkLabel.textContent = String(world.loadedChunkCount);
+  const labels = { underwater: 'تحت الماء', surface: 'سطح الماء', sky: 'السماء', dungeon: 'دنجون', interior: 'داخل مبنى' };
+  layerLabel.textContent = labels[player.layer];
+
+  if (player.dungeonMode) {
+    const collected = dungeon.getLootSnapshot().length;
+    const total = dungeon.lootItems.length;
+    const alerted = dungeon.enemies.filter((enemy) => enemy.state === 'chase').length;
+    const enemyStatus = alerted > 0 ? ` — ${alerted} من الأعداء يقترب` : '';
+    discovery.innerHTML = `<span class="discovery-icon" aria-hidden="true">◆</span><div><strong>أنت داخل الدنجون</strong><p>اضغط E للعودة إلى العالم. الكنز: ${collected} من ${total}. الأعداء: ${dungeon.enemies.length}${enemyStatus}.</p></div>`;
+    discovery.classList.add('discovered');
+    return;
+  }
+
+  const discoveredIsland = skyIslands.discoverNearest(player.position);
+  const nearbyInhabited = inhabitedSettlements.nearestSettlement(player.position, 140);
+  if (discoveredIsland) {
+    discovery.innerHTML = `<span class="discovery-icon" aria-hidden="true">✦</span><div><strong>اكتشفت جزيرة طائرة!</strong><p>اكتشاف ${skyIslands.discoveredCount} من ${skyIslands.flyingCount} جزر طائرة في السجل.</p></div>`;
+    discovery.classList.add('discovered');
+  } else if (nearbyInhabited) {
+    const descriptor = nearbyInhabited.descriptor;
+    const typeLabel = descriptor.settlementType === 'city' ? 'مدينة مأهولة' : 'قرية مأهولة';
+    discovery.innerHTML = `<span class="discovery-icon" aria-hidden="true">◆</span><div><strong>${typeLabel}</strong><p>استطاعة تحمل ${descriptor.capacity.toLocaleString('en-US')} نسمة · ${nearbyInhabited.blueprint.buildings.length} مبنى مرئي قريبًا.</p></div>`;
+    discovery.classList.add('discovered');
+  } else if (settlements.nearestDungeonDistance(player.position) < 12) {
+    discovery.innerHTML = '<span class="discovery-icon" aria-hidden="true">◆</span><div><strong>مدخل دنجون</strong><p>Blueprint متصل وفيه غرف ونقاط ظهور وكنز.</p></div>';
+    discovery.classList.add('discovered');
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = Math.min(clock.getDelta(), 0.05);
+  const time = clock.elapsedTime;
+
+  if (worldMap?.isOpen) {
+    refreshMap();
+    renderer.render(scene, camera);
+    return;
+  }
+
+  player.update(delta);
+  updateGtaDoorTransitions();
+  updateDoorPivots(delta);
+  updateInteraction();
+  if (player.dungeonMode) {
+    dungeon.collectLoot(player.position);
+    dungeon.updateEnemies(delta, player.position);
+  }
+  if (!player.dungeonMode && !player.interiorMode) {
+    skyIslands.update(time, player.position);
+    inhabitedSettlements.update(time, player.position);
+    inhabitedSettlements.setViewPosition(player.position);
+    syncInhabitedEnvironment();
+    world.update(player.position);
+    environment.update(player.position);
+    underwater.update(player.position, { time });
+  }
+  ocean.update(time, player.position, camera);
+  if (!player.interiorMode) settlements.update(time, player.position);
+  setSceneMode(player.dungeonMode);
+  updateEnvironment();
+  updateHud(time);
+  renderer.render(scene, camera);
+}
+
+const clock = new THREE.Clock();
+
+function setLoadingStage(text) {
+  const label = loading?.querySelectorAll('span')[1];
+  if (label) label.textContent = text;
+}
+
+/** Let the loading overlay paint between heavy synchronous build stages. */
+function nextPaint() {
+  return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+async function start() {
+  try {
+    setLoadingStage('جارٍ تحميل القوام والنماذج…');
+    const [detailMaps, buildingAssetLibrary] = await Promise.all([
+      loadDetailTextures().catch(() => ({})),
+      loadBuildingAssetLibrary().catch(() => null),
+    ]);
+    setLoadingStage('جارٍ تجهيز محرك العرض والعالم…');
+    await nextPaint();
+    // One procedural building-texture library shared by the spawn village
+    // and the streamed inhabited settlements; generating it per field in
+    // the browser costs seconds of canvas work at boot.
+    const buildingTextureLibrary = createBuildingTextureLibrary(128, detailMaps, { cloneOverrides: true });
+    renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: highQuality,
+      powerPreference: 'high-performance',
+    });
+    const gl = renderer.getContext();
+    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+    const rendererName = debugInfo
+      ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)
+      : gl.getParameter(gl.RENDERER);
+    softwareRenderer = /swiftshader|llvmpipe|software/i.test(rendererName);
+    const pixelRatioCap = softwareRenderer ? 0.75 : highQuality ? 1.5 : 1;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioCap));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xa9c9d4);
+    scene.fog = new THREE.FogExp2(0xa9c9d4, 0.0015);
+    camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2600);
+
+    const hemisphere = new THREE.HemisphereLight(0xeaf3f7, 0x8a7f70, 1.25);
+    scene.add(hemisphere);
+    const sun = new THREE.DirectionalLight(0xfff3e0, 2.7);
+    sun.castShadow = highQuality;
+    sun.shadow.mapSize.set(softwareRenderer ? 1024 : 2048, softwareRenderer ? 1024 : 2048);
+    sun.shadow.camera.left = -75;
+    sun.shadow.camera.right = 75;
+    sun.shadow.camera.top = 75;
+    sun.shadow.camera.bottom = -75;
+    sun.shadow.camera.near = 10;
+    sun.shadow.camera.far = 280;
+    sun.shadow.bias = -0.00035;
+    sun.shadow.normalBias = 0.45;
+    sun.position.set(-55, 85, 38);
+    scene.add(sun);
+    scene.add(sun.target);
+    sunLight = sun;
+    const fill = new THREE.DirectionalLight(0xcfe0ea, 0.45);
+    fill.position.set(70, 45, -55);
+    scene.add(fill);
+    scene.add(fill.target);
+    fillLight = fill;
+
+    player = new PlayerController(camera, canvas, worldSeed);
+    bindTouchControls(player, toggleDungeon, interactWithTarget);
+    world = new World(scene, worldSeed, {
+      renderRadius: highQuality ? 3 : 2,
+      terrainMap: detailMaps.terrain ?? null,
+      terrainBump: detailMaps.terrainBump ?? null,
+      terrainSurfaceMap: detailMaps.surface ?? null,
+      terrainSurfaceBump: detailMaps.surfaceBump ?? null,
+    });
+    ocean = new Ocean(scene, worldSeed);
+    skyIslands = new SkyIslandField(scene, worldSeed, {
+      renderRadius: highQuality ? 8000 : 5000,
+      position: player.position,
+    });
+    setLoadingStage('جارٍ فهرسة الجزر المأهولة…');
+    await nextPaint();
+    inhabitedIslands = new InhabitedIslandRegistry(worldSeed, skyIslands.catalog);
+    inhabitedSettlements = new InhabitedSettlementField(scene, worldSeed, {
+      registry: inhabitedIslands,
+      catalog: skyIslands.catalog,
+      renderRadius: highQuality ? 8000 : 5000,
+      // Null position: no instant settlement builds at boot (the ctor
+      // default position would build near spawn anyway); animate() streams
+      // them in over the first frames.
+      position: null,
+      maxLoaded: highQuality ? 4 : 2,
+      assetLibrary: buildingAssetLibrary,
+      textureOverrides: detailMaps,
+      cloneTextureOverrides: true,
+      textureLibrary: buildingTextureLibrary,
+    });
+    worldMap = new WorldMap(mapCanvas, skyIslands.catalog, { inhabitedRegistry: inhabitedIslands });
+    player.setWorldHeightSampler((x, z, eyeY = null) => {
+      const islandFloor = skyIslands.heightAt(x, z);
+      const buildingFloor = Math.max(
+        settlements?.floorAt(x, z, eyeY) ?? -Infinity,
+        inhabitedSettlements.floorAt(x, z, eyeY),
+      );
+      return Math.max(Number.isFinite(islandFloor) ? islandFloor : -Infinity, buildingFloor);
+    });
+    player.setFloorSnap(true);
+    setLoadingStage('جارٍ بناء القرية والمنطقة المحيطة…');
+    await nextPaint();
+    settlements = new SettlementField(scene, worldSeed, detailMaps, {
+      assetLibrary: buildingAssetLibrary,
+      cloneTextureOverrides: true,
+      textureLibrary: buildingTextureLibrary,
+    });
+    settlements.setViewPosition(player.position);
+    environment = new EnvironmentField(scene, worldSeed, {
+      renderRadius: highQuality ? 2 : 1,
+      isBlocked: (x, y, z) => settlements.isEnvironmentBlocked(x, z, y)
+        || inhabitedSettlements.isEnvironmentBlocked(x, z, y),
+      environmentMaps: detailMaps,
+    });
+    underwater = new UnderwaterField(scene, worldSeed, {
+      renderRadius: 1,
+      environmentMaps: detailMaps,
+    });
+    player.setWorldCollision(buildingCollision);
+    dungeon = new DungeonField(scene, worldSeed);
+    try {
+      saveStore = new SaveStore(window.localStorage);
+    } catch {
+      saveStore = null;
+    }
+    syncInhabitedEnvironment();
+    world.update(player.position, { instant: true });
+    environment.update(player.position, { instant: true });
+    underwater.update(player.position, { instant: true, time: 0 });
+    skyIslands.update(0, player.position, { instant: true });
+    // Stream inhabited settlements in over the first frames instead of
+    // building them all synchronously before the world becomes interactive.
+    inhabitedSettlements.update(0, player.position);
+    inhabitedSettlements.setViewPosition(player.position);
+    syncInhabitedEnvironment();
+    ocean.update(0, player.position, camera);
+    updateEnvironment();
+    renderer.render(scene, camera);
+    loading.hidden = true;
+
+    window.__seaworld = {
+      scene, camera, renderer, world, player, skyIslands, inhabitedIslands, inhabitedSettlements, worldMap, settlements, environment, underwater, dungeon, worldSeed, saveGame, loadGame,
+    };
+    animate();
+    // Precompilation is an optimization only; run it after the world is
+    // already interactive instead of holding the loading screen for it. A
+    // browser without parallel shader compilation still uses the normal path.
+    Promise.resolve()
+      .then(() => world.precompile(renderer, camera))
+      .catch((error) => console.warn('Terrain low-quality precompile was skipped.', error));
+  } catch (error) {
+    showError(error);
+  }
+}
+
+function toggleDungeon() {
+  if (!player || worldMap?.isOpen) return;
+  if (player.dungeonMode) {
+    player.exitDungeon();
+    setSceneMode(false);
+    return;
+  }
+
+  if (settlements.nearestDungeonDistance(player.position) >= 12) return;
+  player.enterDungeon(
+    dungeon.getSpawn(),
+    dungeon.getBounds(),
+    (x, z) => dungeon.isWalkable(x, z),
+  );
+  setSceneMode(true);
+}
+
+let doorFadeEl = null;
+let doorTransitionBusy = false;
+let lastDoorTransitionAt = 0;
+
+function setBuildingInteriorLit(buildingId, lit) {
+  settlements?.setInteriorLit?.(buildingId, lit);
+  inhabitedSettlements?.setInteriorLit?.(buildingId, lit);
+}
+
+function buildingCollision(x, z, y) {
+  return settlements.isBlocked(x, z, y) || inhabitedSettlements.isBlocked(x, z, y);
+}
+
+function gtaBuildingSources() {
+  const sources = [];
+  const spawn = settlements?.blueprint?.settlement?.buildings;
+  if (spawn) sources.push(spawn);
+  const items = inhabitedSettlements?.items;
+  if (items) {
+    for (const item of items.values()) {
+      if (item.blueprint?.buildings) sources.push(item.blueprint.buildings);
+    }
+  }
+  return sources;
+}
+
+function findBuildingById(id) {
+  if (!id) return null;
+  for (const buildings of gtaBuildingSources()) {
+    const found = buildings.find((building) => building.id === id);
+    if (found) return found;
+  }
+  return null;
+}
+
+function surfaceEyeY(x, z) {
+  const sampled = player.worldHeightSampler?.(x, z);
+  const terrain = sampleHeight(x, z, worldSeed);
+  return Math.max(terrain, Number.isFinite(sampled) ? sampled : -Infinity) + 1.4;
+}
+
+function ensureDoorFade() {
+  if (doorFadeEl) return doorFadeEl;
+  doorFadeEl = document.createElement('div');
+  doorFadeEl.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .18s ease;z-index:9999;';
+  document.body.appendChild(doorFadeEl);
+  return doorFadeEl;
+}
+
+function fadeThroughDoorTransition(midpoint) {
+  const fade = ensureDoorFade();
+  fade.style.opacity = '1';
+  setTimeout(() => {
+    midpoint();
+    fade.style.opacity = '0';
+  }, 200);
+}
+
+/**
+ * GTA-style door transitions: walking into a facade doorway fades to black
+ * and teleports the player into the separate interior room; walking into
+ * the interior door brings them back outside the facade door. A short
+ * cooldown plus arrival points outside both trigger zones prevents loops.
+ */
+function updateGtaDoorTransitions() {
+  if (!player || doorTransitionBusy || worldMap?.isOpen || !player.inputEnabled) return;
+  if (performance.now() - lastDoorTransitionAt < 650) return;
+  if (player.interiorMode) {
+    const building = findBuildingById(player.interiorBuildingId);
+    if (!building?.gtaInterior) return;
+    if (!isAtBuildingDoor(building.gtaInterior, player.position.x, player.position.z, true)) return;
+    if (player.isSitting || !isDoorPassable(building.id)) return;
+    doorTransitionBusy = true;
+    player.setInputEnabled(false);
+    fadeThroughDoorTransition(() => {
+      const transition = getGtaTransition(building, true);
+      setBuildingInteriorLit(building.id, false);
+      player.exitInterior();
+      player.position.set(transition.x, surfaceEyeY(transition.x, transition.z), transition.z);
+      player.yaw = transition.yaw;
+      player.pitch = -0.08;
+      player.updateCamera();
+      player.setInputEnabled(true);
+      doorTransitionBusy = false;
+      lastDoorTransitionAt = performance.now();
+    });
+    return;
+  }
+  if (player.dungeonMode) return;
+  for (const buildings of gtaBuildingSources()) {
+    const building = buildings.find((candidate) => candidate.gtaInterior
+      && isDoorPassable(candidate.id)
+      && isAtBuildingDoor(candidate, player.position.x, player.position.z, false));
+    if (!building) continue;
+    doorTransitionBusy = true;
+    player.setInputEnabled(false);
+    fadeThroughDoorTransition(() => {
+      const transition = getGtaTransition(building, false);
+      player.enterInterior({
+        position: { x: transition.x, y: transition.y, z: transition.z },
+        yaw: transition.yaw,
+        pitch: -0.08,
+        buildingId: building.id,
+        bounds: getGtaInteriorBounds(building.gtaInterior),
+        collision: buildingCollision,
+      });
+      setBuildingInteriorLit(building.id, true);
+      player.setInputEnabled(true);
+      doorTransitionBusy = false;
+      lastDoorTransitionAt = performance.now();
+    });
+    return;
+  }
+}
+
+/**
+ * Context interaction (problem 8): the nearest usable door or seat within
+ * reach gets a prompt; F toggles the door swing or sits the player down.
+ * Doors default closed on GTA facades and open in walk-in rooms; sitting
+ * freezes the eye at the seat until the player moves or presses F again.
+ */
+let interactPromptEl = null;
+let currentInteract = null;
+
+function ensureInteractPrompt() {
+  if (interactPromptEl) return interactPromptEl;
+  interactPromptEl = document.createElement('div');
+  interactPromptEl.id = 'interact-prompt';
+  interactPromptEl.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:60;pointer-events:none;display:none;background:rgba(12,18,24,.82);color:#f2e9d8;border:1px solid rgba(242,233,216,.35);border-radius:999px;padding:7px 16px;font-size:15px;font-family:inherit;direction:rtl;';
+  document.body.appendChild(interactPromptEl);
+  return interactPromptEl;
+}
+
+function findInteractBuilding() {
+  if (!player) return null;
+  if (player.interiorMode) {
+    return findBuildingById(player.interiorBuildingId)?.gtaInterior || null;
+  }
+  if (player.dungeonMode) return null;
+  let best = null;
+  let bestDistanceSq = Infinity;
+  for (const buildings of gtaBuildingSources()) {
+    for (const building of buildings) {
+      const reach = Math.max(building.width, building.depth) * 0.75 + 2.5;
+      const dx = player.position.x - building.position.x;
+      const dz = player.position.z - building.position.z;
+      const distanceSq = dx * dx + dz * dz;
+      if (distanceSq <= reach * reach && distanceSq < bestDistanceSq) {
+        best = building;
+        bestDistanceSq = distanceSq;
+      }
+    }
+  }
+  return best;
+}
+
+function updateInteraction() {
+  const prompt = ensureInteractPrompt();
+  currentInteract = null;
+  if (!player || player.dungeonMode || worldMap?.isOpen || !player.inputEnabled) {
+    prompt.style.display = 'none';
+    return;
+  }
+  if (player.isSitting) {
+    currentInteract = { type: 'stand' };
+    prompt.textContent = 'F — قف';
+    prompt.style.display = 'block';
+    return;
+  }
+  const building = findInteractBuilding();
+  if (!building) {
+    prompt.style.display = 'none';
+    return;
+  }
+  const local = worldToBuildingLocal(building, player.position.x, player.position.z);
+  const relativeY = player.position.y - building.position.y;
+  let best = null;
+  let bestDistance = Infinity;
+  const door = getDoorSpec(building);
+  const key = doorKeyFor(building);
+  const doorRecord = key ? getDoorRecordFor(key) : null;
+  if (doorRecord && !door.radius) {
+    const distance = Math.hypot(local.x - door.x, local.z - door.z);
+    if (distance <= 2.2) {
+      best = { type: 'door', building, key, dist: distance };
+      bestDistance = distance;
+    }
+  }
+  // Interior partition door (same toggle path, its own registry key).
+  const partition = getPartitionSpec(building);
+  if (partition) {
+    const pkey = partitionDoorKeyFor(building);
+    const precord = pkey ? getDoorRecordFor(pkey) : null;
+    if (precord && relativeY > partition.minY - 0.6 && relativeY < partition.openingTop + 0.6) {
+      const distance = Math.hypot(local.x - partition.openingX, local.z - partition.z);
+      if (distance <= 2.2 && distance < bestDistance) {
+        best = { type: 'door', building, key: pkey, dist: distance };
+        bestDistance = distance;
+      }
+    }
+  }
+  const seat = findSeatSpec(building, local, relativeY, 1.7);
+  if (seat) {
+    const distance = Math.hypot(local.x - seat.x, local.z - seat.z);
+    if (distance < bestDistance) best = { type: 'seat', building, spec: seat, dist: distance };
+  }
+  // Toggleable interior lamps: nearest fixture within reach on this floor
+  // (own registry keys; F flips the lamp state and field gating follows).
+  const lampSpecs = player.interiorMode
+    ? getGtaRoomLampSpecs(building)
+    : getEmbeddedInteriorLightSpecs(building);
+  lampSpecs.forEach((spec, index) => {
+    const [lx, ly, lz] = spec.position;
+    if (relativeY < ly - 1.4 || relativeY > ly + 1.9) return;
+    const key = lampKeyFor(building, index);
+    if (!key) return;
+    const distance = Math.hypot(local.x - lx, local.z - lz);
+    if (distance <= 2.2 && distance < bestDistance) {
+      best = { type: 'lamp', building, key, dist: distance };
+      bestDistance = distance;
+    }
+  });
+  if (!best) {
+    prompt.style.display = 'none';
+    return;
+  }
+  currentInteract = best;
+  prompt.textContent = best.type === 'door'
+    ? (getDoorRecordFor(best.key)?.open ? 'F — أغلق الباب' : 'F — افتح الباب')
+    : best.type === 'lamp'
+      ? (isLampOn(best.key) ? 'F — أطفئ المصباح' : 'F — شغّل المصباح')
+      : 'F — اجلس';
+  prompt.style.display = 'block';
+}
+
+function interactWithTarget() {
+  if (!player || worldMap?.isOpen || !player.inputEnabled || doorTransitionBusy) return;
+  if (player.isSitting) {
+    player.standUp();
+    return;
+  }
+  const target = currentInteract;
+  if (!target) return;
+  if (target.type === 'door') {
+    toggleDoor(target.key);
+    return;
+  }
+  if (target.type === 'lamp') {
+    toggleLamp(target.key);
+    // Re-apply the room's lit state so the GTA pair follows immediately;
+    // embedded walk-in lights re-gate on the next field update.
+    if (player.interiorMode && player.interiorBuildingId) {
+      setBuildingInteriorLit(player.interiorBuildingId, true);
+    }
+    return;
+  }
+  if (target.type === 'seat') {
+    const { building, spec } = target;
+    const base = spec.baseY ?? INTERIOR_FLOOR_HEIGHT;
+    const seatWorld = localToWorld(building, spec.x, spec.z);
+    player.sitAt({
+      x: seatWorld.x,
+      y: building.position.y + base + 0.04 + seatEyeHeight(spec),
+      z: seatWorld.z,
+    }, Math.PI + (building.rotation || 0));
+  }
+}
+
+function saveGame() {
+  if (!player) return;
+  try {
+    if (!saveStore) throw new Error('التخزين المحلي غير متاح');
+    const document = createSaveDocument({
+      worldSeed,
+      player: player.getSnapshot(),
+      discoveredSkyIslands: skyIslands.getDiscoveredIds(),
+      dungeon: { collectedLoot: dungeon.getLootSnapshot() },
+      doors: getDoorStatesSnapshot(),
+      lamps: getLampStatesSnapshot(),
+    });
+    saveStore.save(document);
+    setSaveStatus('تم حفظ التقدم محليًا');
+  } catch (error) {
+    setSaveStatus(`تعذر الحفظ: ${error.message}`, true);
+  }
+}
+
+function loadGame() {
+  if (!player) return;
+  try {
+    if (!saveStore) throw new Error('التخزين المحلي غير متاح');
+    const document = saveStore.load();
+    if (!document) {
+      setSaveStatus('لا يوجد حفظ محلي');
+      return;
+    }
+    if (document.world.seed !== worldSeed) {
+      throw new Error('بذرة الحفظ مختلفة عن بذرة العالم الحالي');
+    }
+    const savedPlayer = document.player;
+    if (savedPlayer.dungeonMode && !dungeon.isWalkable(savedPlayer.position.x, savedPlayer.position.z)) {
+      throw new Error('موقع اللاعب المحفوظ داخل الدنجون غير صالح');
+    }
+    let interiorBounds = null;
+    let interiorCollisionFn = null;
+    if (savedPlayer.interiorMode) {
+      const interiorBuilding = findBuildingById(savedPlayer.interiorBuildingId);
+      if (!interiorBuilding?.gtaInterior) throw new Error('مبنى الداخلية المحفوظة غير موجود في هذا العالم');
+      interiorBounds = getGtaInteriorBounds(interiorBuilding.gtaInterior);
+      interiorCollisionFn = buildingCollision;
+    }
+    player.restoreSnapshot(savedPlayer, {
+      dungeonBounds: savedPlayer.dungeonMode ? dungeon.getBounds() : null,
+      collision: savedPlayer.dungeonMode ? (x, z) => dungeon.isWalkable(x, z) : null,
+      interiorBounds,
+      interiorCollision: interiorCollisionFn,
+    });
+    restoreDoorStates(document.doors);
+    restoreLampStates(document.lamps);
+    if (player.interiorMode && player.interiorBuildingId) {
+      setBuildingInteriorLit(player.interiorBuildingId, true);
+    }
+    skyIslands.setDiscoveredIds(document.discoveredSkyIslands);
+    dungeon.restoreLoot(document.dungeon.collectedLoot);
+    setSceneMode(savedPlayer.dungeonMode);
+    if (!savedPlayer.dungeonMode && !savedPlayer.interiorMode) {
+      world.update(player.position, { instant: true });
+      environment.update(player.position, { instant: true });
+      underwater.update(player.position, { instant: true, time: 0 });
+      skyIslands.update(0, player.position, { instant: true });
+      inhabitedSettlements.update(0, player.position, { instant: true });
+      syncInhabitedEnvironment();
+    }
+    updateEnvironment();
+    setSaveStatus('تم تحميل الحفظ');
+  } catch (error) {
+    setSaveStatus(`تعذر التحميل: ${error.message}`, true);
+  }
+}
+
+window.addEventListener('keydown', (event) => {
+  if (isEditableTarget(event.target)) return;
+  if (event.code === 'KeyM' && !event.repeat) {
+    event.preventDefault();
+    setMapOpen(!worldMap?.isOpen);
+    return;
+  }
+  if (event.code === 'Escape' && worldMap?.isOpen && !event.repeat) {
+    event.preventDefault();
+    setMapOpen(false);
+    return;
+  }
+  if (event.code === 'KeyF' && !event.repeat) {
+    event.preventDefault();
+    interactWithTarget();
+    return;
+  }
+  if (event.code !== 'KeyE' || event.repeat) return;
+  event.preventDefault();
+  toggleDungeon();
+});
+
+seedForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const seed = seedInput.value.trim() || 'SEA-2026';
+  window.location.search = `?seed=${encodeURIComponent(seed)}`;
+});
+
+qualityButton.addEventListener('click', () => {
+  if (!renderer || !world || !environment || !underwater || !player || !settlements || !skyIslands || !inhabitedSettlements) return;
+  highQuality = !highQuality;
+  if (sunLight) sunLight.castShadow = highQuality;
+  const pixelRatioCap = softwareRenderer ? 0.75 : highQuality ? 1.5 : 1;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioCap));
+  world.setRenderRadius(highQuality ? 3 : 2);
+  world.setTerrainSegments(highQuality ? CHUNK_SEGMENTS : 24);
+  skyIslands.setRenderRadius(highQuality ? 8000 : 5000);
+  inhabitedSettlements.setMaxLoaded(highQuality ? 4 : 2);
+  inhabitedSettlements.setRenderRadius(highQuality ? 8000 : 5000);
+  inhabitedSettlements.setQuality(highQuality);
+  inhabitedSettlements.setViewPosition(player.position);
+  environment.setRenderRadius(highQuality ? 2 : 1);
+  underwater.setRenderRadius(1);
+  settlements.setQuality(highQuality);
+  settlements.setViewPosition(player.position);
+  world.update(player.position, { instant: true });
+  environment.update(player.position, { instant: true });
+  underwater.update(player.position, { instant: true, time: 0 });
+  skyIslands.update(0, player.position, { instant: true });
+  inhabitedSettlements.update(0, player.position, { instant: true });
+  syncInhabitedEnvironment();
+  qualityButton.textContent = `الجودة: ${highQuality ? 'عالية' : 'منخفضة'}`;
+});
+
+resetButton.addEventListener('click', () => {
+  if (!player) return;
+  if (player.dungeonMode) toggleDungeon();
+  player.reset();
+  resetDoorStates();
+  resetLampStates();
+  setSceneMode(false);
+  world.update(player.position, { instant: true });
+  environment.update(player.position, { instant: true });
+  underwater.update(player.position, { instant: true, time: 0 });
+  skyIslands.update(0, player.position, { instant: true });
+  inhabitedSettlements.update(0, player.position, { instant: true });
+  syncInhabitedEnvironment();
+});
+
+saveButton.addEventListener('click', saveGame);
+loadButton.addEventListener('click', loadGame);
+mapButton.addEventListener('click', () => setMapOpen(true));
+mapGlobeButton.addEventListener('click', () => {
+  if (!worldMap) return;
+  worldMap.toggleGlobe();
+  refreshMap();
+});
+mapCloseButton.addEventListener('click', () => setMapOpen(false));
+mapWorldButton.addEventListener('click', () => {
+  worldMap?.showWorld();
+  refreshMap();
+});
+mapPlayerButton.addEventListener('click', () => {
+  if (!worldMap || !player) return;
+  worldMap.centerOnPlayer(getMapPlayerPosition());
+  refreshMap();
+});
+mapZoomInButton.addEventListener('click', () => {
+  worldMap?.zoom(1.5);
+  refreshMap();
+});
+mapZoomOutButton.addEventListener('click', () => {
+  worldMap?.zoom(1 / 1.5);
+  refreshMap();
+});
+
+window.addEventListener('resize', () => {
+  if (!renderer || !camera) return;
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (worldMap?.isOpen) {
+    worldMap.resize();
+    refreshMap();
+  }
+});
+
+start();

@@ -1,0 +1,1025 @@
+{
+  "schemaVersion": 2,
+  "generator": "tools/build-realistic-building-assets.mjs",
+  "description": "Realistic CC0 furniture and castle/industrial parts plus CC BY 4.0 vinish.dev casement windows and a harvested BabylonJS inn roof panel, CC0 landmark assemblies (lighthouse lantern, observatory dome, factory chimney), CC0 workshop/factory machines (drill press, spinning wheel), CC0 interior light fixtures (lantern chandelier, hanging industrial lamp), with procedural fallbacks.",
+  "parts": [
+    {
+      "id": "door",
+      "file": "door.glb",
+      "kind": "door",
+      "canonical": {
+        "width": 1,
+        "height": 2,
+        "depth": 0.1562,
+        "anchor": "hinge-bottom-left",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          0,
+          0,
+          -0.078118
+        ],
+        "max": [
+          1,
+          2,
+          0.078118
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 2,
+        "depth": 0.16
+      },
+      "fallbackFile": "procedural/door.glb",
+      "source": {
+        "asset": "large_castle_door",
+        "page": "https://polyhaven.com/a/large_castle_door",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-architecture",
+        "license": "CC0-1.0"
+      }
+    },
+    {
+      "id": "window",
+      "file": "window.glb",
+      "kind": "window",
+      "canonical": {
+        "width": 1.45,
+        "height": 1.595,
+        "depth": 0.215,
+        "anchor": "center",
+        "pivot": [
+          -0.005,
+          0.7975,
+          0.0025
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.73,
+          0,
+          -0.105
+        ],
+        "max": [
+          0.72,
+          1.595,
+          0.11
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "fallbackFile": "procedural/window.glb",
+      "source": {
+        "asset": "Casement Window",
+        "author": "vinish.dev",
+        "page": "https://vinish.dev/free-3d-models/windows",
+        "mirror": "https://github.com/claudia-sdl/vr-simulation-assets",
+        "license": "CC-BY-4.0"
+      }
+    },
+    {
+      "id": "window-shutter",
+      "file": "window-shutter.glb",
+      "kind": "window-shutter",
+      "canonical": {
+        "width": 1.45,
+        "height": 1.595,
+        "depth": 0.5824,
+        "anchor": "center",
+        "pivot": [
+          -0.005,
+          0.7975,
+          0.0025
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.73,
+          0,
+          -0.105
+        ],
+        "max": [
+          0.72,
+          1.595,
+          0.477367
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "fallbackFile": "procedural/window-shutter.glb",
+      "source": {
+        "asset": "Casement Window",
+        "author": "vinish.dev",
+        "page": "https://vinish.dev/free-3d-models/windows",
+        "mirror": "https://github.com/claudia-sdl/vr-simulation-assets",
+        "license": "CC-BY-4.0"
+      }
+    },
+    {
+      "id": "door-arch",
+      "file": "door-arch.glb",
+      "kind": "door-arch",
+      "canonical": {
+        "width": 2.0121,
+        "height": 2.9648,
+        "depth": 0.129,
+        "anchor": "center-bottom",
+        "pivot": [
+          -0.044224,
+          -0.029696,
+          -0.020406
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.050282,
+          -0.029696,
+          -0.084907
+        ],
+        "max": [
+          0.961834,
+          2.935056,
+          0.044095
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "fallbackFile": "procedural/door-arch.glb",
+      "source": {
+        "asset": "large_castle_door",
+        "page": "https://polyhaven.com/a/large_castle_door",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-architecture",
+        "license": "CC0-1.0"
+      }
+    },
+    {
+      "id": "roof-tile",
+      "file": "roof-tile.glb",
+      "kind": "roof",
+      "canonical": {
+        "width": 1,
+        "height": 0.045,
+        "depth": 1,
+        "anchor": "center",
+        "pivot": [
+          0,
+          0.0425,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.5,
+          0.02,
+          -0.5
+        ],
+        "max": [
+          0.5,
+          0.065,
+          0.5
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "fallbackFile": "procedural/roof-tile.glb",
+      "source": {
+        "asset": "village inn (roof panel)",
+        "author": "Kammertonus",
+        "page": "https://github.com/BabylonJS/Assets/tree/master/meshes/villagePack/inn",
+        "mirror": "https://github.com/BabylonJS/Assets",
+        "license": "CC-BY-4.0"
+      }
+    },
+    {
+      "id": "bed",
+      "file": "bed.glb",
+      "kind": "bed",
+      "canonical": {
+        "width": 0.8548,
+        "height": 1.1272,
+        "depth": 1.9726,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.427388,
+          0,
+          -0.986278
+        ],
+        "max": [
+          0.427388,
+          1.127159,
+          0.986278
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 2
+      },
+      "fallbackFile": "procedural/bed.glb",
+      "source": {
+        "asset": "vintage_day_bed",
+        "page": "https://polyhaven.com/a/vintage_day_bed",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      }
+    },
+    {
+      "id": "table",
+      "file": "table.glb",
+      "kind": "table",
+      "canonical": {
+        "width": 1.1344,
+        "height": 0.7995,
+        "depth": 0.706,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.567208,
+          0,
+          -0.353012
+        ],
+        "max": [
+          0.567208,
+          0.799543,
+          0.353012
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "fallbackFile": "procedural/table.glb",
+      "source": {
+        "asset": "wooden_table_02",
+        "page": "https://polyhaven.com/a/wooden_table_02",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      }
+    },
+    {
+      "id": "shelf",
+      "file": "shelf.glb",
+      "kind": "shelf",
+      "canonical": {
+        "width": 0.5111,
+        "height": 1.1243,
+        "depth": 0.3671,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.255558,
+          0,
+          -0.183547
+        ],
+        "max": [
+          0.255558,
+          1.124302,
+          0.183547
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "fallbackFile": "procedural/shelf.glb",
+      "source": {
+        "asset": "painted_wooden_shelves",
+        "page": "https://polyhaven.com/a/painted_wooden_shelves",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      }
+    },
+    {
+      "id": "bench",
+      "file": "bench.glb",
+      "kind": "bench",
+      "canonical": {
+        "width": 1.1649,
+        "height": 0.8893,
+        "depth": 0.4965,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.582472,
+          0,
+          -0.248272
+        ],
+        "max": [
+          0.582472,
+          0.889291,
+          0.248272
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "fallbackFile": "procedural/bench.glb",
+      "source": {
+        "asset": "painted_wooden_bench",
+        "page": "https://polyhaven.com/a/painted_wooden_bench",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      }
+    },
+    {
+      "id": "window-industrial",
+      "file": "window-industrial.glb",
+      "kind": "window-industrial",
+      "canonical": {
+        "width": 2.1,
+        "height": 1.8507,
+        "depth": 0.3001,
+        "anchor": "center",
+        "pivot": [
+          0,
+          0.925365,
+          0.149043
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.050001,
+          0.000002,
+          -0.001
+        ],
+        "max": [
+          1.050001,
+          1.850727,
+          0.299085
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "rollershutter_window_01",
+        "page": "https://polyhaven.com/a/rollershutter_window_01",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-architecture",
+        "license": "CC0-1.0"
+      }
+    },
+    {
+      "id": "lighthouse-lantern",
+      "file": "lighthouse-lantern.glb",
+      "kind": "lighthouse-lantern",
+      "canonical": {
+        "width": 1.458,
+        "height": 1.6704,
+        "depth": 1.2627,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          3.37,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.729,
+          3.37,
+          -0.631333
+        ],
+        "max": [
+          0.729,
+          5.0404,
+          0.631333
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Veracruz lighthouse lantern assembly",
+        "author": "Kenney (original); Jaewoon Games (assembly)",
+        "page": "https://kenney.nl/assets/castle-kit",
+        "mirror": "https://github.com/hans1177/jaewoon-games",
+        "license": "CC0-1.0"
+      }
+    },
+    {
+      "id": "observatory-dome",
+      "file": "observatory-dome.glb",
+      "kind": "observatory-dome",
+      "canonical": {
+        "width": 2,
+        "height": 1,
+        "depth": 2,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Dome",
+        "author": "Tim Steer / The Base Mesh; glTF conversion by M3-org",
+        "page": "https://github.com/M3-org/base-meshes",
+        "mirror": "https://github.com/M3-org/base-meshes",
+        "license": "CC0-1.0"
+      }
+    },
+    {
+      "id": "factory-chimney",
+      "file": "factory-chimney.glb",
+      "kind": "factory-chimney",
+      "canonical": {
+        "width": 0.6738,
+        "height": 1.0011,
+        "depth": 0.6738,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.336909,
+          0,
+          -0.336909
+        ],
+        "max": [
+          0.336909,
+          1.001102,
+          0.336909
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Roll-top chimney",
+        "author": "Tim Steer / The Base Mesh; glTF conversion by M3-org",
+        "page": "https://github.com/M3-org/base-meshes",
+        "mirror": "https://github.com/M3-org/base-meshes",
+        "license": "CC0-1.0"
+      }
+    },
+    {
+      "id": "drill-press",
+      "file": "drill-press.glb",
+      "kind": "drill-press",
+      "canonical": {
+        "width": 0.3658,
+        "height": 0.9015,
+        "depth": 0.5982,
+        "anchor": "center-bottom",
+        "pivot": [
+          -0.005747,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.188667,
+          0,
+          -0.299115
+        ],
+        "max": [
+          0.177173,
+          0.901514,
+          0.299115
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "drill_press_01",
+        "page": "https://polyhaven.com/a/drill_press_01",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-tools-and-equipment",
+        "license": "CC0-1.0"
+      }
+    },
+    {
+      "id": "spinning-wheel",
+      "file": "spinning-wheel.glb",
+      "kind": "spinning-wheel",
+      "canonical": {
+        "width": 0.4894,
+        "height": 0.9657,
+        "depth": 1.0249,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.2447,
+          0,
+          -0.512429
+        ],
+        "max": [
+          0.2447,
+          0.965655,
+          0.512429
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "spinning_wheel_01",
+        "page": "https://polyhaven.com/a/spinning_wheel_01",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-tools-and-equipment",
+        "license": "CC0-1.0"
+      }
+    },
+    {
+      "id": "chandelier",
+      "file": "chandelier.glb",
+      "kind": "chandelier",
+      "canonical": {
+        "width": 0.5792,
+        "height": 0.8776,
+        "depth": 0.5746,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.289585,
+          0,
+          -0.287318
+        ],
+        "max": [
+          0.289585,
+          0.877588,
+          0.287318
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "lantern_chandelier_01",
+        "page": "https://polyhaven.com/a/lantern_chandelier_01",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-lighting",
+        "license": "CC0-1.0"
+      }
+    },
+    {
+      "id": "industrial-lamp",
+      "file": "industrial-lamp.glb",
+      "kind": "industrial-lamp",
+      "canonical": {
+        "width": 0.5496,
+        "height": 1.3554,
+        "depth": 0.5496,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.274803,
+          0,
+          -0.274803
+        ],
+        "max": [
+          0.274803,
+          1.35535,
+          0.274803
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "hanging_industrial_lamp",
+        "page": "https://polyhaven.com/a/hanging_industrial_lamp",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-lighting",
+        "license": "CC0-1.0"
+      }
+    },
+    {
+      "id": "chair",
+      "file": "chair.glb",
+      "kind": "chair",
+      "canonical": {
+        "width": 0.4336,
+        "height": 0.9728,
+        "depth": 0.5764,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.216785,
+          0,
+          -0.288201
+        ],
+        "max": [
+          0.216785,
+          0.972757,
+          0.288201
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "dining_chair_02",
+        "page": "https://polyhaven.com/a/dining_chair_02",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "dining_chair_02/1k/dining_chair_02.bin": "c7f1ef858f73815176d2ab304472a69ccf6097e971e5258eb924a75f841d4af5",
+        "dining_chair_02/1k/dining_chair_02_1k.gltf": "88352a44a17319846f61fe03ce75c79fb1849aa508b6a262366c149c1bbd06b8",
+        "dining_chair_02/1k/textures/dining_chair_02_arm_1k.jpg": "0a81c0c886baa1e65d94fb6fb90ab4751bee319888ecf1c428ae62042d8a5b15",
+        "dining_chair_02/1k/textures/dining_chair_02_diff_1k.jpg": "343990f764790da1149485a422dee2bc6797945a6af06a37d02d7a7de041acf5",
+        "dining_chair_02/1k/textures/dining_chair_02_nor_gl_1k.jpg": "348703512ca1215f8389e9108419c2d1a46537663db25f423c3ef900d20cfe61"
+      }
+    },
+    {
+      "id": "armchair",
+      "file": "armchair.glb",
+      "kind": "armchair",
+      "canonical": {
+        "width": 0.8482,
+        "height": 1.065,
+        "depth": 0.7658,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.424111,
+          0,
+          -0.38288
+        ],
+        "max": [
+          0.424111,
+          1.064991,
+          0.38288
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "ArmChair_01",
+        "page": "https://polyhaven.com/a/armchair_01",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "ArmChair_01/1k/ArmChair_01.bin": "42a4206ea8bb3f7c3c1500ca3e408e084e8687cd3cc9cbf095b3344e215e0db6",
+        "ArmChair_01/1k/ArmChair_01_1k.gltf": "91e39d5b35f36c8074b7b6432f6fd77f5f1a257c4d6af3924c0b263eb674286b",
+        "ArmChair_01/1k/textures/Armchair_01_arm_1k.jpg": "d272c68e8180f2a381314ac0cef5a9165d15d951a0558cb40a17af71cf6a51c6",
+        "ArmChair_01/1k/textures/Armchair_01_diff_1k.jpg": "db30fc9ab61ac50c91ab7573583d2855a2910df1ecade02b89e3e8ab8d4e4c2d",
+        "ArmChair_01/1k/textures/Armchair_01_nor_gl_1k.jpg": "f5e4a43a12e79537e53e27c2bd4c5296b3e191cd6b301afce9fafd9d38238dde"
+      }
+    },
+    {
+      "id": "sofa",
+      "file": "sofa.glb",
+      "kind": "sofa",
+      "canonical": {
+        "width": 1.8072,
+        "height": 0.7095,
+        "depth": 0.8121,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.903584,
+          0,
+          -0.406054
+        ],
+        "max": [
+          0.903584,
+          0.709489,
+          0.406054
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "sofa_02",
+        "page": "https://polyhaven.com/a/sofa_02",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "sofa_02/1k/sofa_02.bin": "cb337e03211be0309afa1ded2b6cbb2d402c0f794aaf8828fba559d27a42d3f5",
+        "sofa_02/1k/sofa_02_1k.gltf": "5df114209f9b956ccd4831eaeef469a81339ab371d0056eb6d5d29eee08eb431",
+        "sofa_02/1k/textures/sofa_02_arm_1k.jpg": "f2813f32cd9ec42a9080590d0953ac9e272d9baa0b22fdb5910bf325157393c6",
+        "sofa_02/1k/textures/sofa_02_diff_1k.jpg": "4ff65c782578b52eee89cb96cc4e258ce1b6848e1a7655019af1f7207c749840",
+        "sofa_02/1k/textures/sofa_02_nor_gl_1k.jpg": "c97a359703a8ce1cee62cbd9dc4013b611d821afb7769810983b464ebc5d0cfe"
+      }
+    },
+    {
+      "id": "cabinet",
+      "file": "cabinet.glb",
+      "kind": "cabinet",
+      "canonical": {
+        "width": 1.7191,
+        "height": 2.3609,
+        "depth": 1.1287,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0.006063
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.859572,
+          0,
+          -0.558269
+        ],
+        "max": [
+          0.859572,
+          2.360901,
+          0.570396
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "GothicCabinet_01",
+        "page": "https://polyhaven.com/a/gothic_cabinet_01",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-furniture",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "GothicCabinet_01/1k/GothicCabinet_01.bin": "f1019b130872cad82d5bf5e27528a980fabbd69a9128340e5eb7530ea2d7c17b",
+        "GothicCabinet_01/1k/GothicCabinet_01_1k.gltf": "1b3506f78e263c66e90d4a84b9efa883fe0bb02a13ff8ead2b3a265024e045ce",
+        "GothicCabinet_01/1k/textures/GothicCabinet_01_arm_1k.jpg": "46b4a66b23836d37d5771ec024abfdc935c7b2bb17d73e2d802abca37edb6994",
+        "GothicCabinet_01/1k/textures/GothicCabinet_01_diff_1k.jpg": "9b9586d9a840045d3f27ea4237ec56d713212fb877aceb2d0fc1cb75c7d59b98",
+        "GothicCabinet_01/1k/textures/GothicCabinet_01_nor_gl_1k.jpg": "8c413ff4acbc3b4c7b58cb08e9a921f1781817a24533e0e9af6880ef40bfd68c"
+      }
+    },
+    {
+      "id": "tool-chest",
+      "file": "tool-chest.glb",
+      "kind": "tool-chest",
+      "canonical": {
+        "width": 0.6847,
+        "height": 0.6518,
+        "depth": 0.4072,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.342367,
+          0,
+          -0.203577
+        ],
+        "max": [
+          0.342367,
+          0.651836,
+          0.203577
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "metal_tool_chest",
+        "page": "https://polyhaven.com/a/metal_tool_chest",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-tools-and-equipment",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "metal_tool_chest/1k/metal_tool_chest.bin": "c2bde4e96af4aad171e57e00ff78f0aa9e3b603286a2c74cd6d7c2a20c487342",
+        "metal_tool_chest/1k/metal_tool_chest_1k.gltf": "2f66fbb723cd52382f73daec184b68d9b36842a488ecaf120e5c3a6354e9dea4",
+        "metal_tool_chest/1k/textures/metal_tool_chest_arm_1k.jpg": "d5552ee63ac9bc53527ee1bf19bcbd31d8424bcc15fe9861f79bba917e857828",
+        "metal_tool_chest/1k/textures/metal_tool_chest_diff_1k.jpg": "da37ba2a8d064637c7206cb091597275986e788ce379bee58a96c949cce06511",
+        "metal_tool_chest/1k/textures/metal_tool_chest_nor_gl_1k.jpg": "bc5a4009a544a9504849b951afd984d6ac7c5adb0d43c5a08c0a834f8e811a01"
+      }
+    },
+    {
+      "id": "lifebuoy",
+      "file": "lifebuoy.glb",
+      "kind": "lifebuoy",
+      "canonical": {
+        "width": 0.783,
+        "height": 0.8412,
+        "depth": 0.1548,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.391504,
+          0,
+          -0.07738
+        ],
+        "max": [
+          0.391504,
+          0.841193,
+          0.07738
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "lifebuoy",
+        "page": "https://polyhaven.com/a/lifebuoy",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-vehicles-and-transport",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "lifebuoy/1k/lifebuoy.bin": "aa45c8d43ee11e12a4ab9f46bfb06d1baa6c687d61776ad9b06ea6b5664c0bc2",
+        "lifebuoy/1k/lifebuoy_1k.gltf": "d9c76a8f2471249f314b3efcffe0d3956ba2d3f0b8ba528cc0f2b861561580f3",
+        "lifebuoy/1k/textures/lifebuoy_arm_1k.jpg": "fe33182e45c2b1049195641a8081ab22e90e520b2c0dafa9cce568a53af7a207",
+        "lifebuoy/1k/textures/lifebuoy_diff_1k.jpg": "f0095beca9e97996692ffdab3d3ace3fae64a3c3adf5c8eff71172add4e4cb2e",
+        "lifebuoy/1k/textures/lifebuoy_nor_gl_1k.jpg": "df02aca2cca3aa87daa0f1d4cd5fa2584d60ecea85672517fa334aea725dbf23"
+      }
+    },
+    {
+      "id": "boat",
+      "file": "boat.glb",
+      "kind": "boat",
+      "canonical": {
+        "width": 9.2376,
+        "height": 12.6289,
+        "depth": 35.2514,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.618794,
+          0,
+          -17.625701
+        ],
+        "max": [
+          4.618794,
+          12.628893,
+          17.625701
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "ship_pinnace",
+        "page": "https://polyhaven.com/a/ship_pinnace",
+        "mirror": "https://github.com/zuujis-cc0/polyhaven-models-vehicles-and-transport",
+        "license": "CC0-1.0"
+      },
+      "sourceSha256": {
+        "ship_pinnace/1k/ship_pinnace.bin": "2066c551c756ca1bef9a03d8b2f7ee980b56f69eddf1682531899e9bcf2539db",
+        "ship_pinnace/1k/ship_pinnace_1k.gltf": "668298cada1731ec93886bb7ec2f170bbbf45575d341b838a09580199fdf5ec5",
+        "ship_pinnace/1k/textures/ship_pinnace_aft_arm_1k.jpg": "4ad6d2bf79e7e0aab89519543c65cf2a122ece1c940b7fd23846151131b1a061",
+        "ship_pinnace/1k/textures/ship_pinnace_aft_diff_1k.jpg": "1f068682360f7f1a99bb8f6da817ef1264c8f648de505555eeff84d2c5b76c6a",
+        "ship_pinnace/1k/textures/ship_pinnace_aft_nor_gl_1k.jpg": "927077bb68b306e5eac3c7aaabb5ea07b26d66b91b1efdfee2ea2c0ece4da053",
+        "ship_pinnace/1k/textures/ship_pinnace_deck_arm_1k.jpg": "438d31dfa17b043242ec4984edbc719be217b5a42dfd05f28a670a862c123a9d",
+        "ship_pinnace/1k/textures/ship_pinnace_deck_diff_1k.jpg": "24ff82bf815607a3f4376d0fdb8df2a70437e9d4df77a059da39d685de8837ec",
+        "ship_pinnace/1k/textures/ship_pinnace_deck_nor_gl_1k.jpg": "1362d0b0e48a7ce8ebcb154fd1d366efff2ba62fbf6398e15a89240fa4c84c9f",
+        "ship_pinnace/1k/textures/ship_pinnace_details_arm_1k.jpg": "e0f4f97183c5559fd549c3ef35385646d613acd666338c4062643d2890d3e73c",
+        "ship_pinnace/1k/textures/ship_pinnace_details_diff_1k.jpg": "ef2359e86687fc4b5527ab622f9c7d787960cbe2d5ca56266b433ae42f678534",
+        "ship_pinnace/1k/textures/ship_pinnace_details_nor_gl_1k.jpg": "d38b20a57225153d97214184893b4e785b9312f776556af2f297aa6a446fcb56",
+        "ship_pinnace/1k/textures/ship_pinnace_hull_arm_1k.jpg": "938e234941aa39fc514f14025c4f1941fa5ab59f18b426f96b8e0057a7731c2b",
+        "ship_pinnace/1k/textures/ship_pinnace_hull_diff_1k.jpg": "0fc6ae7bab8fb36aa3ae58bd5dc0d794854370b3be3ed72eb25c52f801877d00",
+        "ship_pinnace/1k/textures/ship_pinnace_hull_nor_gl_1k.jpg": "0c303af6b5f28d0cd1d366e264cfbfb0021e4b297478e7f9948c0435ef7e2028",
+        "ship_pinnace/1k/textures/ship_pinnace_interior_arm_1k.jpg": "0bd7db3c15984cd3abb63e3aa185f4e07132bc30a8e96d64a8070d4cff50e6f9",
+        "ship_pinnace/1k/textures/ship_pinnace_interior_diff_1k.jpg": "82fcb97bf757f97ddba5a72e0ccee76a163a2f13e574b13f480d06bc1a8e8e57",
+        "ship_pinnace/1k/textures/ship_pinnace_interior_nor_gl_1k.jpg": "47b7da411c5936c755e935f20f6480af0dd9e8bc6c47d1b16464014e15d733d9",
+        "ship_pinnace/1k/textures/ship_pinnace_rigging_arm_1k.jpg": "86d7d6e3c8f2753db4fb22ad44cf52e361b858a4f3ad76c13435b8d385a2197e",
+        "ship_pinnace/1k/textures/ship_pinnace_rigging_diff_1k.jpg": "8964c211b0462bc0546ad175cd492718b3a4019a47ae2c23c82eb824272c032a",
+        "ship_pinnace/1k/textures/ship_pinnace_rigging_nor_gl_1k.jpg": "d6d895880d64043288771bfdf0db79511c2e5d4541fd60bc693a4464f826a763",
+        "ship_pinnace/1k/textures/ship_pinnace_sails_arm_1k.jpg": "625a1a3e82d20ddba3ad6a05c5a9223ad0f1ab7690b04f1acec9be526a63a1df",
+        "ship_pinnace/1k/textures/ship_pinnace_sails_diff_1k.jpg": "8aedb5c11ce8fec0ee9e2c369848e5fa3d41df299e1f886a25f0ae3b6587f5c0",
+        "ship_pinnace/1k/textures/ship_pinnace_sails_nor_gl_1k.jpg": "f27589c79ebb986e865e4492506e4ce6633c2896a721f980734f159c13fd00ef"
+      }
+    }
+  ]
+}

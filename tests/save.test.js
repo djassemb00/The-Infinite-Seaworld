@@ -1,0 +1,149 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  SAVE_SCHEMA,
+  SAVE_VERSION,
+  SAVE_KEY,
+  LEGACY_SAVE_KEY,
+  SaveStore,
+  createSaveDocument,
+  parseSaveDocument,
+} from '../src/world/SaveGame.js';
+
+const overworldPlayer = {
+  position: { x: 12, y: 18, z: 180 },
+  yaw: 0.4,
+  pitch: -0.2,
+  dungeonMode: false,
+  worldReturn: null,
+};
+
+function makeDocument(player = overworldPlayer) {
+  return createSaveDocument({
+    worldSeed: 'SEA-2026',
+    player,
+    discoveredSkyIslands: ['rare-flying-island-1', 'rare-flying-island-1'],
+    savedAt: '2026-12-18T12:00:00.000Z',
+  });
+}
+
+test('save documents round-trip without Three.js objects', () => {
+  const document = makeDocument();
+  assert.equal(document.schema, SAVE_SCHEMA);
+  assert.equal(document.version, SAVE_VERSION);
+  assert.equal(document.world.generatorVersion, 1);
+  assert.deepEqual(document.discoveredSkyIslands, ['rare-flying-island-1']);
+  assert.deepEqual(parseSaveDocument(JSON.stringify(document)), document);
+  assert.equal(Object.getPrototypeOf(document.player.position), Object.prototype);
+});
+
+test('save validation rejects malformed state and unsupported versions', () => {
+  const document = makeDocument();
+  assert.throws(() => parseSaveDocument('{not json'), /Invalid save JSON/);
+  assert.throws(() => parseSaveDocument(JSON.stringify({ ...document, version: 99 })), /version/);
+  const wrongGenerator = JSON.parse(JSON.stringify(document));
+  wrongGenerator.world.generatorVersion = 99;
+  assert.throws(() => parseSaveDocument(JSON.stringify(wrongGenerator)), /generator version/);
+  assert.throws(() => createSaveDocument({
+    worldSeed: 'SEA-2026',
+    player: { ...overworldPlayer, position: { x: NaN, y: 2, z: 3 } },
+  }), /finite number/);
+  assert.throws(() => createSaveDocument({
+    worldSeed: 'SEA-2026',
+    player: { ...overworldPlayer, dungeonMode: true, worldReturn: null },
+  }), /world return/);
+  assert.throws(() => createSaveDocument({
+    worldSeed: 'SEA-2026',
+    player: overworldPlayer,
+    dungeon: { collectedLoot: [''] },
+  }), /collectedLoot/);
+  assert.throws(() => createSaveDocument({
+    worldSeed: 'SEA-2026',
+    player: overworldPlayer,
+    dungeon: [],
+  }), /dungeon must be an object/);
+});
+
+test('SaveStore saves, loads, and clears versioned local state', () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+  const store = new SaveStore(storage);
+  assert.equal(store.load(), null);
+  const document = makeDocument();
+  store.save(document);
+  assert.deepEqual(store.load(), document);
+  store.clear();
+  assert.equal(store.load(), null);
+});
+
+test('dungeon snapshots retain the return position', () => {
+  const dungeonPlayer = {
+    position: { x: 10, y: 1.6, z: 10 },
+    yaw: 0,
+    pitch: -0.08,
+    dungeonMode: true,
+    worldReturn: {
+      position: { x: 4, y: 8, z: 20 },
+      yaw: 1.2,
+      pitch: -0.3,
+    },
+  };
+  const document = makeDocument(dungeonPlayer);
+  const restored = parseSaveDocument(JSON.stringify(document)).player;
+  assert.equal(restored.dungeonMode, true);
+  assert.deepEqual(restored.worldReturn.position, dungeonPlayer.worldReturn.position);
+});
+
+test('dungeon loot IDs round-trip and legacy saves migrate to the current version', () => {
+  const document = createSaveDocument({
+    worldSeed: 'SEA-2026',
+    player: overworldPlayer,
+    dungeon: { collectedLoot: ['loot-1', 'loot-1'] },
+    savedAt: '2026-12-18T12:00:00.000Z',
+  });
+  assert.deepEqual(document.dungeon, { collectedLoot: ['loot-1'] });
+  assert.deepEqual(parseSaveDocument(JSON.stringify(document)), document);
+
+  const legacy = { ...document, version: 1 };
+  delete legacy.dungeon;
+  const values = new Map([[LEGACY_SAVE_KEY, JSON.stringify(legacy)]]);
+  const storage = {
+    getItem: (key) => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+  const store = new SaveStore(storage);
+  const migrated = store.load();
+  assert.equal(migrated.version, SAVE_VERSION);
+  assert.deepEqual(migrated.dungeon, { collectedLoot: [] });
+  store.save({ ...migrated, dungeon: { collectedLoot: ['loot-1'] } });
+  assert.ok(values.has(SAVE_KEY));
+  store.clear();
+  assert.equal(values.size, 0);
+});
+
+test('save documents round-trip lamp switch states and reject malformed ones', () => {
+  const lamps = {
+    'village-building-1#lamp0': false,
+    'village-building-2#lamp1': true,
+  };
+  const document = createSaveDocument({
+    worldSeed: 'SEA-2026',
+    player: overworldPlayer,
+    lamps,
+    savedAt: '2026-12-18T12:00:00.000Z',
+  });
+  assert.deepEqual(document.lamps, lamps);
+  assert.deepEqual(parseSaveDocument(JSON.stringify(document)), document);
+  // Older saves without lamps normalize to an empty map.
+  const legacy = JSON.parse(JSON.stringify(document));
+  delete legacy.lamps;
+  assert.deepEqual(parseSaveDocument(JSON.stringify(legacy)).lamps, {});
+  const bad = JSON.parse(JSON.stringify(document));
+  bad.lamps = { 'village-building-1#lamp0': 'off' };
+  assert.throws(() => parseSaveDocument(JSON.stringify(bad)), /booleans/);
+});

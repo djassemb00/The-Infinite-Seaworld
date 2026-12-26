@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#061d2b" />
+    <meta name="description" content="نموذج أولي لعالم مائي محدود ثلاثي الأبعاد" />
+    <title>The Infinite Seaworld — نموذج أولي</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="world" aria-label="عالم مائي ثلاثي الأبعاد"></canvas>
+
+      <header class="topbar glass">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">≈</span>
+          <div>
+            <h1>The Infinite Seaworld</h1>
+            <p>نموذج أولي · عالم مائي محدود</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <form id="seed-form" class="seed-form">
+            <label for="seed-input">بذرة العالم</label>
+            <input id="seed-input" name="seed" maxlength="48" autocomplete="off" />
+            <button type="submit" class="button primary">توليد</button>
+          </form>
+          <button id="quality-button" class="button" type="button" title="تبديل جودة الرسم">الجودة: عالية</button>
+        </div>
+      </header>
+
+      <aside class="status-panel glass" aria-live="polite">
+        <div class="status-row"><span>الموقع</span><strong id="coordinates">0, 0</strong></div>
+        <div class="status-row"><span>الطبقة</span><strong id="layer">سطح الماء</strong></div>
+        <div class="status-row"><span>الارتفاع</span><strong id="altitude">0 م</strong></div>
+        <div class="status-row"><span>القطع المحمّلة</span><strong id="chunks">0</strong></div>
+        <div class="status-row"><span>الجزر المأهولة</span><strong id="inhabited-count">—</strong></div>
+        <div class="status-row"><span>مستوطنات قريبة</span><strong id="loaded-settlements">0</strong></div>
+      </aside>
+
+      <section class="discovery glass" id="discovery">
+        <span class="discovery-icon" aria-hidden="true">✦</span>
+        <div>
+          <strong>اكتشاف قادم</strong>
+          <p>ابحث بين 2,000 جزيرة طائرة في السجل الثابت.</p>
+        </div>
+      </section>
+
+      <div class="touch-controls" aria-label="أدوات التحكم باللمس">
+        <div id="joystick" class="joystick" aria-label="عصا الحركة">
+          <span id="joystick-knob" class="joystick-knob"></span>
+        </div>
+        <div class="vertical-buttons">
+          <button id="ascend-button" class="touch-button" type="button" aria-label="الصعود">↑</button>
+          <button id="descend-button" class="touch-button" type="button" aria-label="النزول">↓</button>
+          <button id="sprint-button" class="touch-button sprint-touch-button" type="button" aria-label="تسريع الحركة">»</button>
+          <button id="dungeon-button" class="touch-button dungeon-touch-button" type="button" aria-label="الدخول أو الخروج من الدنجون">E</button>
+          <button id="interact-button" class="touch-button interact-touch-button" type="button" aria-label="تفاعل: فتح الباب أو الجلوس">F</button>
+        </div>
+      </div>
+
+      <footer class="controls glass">
+        <div class="control-item"><kbd>W A S D</kbd><span>الحركة</span></div>
+        <div class="control-item"><kbd>Space</kbd><span>الصعود</span></div>
+        <div class="control-item"><kbd>C</kbd><span>النزول / الغطس</span></div>
+        <div class="control-item"><kbd>E</kbd><span>الدنجون / العودة</span></div>
+        <div class="control-item"><kbd>F</kbd><span>فتح الباب / الجلوس</span></div>
+        <div class="control-item"><kbd>Shift</kbd><span>تسريع</span></div>
+        <div class="control-item mouse-hint"><span class="mouse-icon" aria-hidden="true">↔</span><span>اسحب لتدوير الكاميرا</span></div>
+        <div class="save-actions">
+          <button id="map-button" class="button small" type="button" aria-controls="world-map" aria-expanded="false" title="فتح خريطة العالم (M)">الخريطة <kbd>M</kbd></button>
+          <button id="save-button" class="button small" type="button">حفظ</button>
+          <button id="load-button" class="button small" type="button">تحميل</button>
+        </div>
+        <span id="save-status" class="save-status" aria-live="polite"></span>
+        <button id="reset-button" class="button small" type="button">إعادة الموقع</button>
+      </footer>
+
+      <section id="world-map" class="world-map" role="dialog" aria-modal="true" aria-labelledby="world-map-title" hidden>
+        <div class="world-map-panel glass">
+          <header class="world-map-header">
+            <div>
+              <h2 id="world-map-title">خريطة العالم</h2>
+              <p>العالم المحدد · محاكاة satellite مولّدة محليًا · ليست صورًا حقيقية</p>
+            </div>
+            <button id="map-close" class="button small" type="button" aria-label="إغلاق الخريطة">إغلاق ×</button>
+          </header>
+          <div class="world-map-body">
+            <div class="world-map-canvas-wrap">
+              <canvas id="world-map-canvas" aria-label="خريطة تفاعلية للعالم والجزر وموقع اللاعب"></canvas>
+              <span id="map-gesture-hint" class="map-gesture-hint">اسحب للتحريك · عجلة الفأرة للتكبير</span>
+            </div>
+            <aside class="world-map-sidebar">
+              <div class="map-status"><span>موقع اللاعب</span><strong id="map-coordinates" dir="ltr">0, 0</strong></div>
+              <div class="map-actions map-view-actions">
+                <button id="map-globe" class="button small" type="button" aria-pressed="false">كرة أرضية 3D</button>
+              </div>
+              <div class="map-actions">
+                <button id="map-world" class="button small" type="button">العالم كله</button>
+                <button id="map-player" class="button small" type="button">موقعي</button>
+              </div>
+              <div class="map-zoom-actions" aria-label="تكبير الخريطة">
+                <button id="map-zoom-out" class="button small" type="button" aria-label="تصغير">−</button>
+                <span id="map-scale">—</span>
+                <button id="map-zoom-in" class="button small" type="button" aria-label="تكبير">+</button>
+              </div>
+              <div class="map-legend" aria-label="مفتاح الخريطة">
+                <span><i id="map-legend-land" class="map-dot land"></i><span id="map-legend-land-label">الجزر الأرضية</span></span>
+                <span><i id="map-legend-flying" class="map-dot flying"></i><span id="map-legend-flying-label">الجزر الطائرة</span></span>
+                <span><i class="map-dot settlement-village"></i>قرية مأهولة</span>
+                <span><i class="map-dot settlement-city"></i>مدينة مأهولة</span>
+                <span><i class="map-dot discovered"></i>جزر مكتشفة</span>
+                <span><i class="map-dot player"></i>اللاعب</span>
+              </div>
+              <p class="map-visible"><span id="map-visible-label">جزر في الإطار</span>: <strong id="map-visible-count">0</strong></p>
+              <p class="map-visible map-inhabited-visible"><span>مأهولة في الإطار</span>: <strong id="map-inhabited-count">0</strong></p>
+              <p id="map-mode" class="map-mode">العالم كله: الجزر العملاقة فقط</p>
+              <p class="map-help">قرّب تدريجيًا لعرض الكبيرة ثم كل الجزر والقرى.<br>‏M للفتح/الإغلاق · Esc للإغلاق</p>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <div id="loading" class="loading glass">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>جارٍ تشكيل البحر والجزر…</span>
+      </div>
+      <div id="error" class="error glass" hidden></div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

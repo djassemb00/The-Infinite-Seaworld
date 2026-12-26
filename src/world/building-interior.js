@@ -1,0 +1,3148 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildingContains, buildingCorners, localToWorld } from './building-geometry.js';
+import { hash32, seededRandom } from './random.js';
+
+/** Shared architectural dimensions for the enterable building shell. */
+export const INTERIOR_WALL_THICKNESS = 0.18;
+export const INTERIOR_FLOOR_HEIGHT = 0.25;
+export const INTERIOR_PLAYER_RADIUS = 0.14;
+export const INTERIOR_PLAYER_HEIGHT = 1.4;
+
+export function courtyardDimensions(building) {
+  // Keep substantial side/end wings, but leave a usable open court rather than
+  // the old 36% strip that was mostly too small for furniture and movement.
+  const openingWidth = Math.max(0.2, Math.min(
+    building.width - 0.36,
+    Math.max(1.1, building.width * 0.58),
+  ));
+  const openingDepth = Math.max(0.2, Math.min(
+    building.depth - 0.36,
+    Math.max(1.1, building.depth * 0.60),
+  ));
+  return {
+    openingWidth,
+    openingDepth,
+    sideWidth: (building.width - openingWidth) / 2,
+    endDepth: (building.depth - openingDepth) / 2,
+  };
+}
+
+export function worldToBuildingLocal(building, x, z) {
+  const dx = x - building.position.x;
+  const dz = z - building.position.z;
+  const cosine = Math.cos(building.rotation || 0);
+  const sine = Math.sin(building.rotation || 0);
+  return {
+    x: dx * cosine - dz * sine,
+    z: dx * sine + dz * cosine,
+  };
+}
+
+export function getDoorSpec(building) {
+  const lighthouse = building.variant === 'lighthouse';
+  const radius = lighthouse ? Math.min(building.width, building.depth) * 0.42 : 0;
+  const width = Math.min(1.05, Math.max(0.58, Math.min(building.width, building.depth) * 0.32));
+  const height = Math.max(0.5, Math.min(2.15, building.height - INTERIOR_FLOOR_HEIGHT - 0.12));
+  const maxOffset = Math.max(0, building.width / 2 - width / 2 - 0.16);
+  const requestedX = building.type === 'courtyard' || lighthouse ? 0 : (building.doorOffset || 0);
+  return {
+    x: Math.max(-maxOffset, Math.min(maxOffset, requestedX)),
+    z: lighthouse ? radius : building.depth / 2,
+    width,
+    height,
+    radius,
+  };
+}
+
+export function createLighthouseWallGeometry(building, inner = false) {
+  const door = getDoorSpec(building);
+  const thickness = INTERIOR_WALL_THICKNESS;
+  const radius = Math.max(0.12, door.radius - (inner ? thickness : 0));
+  const topRadius = radius * 0.82;
+  const halfAngle = Math.min(0.85, door.width / Math.max(0.2, door.radius * 2));
+  const lowerHeight = Math.min(INTERIOR_FLOOR_HEIGHT + door.height, building.height);
+  const upperHeight = Math.max(0, building.height - lowerHeight);
+  const radiusAtDoor = radius + (topRadius - radius) * (lowerHeight / Math.max(0.01, building.height));
+  const lower = new THREE.CylinderGeometry(
+    radiusAtDoor,
+    radius,
+    lowerHeight,
+    24,
+    1,
+    true,
+    halfAngle,
+    Math.PI * 2 - halfAngle * 2,
+  );
+  // Callers place this geometry at y = building.height / 2. Keep the
+  // authored cylinder centred around that origin instead of translating it
+  // twice and covering the lantern above the tower.
+  lower.translate(0, lowerHeight / 2 - building.height / 2, 0);
+  if (upperHeight < 0.001) return lower;
+  // Keep the shaft open at the floor transition. The interior ceiling is
+  // added separately at the top of the room; a cap here would create a
+  // misleading solid disk halfway up the lighthouse.
+  const upper = new THREE.CylinderGeometry(
+    topRadius,
+    radiusAtDoor,
+    upperHeight,
+    24,
+    1,
+    true,
+  );
+  upper.translate(0, lowerHeight + upperHeight / 2 - building.height / 2, 0);
+  const geometry = mergeGeometries([lower, upper], false);
+  lower.dispose();
+  upper.dispose();
+  if (!geometry) throw new Error('Could not create lighthouse wall geometry');
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function rect(x, z, w, d, minY, maxY, kind = 'wall') {
+  return { x, z, w, d, minY, maxY, kind };
+}
+
+function wallThickness(building) {
+  return Math.min(INTERIOR_WALL_THICKNESS, building.width * 0.12, building.depth * 0.12);
+}
+
+const interiorWallCache = new WeakMap();
+
+/** Warm-tinted clone of a facade wall material for interior shell faces. */
+export function getInteriorWallMaterial(baseMaterial) {
+  if (!baseMaterial) return baseMaterial;
+  let material = interiorWallCache.get(baseMaterial);
+  if (!material) {
+    material = baseMaterial.clone();
+    material.color = baseMaterial.color.clone().multiply(new THREE.Color(1.0, 0.9, 0.74));
+    interiorWallCache.set(baseMaterial, material);
+  }
+  return material;
+}
+
+let emberMaterial = null;
+/** Glowing coals for fireplaces; one shared material keeps merged buckets few. */
+const canvasMaterialCache = new Map();
+/** Muted canvas paints for seeded wall pictures (shared, bake-friendly). */
+function canvasMaterial(color) {
+  let material = canvasMaterialCache.get(color);
+  if (!material) {
+    material = new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0 });
+    canvasMaterialCache.set(color, material);
+  }
+  return material;
+}
+
+function getEmberMaterial() {
+  if (!emberMaterial) {
+    emberMaterial = new THREE.MeshStandardMaterial({
+      color: 0x351708,
+      emissive: 0xff6a1a,
+      emissiveIntensity: 1.7,
+      roughness: 1,
+    });
+  }
+  return emberMaterial;
+}
+
+function storyCount(building) {
+  return Math.max(1, Math.floor(building.floors || Math.max(1, Math.round(building.height / 2.8))));
+}
+
+/**
+ * Window openings are shared by the shell and the decorative window kit. A
+ * window is a real hole in the render wall, but a solid glass collider; only
+ * the front door is a traversable opening.
+ */
+/**
+ * Wall intervals covered by attached massing (annex wings, front bay,
+ * corner turrets), derived with the same formulas the kit builds from.
+ * An original main-wall window falling inside one of these intervals is
+ * buried by the attached volume: half of it would show beside the annex
+ * front wall and its casement would clip the annex wall. Such windows are
+ * dropped from the main shell; annexes provide their own junction window
+ * (and shell windows), bays and turrets carry their own openings.
+ */
+function massingWallFootprints(building) {
+  const massing = building.massing;
+  if (!massing) return [];
+  const { width: W, depth: D, height: H } = building;
+  if (!Number.isFinite(W) || !Number.isFinite(D) || !Number.isFinite(H)) return [];
+  const out = [];
+  if (massing.kind === 'side-annex' || massing.kind === 'rear-annex') {
+    const side = massing.side || 1;
+    const h = Math.min(Math.max(H * 0.62, 2.25), Math.max(2.25, H - 0.9));
+    if (massing.kind === 'side-annex') {
+      const w = massing.extension || 1.6;
+      const d = Math.min(Math.max(D * 0.55, 2.0), D * 0.72);
+      const cz = -D / 2 + d / 2;
+      out.push({ side: side > 0 ? 'right' : 'left', lo: cz - d / 2, hi: cz + d / 2, top: h });
+    } else {
+      const d = massing.extension || 1.6;
+      const w = Math.min(Math.max(W * 0.66, 2.4), W * 0.86);
+      const cx = Math.max(-W / 2 + w / 2 - 0.1, Math.min(W / 2 - w / 2 + 0.1, side * W * 0.1));
+      out.push({ side: 'back', lo: cx - w / 2, hi: cx + w / 2, top: h });
+    }
+  } else if (massing.kind === 'bay-front') {
+    const side = massing.side || 1;
+    const bayW = Math.min(Math.max(W * 0.36, 1.6), 2.7);
+    const bayH = Math.min(Math.max(H * 0.58, 2.2), Math.max(2.2, H - 0.5));
+    const cx = side * (W / 2 - bayW / 2 - 0.3);
+    out.push({ side: 'front', lo: cx - bayW / 2, hi: cx + bayW / 2, top: bayH });
+  } else if (massing.kind === 'turret') {
+    const tr = Math.min(Math.max(Math.min(W, D) * 0.105, 0.5), 0.8);
+    const chord = Math.sqrt(Math.max(0, (tr * 1.08) ** 2 - (tr * 0.38) ** 2));
+    for (const side of massing.corners || []) {
+      const cx = side * (W / 2 - tr * 0.38);
+      const cz = D / 2 - tr * 0.38;
+      out.push({ side: 'front', lo: cx - chord, hi: cx + chord, top: H + 2 });
+      out.push({ side: side > 0 ? 'right' : 'left', lo: cz - chord, hi: cz + chord, top: H + 2 });
+    }
+  }
+  return out;
+}
+
+export function getWindowSpecs(building) {
+  if (building.type === 'courtyard' || building.variant === 'lighthouse') return [];
+  const thickness = wallThickness(building);
+  const halfW = building.width / 2;
+  const halfD = building.depth / 2;
+  const door = getDoorSpec(building);
+  const stories = storyCount(building);
+  const storyHeight = building.height / stories;
+  // Vertical, human-scaled openings read as architecture rather than the
+  // tiny square holes of a toy block. Small island plots still shrink the
+  // opening so the existing wall and entrance clearances remain intact.
+  const windowHeight = Math.max(0.60, Math.min(1.35, storyHeight * 0.42));
+  const windowWidth = Math.max(0.46, Math.min(1.15, building.width * 0.25));
+  const specs = [];
+  const add = (side, along, centerY) => {
+    const minY = Math.max(0.28, centerY - windowHeight / 2);
+    const maxY = Math.min(building.height - 0.16, centerY + windowHeight / 2);
+    if (maxY - minY < 0.22) return;
+    const spec = {
+      side,
+      along,
+      centerY: (minY + maxY) / 2,
+      alongWidth: windowWidth,
+      height: maxY - minY,
+      minY,
+      maxY,
+    };
+    if (side === 'front' || side === 'back') {
+      spec.x = along;
+      spec.z = side === 'front' ? halfD - thickness / 2 : -halfD + thickness / 2;
+      spec.w = windowWidth;
+      spec.d = thickness;
+    } else {
+      spec.x = side === 'right' ? halfW - thickness / 2 : -halfW + thickness / 2;
+      spec.z = along;
+      spec.w = thickness;
+      spec.d = windowWidth;
+    }
+    specs.push(spec);
+  };
+  const fits = (along, width, start, end) => along - width / 2 >= start + 0.12
+    && along + width / 2 <= end - 0.12;
+  const overlaps = (a, b, aWidth, bWidth, margin = 0.12) => (
+    Math.abs(a - b) < (aWidth + bWidth) / 2 + margin
+  );
+
+  for (let story = 0; story < stories; story += 1) {
+    const centerY = story * storyHeight + storyHeight * 0.58;
+    const frontCandidates = story === 0
+      ? [
+          door.x - door.width / 2 - windowWidth / 2 - 0.18,
+          door.x + door.width / 2 + windowWidth / 2 + 0.18,
+        ]
+      : (building.width >= 3.35 ? [-building.width * 0.25, building.width * 0.25] : [0]);
+    const front = frontCandidates.filter((along) => (
+      fits(along, windowWidth, -halfW, halfW)
+      && (story > 0 || !overlaps(along, door.x, windowWidth, door.width))
+    ));
+    const selectedFront = front.slice(0, 2);
+    for (const along of selectedFront) add('front', along, centerY);
+
+    const sideAlong = building.depth >= 3.6 && story % 2 === 1 ? building.depth * 0.20 : 0;
+    if (fits(sideAlong, windowWidth, -halfD, halfD)) {
+      add('left', sideAlong, centerY);
+      add('right', sideAlong, centerY);
+    }
+    const backAlong = building.width >= 3.4 ? building.width * 0.22 : 0;
+    if (fits(backAlong, windowWidth, -halfW, halfW)) add('back', backAlong, centerY);
+  }
+  const footprints = massingWallFootprints(building);
+  if (!footprints.length) return specs;
+  return specs.filter((spec) => !footprints.some((footprint) => footprint.side === spec.side
+    && spec.minY < footprint.top
+    && spec.along - spec.alongWidth / 2 < footprint.hi
+    && spec.along + spec.alongWidth / 2 > footprint.lo));
+}
+
+/**
+ * Subtract rectangular openings from a wall using horizontal strips. This
+ * handles doors and windows on different floors without overlapping boxes.
+ */
+function subtractWallOpenings(start, end, openings, height, makeRect) {
+  const yCuts = [0, height];
+  for (const opening of openings) {
+    yCuts.push(Math.max(0, Math.min(height, opening.minY)));
+    yCuts.push(Math.max(0, Math.min(height, opening.maxY)));
+  }
+  const uniqueY = [...new Set(yCuts.map((value) => Number(value.toFixed(5))))].sort((a, b) => a - b);
+  const result = [];
+  for (let yIndex = 0; yIndex < uniqueY.length - 1; yIndex += 1) {
+    const minY = uniqueY[yIndex];
+    const maxY = uniqueY[yIndex + 1];
+    if (maxY - minY < 0.005) continue;
+    const midY = (minY + maxY) / 2;
+    const active = openings.filter((opening) => opening.minY <= midY && opening.maxY >= midY);
+    const alongCuts = [start, end];
+    for (const opening of active) {
+      alongCuts.push(Math.max(start, opening.along - opening.alongWidth / 2));
+      alongCuts.push(Math.min(end, opening.along + opening.alongWidth / 2));
+    }
+    const uniqueAlong = [...new Set(alongCuts.map((value) => Number(value.toFixed(5))))].sort((a, b) => a - b);
+    let runStart = null;
+    const emit = (from, to) => {
+      if (to - from < 0.005) return;
+      const part = makeRect(from, to, minY, maxY);
+      if (part) result.push(part);
+    };
+    for (let index = 0; index < uniqueAlong.length - 1; index += 1) {
+      const from = uniqueAlong[index];
+      const to = uniqueAlong[index + 1];
+      const mid = (from + to) / 2;
+      const covered = active.some((opening) => (
+        mid > opening.along - opening.alongWidth / 2 && mid < opening.along + opening.alongWidth / 2
+      ));
+      if (!covered && runStart === null) runStart = from;
+      if (covered && runStart !== null) {
+        emit(runStart, from);
+        runStart = null;
+      }
+    }
+    if (runStart !== null) emit(runStart, end);
+  }
+  return result;
+}
+
+/** Thin structural wall rectangles with real door and window openings. */
+export function getWallRects(building) {
+  if (building.variant === 'lighthouse') return [];
+  if (building.type === 'courtyard') return getCourtyardWallRects(building);
+  const thickness = wallThickness(building);
+  const halfW = building.width / 2;
+  const halfD = building.depth / 2;
+  const height = building.height;
+  const door = getDoorSpec(building);
+  const windows = getWindowSpecs(building);
+  const doorOpening = {
+    along: door.x,
+    alongWidth: door.width,
+    minY: 0,
+    maxY: INTERIOR_FLOOR_HEIGHT + door.height,
+  };
+  const walls = [];
+  const frontOpenings = [doorOpening, ...windows.filter((spec) => spec.side === 'front')];
+  const backOpenings = windows.filter((spec) => spec.side === 'back');
+  const leftOpenings = windows.filter((spec) => spec.side === 'left');
+  const rightOpenings = windows.filter((spec) => spec.side === 'right');
+  // Annex junction: carve the connecting doorway (and its side window)
+  // into the shared main wall so the annex room is reachable from inside.
+  const annexSpec = getAnnexSpec(building);
+  if (annexSpec) {
+    const junctionOpenings = [annexSpec.junction.door,
+      ...(annexSpec.junction.window && !annexSpec.junction.windowAdopted ? [annexSpec.junction.window] : [])];
+    if (annexSpec.junction.wall === 'left') leftOpenings.push(...junctionOpenings);
+    else if (annexSpec.junction.wall === 'right') rightOpenings.push(...junctionOpenings);
+    else backOpenings.push(...junctionOpenings);
+  }
+  walls.push(...subtractWallOpenings(-halfW, halfW, frontOpenings, height, (from, to, minY, maxY) => (
+    rect((from + to) / 2, halfD - thickness / 2, to - from, thickness, minY, maxY)
+  )));
+  walls.push(...subtractWallOpenings(-halfW, halfW, backOpenings, height, (from, to, minY, maxY) => (
+    rect((from + to) / 2, -halfD + thickness / 2, to - from, thickness, minY, maxY)
+  )));
+  walls.push(...subtractWallOpenings(-halfD, halfD, leftOpenings, height, (from, to, minY, maxY) => (
+    rect(-halfW + thickness / 2, (from + to) / 2, thickness, to - from, minY, maxY)
+  )));
+  walls.push(...subtractWallOpenings(-halfD, halfD, rightOpenings, height, (from, to, minY, maxY) => (
+    rect(halfW - thickness / 2, (from + to) / 2, thickness, to - from, minY, maxY)
+  )));
+  return walls;
+}
+
+/** Window glass is rendered through the openings but remains solid to players. */
+export function getCollisionRects(building) {
+  if (building.variant === 'lighthouse') return [];
+  const walls = building.type === 'courtyard' ? getCourtyardWallRects(building) : getWallRects(building);
+  // Foundations extend below the blueprint base. Keep structural walls solid
+  // below that base too, while leaving the door opening itself traversable.
+  const structuralWalls = walls.map((wall) => wall.minY <= 0 ? { ...wall, minY: -20 } : wall);
+  if (building.type === 'courtyard') return structuralWalls;
+  const annex = getAnnexSpec(building);
+  const annexRects = annex ? [
+    ...getAnnexWallRects(building).map((wall) => (wall.minY <= 0 ? { ...wall, minY: -20 } : wall)),
+    ...annex.windows,
+    ...(annex.junction.windowRect ? [annex.junction.windowRect] : []),
+  ] : [];
+  const rects = [
+    ...structuralWalls,
+    ...getWindowSpecs(building).map((spec) => rect(spec.x, spec.z, spec.w, spec.d, spec.minY, spec.maxY, 'window')),
+    ...getPartitionRects(building),
+    ...annexRects,
+  ];
+  if (building.gtaInterior) {
+    // GTA-style separate interior: the facade doorway is dressed with a
+    // closed door panel and stays solid; entering happens through the
+    // door transition trigger, not by walking through the shell.
+    const door = getDoorSpec(building);
+    rects.push(rect(door.x, door.z, door.width + 0.1, wallThickness(building) + 0.12,
+      -20, INTERIOR_FLOOR_HEIGHT + door.height, 'door'));
+  }
+  return rects;
+}
+
+export function getInteriorCeilingHeight(building) {
+  // Two-story GTA rooms span both floors: the ceiling plane belongs to
+  // the upper room (the ground floor ceiling is the upper slab soffit).
+  if (building.gtaInterior === null && building.floors >= 2) {
+    return Math.max(2.8, building.height - 0.25);
+  }
+  const storyHeight = building.height / storyCount(building);
+  return Math.max(1.2, Math.min(3.05, storyHeight - 0.14));
+}
+
+export const INTERIOR_STAIR_RISE = 2.55;
+export const INTERIOR_UPPER_FLOOR_Y = INTERIOR_FLOOR_HEIGHT + INTERIOR_STAIR_RISE;
+const UPPER_SLAB_THICKNESS = 0.18;
+
+/**
+ * Layout of the internal stair + upper floor for two-story GTA rooms
+ * (pseudo buildings carry `gtaInterior: null` and `floors >= 2`). The
+ * flight hugs one side wall in the entry hall and rises to a slab over
+ * the back room; the partition wall sits under the slab edge so the
+ * flight never crosses it. Returns null for single-story rooms.
+ */
+export function getInteriorStairSpec(building) {
+  if (building.gtaInterior !== null || !building.floors || building.floors < 2) return null;
+  if (building.type === 'courtyard' || building.variant === 'lighthouse' || building.variant === 'observatory') return null;
+  const thickness = wallThickness(building);
+  const floorW = Math.max(0.2, building.width - thickness * 2);
+  const floorD = Math.max(0.2, building.depth - thickness * 2);
+  const annex = getAnnexSpec(building);
+  const side = annex && annex.side === 'left' ? 1 : -1;
+  const stairWidth = 1.7;
+  const steps = 11;
+  const tread = 0.26;
+  const run = steps * tread;
+  const zBottom = floorD / 2 - 0.45;
+  const slabEdgeZ = zBottom - (steps - 1) * tread;
+  if (slabEdgeZ < -floorD / 2 + 2.2) return null;
+  const edgeX = side * floorW / 2;
+  const innerX = edgeX - side * stairWidth;
+  return {
+    side,
+    width: stairWidth,
+    steps,
+    tread,
+    run,
+    rise: INTERIOR_STAIR_RISE,
+    floorW,
+    floorD,
+    zBottom,
+    slabEdgeZ,
+    minX: Math.min(edgeX, innerX),
+    maxX: Math.max(edgeX, innerX),
+    centerX: (edgeX + innerX) / 2,
+    openX: innerX,
+    upperY: INTERIOR_UPPER_FLOOR_Y,
+    soffitY: INTERIOR_UPPER_FLOOR_Y - UPPER_SLAB_THICKNESS,
+  };
+}
+
+export function getInteriorGroundCeilingHeight(building) {
+  return getInteriorStairSpec(building)
+    ? INTERIOR_UPPER_FLOOR_Y - UPPER_SLAB_THICKNESS
+    : getInteriorCeilingHeight(building);
+}
+
+/**
+ * Floor surface height (building-local) under a point, given the player's
+ * current eye height. Candidates (ground, stair tread slope, upper slab)
+ * only count when their eye height is reachable from below within a step
+ * allowance, so walking under the slab stays on the ground floor while
+ * climbing the flight follows the slope continuously.
+ */
+export function getInteriorFloorSurfaceAt(building, localPoint, eyeRelY) {
+  const stair = getInteriorStairSpec(building);
+  if (!stair) return INTERIOR_FLOOR_HEIGHT;
+  let best = INTERIOR_FLOOR_HEIGHT;
+  const consider = (surface) => {
+    if (surface + INTERIOR_PLAYER_HEIGHT <= eyeRelY + 0.55 && surface > best) best = surface;
+  };
+  if (localPoint.x >= stair.minX && localPoint.x <= stair.maxX
+    && localPoint.z <= stair.zBottom && localPoint.z >= stair.slabEdgeZ) {
+    const t = Math.max(0, Math.min(1, (stair.zBottom - localPoint.z) / stair.run));
+    consider(INTERIOR_FLOOR_HEIGHT + stair.rise * t);
+  }
+  if (localPoint.z <= stair.slabEdgeZ) consider(stair.upperY);
+  return best;
+}
+
+/**
+ * Vertical circulation for the walk-in embedded buildings. The spiral in
+ * the lighthouse climbs around a central column to a keeper's deck under
+ * the lantern; the observatory deck is a raised rear gallery reached by
+ * a short flight; the courtyard gallery is a rear balcony over the court
+ * reached by a straight flight along its own strip.
+ */
+export function getLighthouseStairSpec(building) {
+  if (!building || building.variant !== 'lighthouse' || building.gtaInterior) return null;
+  if (!building.height || building.height < 5) return null;
+  const door = getDoorSpec(building);
+  const innerR = Math.max(0.8, door.radius - wallThickness(building) - 0.05);
+  const groundY = INTERIOR_FLOOR_HEIGHT;
+  const deckY = building.height - 2.75;
+  const riseTotal = deckY - groundY;
+  if (riseTotal < 1.8 || innerR < 1.2) return null;
+  const rMid = Math.max(0.5, innerR * 0.55);
+  const stepsPerTurn = Math.max(12, Math.round((Math.PI * 2 * rMid) / 0.55));
+  const risePerTurn = 2.9;
+  const totalSteps = Math.ceil((riseTotal / risePerTurn) * stepsPerTurn);
+  const anglePerStep = (Math.PI * 2) / stepsPerTurn;
+  return {
+    innerR, groundY, deckY, riseTotal, stepsPerTurn, risePerTurn, totalSteps,
+    anglePerStep, riser: riseTotal / totalSteps, rMid,
+    startAngle: Math.PI,
+    arrivalAngle: Math.PI + totalSteps * anglePerStep,
+    columnR: 0.16,
+  };
+}
+
+export function getObservatoryDeckSpec(building) {
+  if (!building || building.variant !== 'observatory' || building.gtaInterior) return null;
+  const thickness = wallThickness(building);
+  const innerR = Math.max(0.8, Math.min(building.width, building.depth) / 2 - thickness - 0.05);
+  if (innerR < 2.4) return null;
+  const groundY = INTERIOR_FLOOR_HEIGHT;
+  const deckY = groundY + 1.15;
+  const chordZ = -innerR + 1.5;
+  const steps = 6;
+  const tread = 0.3;
+  return {
+    innerR, groundY, deckY, chordZ, steps, tread,
+    riser: (deckY - groundY) / steps,
+    stairMinX: 0.05, stairMaxX: 1.05,
+    stairFrontZ: chordZ + steps * tread,
+  };
+}
+
+export function getCourtyardGallerySpec(building) {
+  if (!building || building.type !== 'courtyard' || building.gtaInterior) return null;
+  const { openingWidth: ow, openingDepth: od } = courtyardDimensions(building);
+  if (ow < 3.0 || od < 2.9) return null;
+  const stripDepth = 1.15;
+  const run = od - 1.4;
+  const steps = Math.max(6, Math.min(9, Math.floor(run / 0.24)));
+  const riser = 0.28;
+  return {
+    ow, od, stripDepth, steps, tread: run / steps, riser, run,
+    groundY: INTERIOR_FLOOR_HEIGHT,
+    galleryY: INTERIOR_FLOOR_HEIGHT + steps * riser,
+    stairMinX: -ow / 2 - 0.02, stairMaxX: -ow / 2 + 1.0,
+    stairFrontZ: od / 2 - 0.25,
+    stripMinZ: -od / 2 - 0.05, stripMaxZ: -od / 2 + stripDepth,
+    stripCenterZ: -od / 2 + stripDepth / 2,
+  };
+}
+
+/** Best reachable upper surface (building-local) at a point, or null. */
+function embeddedUpperSurfaceAt(building, point, eyeRelY) {
+  let best = null;
+  const consider = (surface) => {
+    if (surface + INTERIOR_PLAYER_HEIGHT <= eyeRelY + 0.55 && (best === null || surface > best)) best = surface;
+  };
+  const lighthouse = getLighthouseStairSpec(building);
+  if (lighthouse) {
+    const r = Math.hypot(point.x, point.z);
+    if (r <= lighthouse.innerR + 0.05) {
+      consider(lighthouse.deckY);
+      if (r >= 0.35) {
+        const prog = (((Math.atan2(point.x, point.z) - lighthouse.startAngle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const turns = Math.ceil(lighthouse.totalSteps / lighthouse.stepsPerTurn);
+        for (let k = 0; k <= turns; k += 1) {
+          const surface = lighthouse.groundY
+            + (k * lighthouse.stepsPerTurn + prog / lighthouse.anglePerStep) * lighthouse.riser;
+          if (surface < lighthouse.deckY - 0.01) consider(surface);
+        }
+      }
+    }
+    return best;
+  }
+  const observatory = getObservatoryDeckSpec(building);
+  if (observatory) {
+    const r = Math.hypot(point.x, point.z);
+    if (r <= observatory.innerR + 0.05 && point.z <= observatory.chordZ) consider(observatory.deckY);
+    if (point.x >= observatory.stairMinX && point.x <= observatory.stairMaxX
+      && point.z >= observatory.chordZ && point.z <= observatory.stairFrontZ) {
+      const t = (observatory.stairFrontZ - point.z) / (observatory.steps * observatory.tread);
+      consider(observatory.groundY + (observatory.deckY - observatory.groundY) * Math.max(0, Math.min(1, t)));
+    }
+    return best;
+  }
+  const gallery = getCourtyardGallerySpec(building);
+  if (gallery) {
+    if (point.x >= -gallery.ow / 2 - 0.05 && point.x <= gallery.ow / 2 + 0.05
+      && point.z >= gallery.stripMinZ && point.z <= gallery.stripMaxZ) {
+      consider(gallery.galleryY);
+    }
+    if (point.x >= gallery.stairMinX && point.x <= gallery.stairMaxX
+      && point.z >= gallery.stripMinZ && point.z <= gallery.stairFrontZ) {
+      const t = Math.max(0, Math.min(1, (gallery.stairFrontZ - point.z) / gallery.run));
+      consider(gallery.groundY + (gallery.galleryY - gallery.groundY) * t);
+    }
+    return best;
+  }
+  return null;
+}
+
+export function getHorizontalCollisionRects(building) {
+  if (building.variant === 'lighthouse' || building.type === 'courtyard') return [];
+  const thickness = wallThickness(building);
+  const floorW = Math.max(0.2, building.width - thickness * 2);
+  const floorD = Math.max(0.2, building.depth - thickness * 2);
+  const ceilingY = getInteriorCeilingHeight(building);
+  const roofHeight = building.type === 'dome'
+    ? Math.max(0.25, (building.domeRadius || Math.min(building.width, building.depth) * 0.3) * 0.8)
+    : Math.max(0.16, building.roofHeight || 0.16);
+  return [
+    rect(0, 0, floorW, floorD, ceilingY - 0.05, ceilingY + 0.05, 'ceiling'),
+    rect(0, 0, building.width, building.depth, building.height, building.height + roofHeight, 'roof'),
+  ];
+}
+
+const ANNEX_WINDOW_MIN_Y = INTERIOR_FLOOR_HEIGHT + 0.72;
+const ANNEX_WINDOW_MAX_Y = ANNEX_WINDOW_MIN_Y + 0.95;
+const annexSpecCache = new WeakMap();
+
+/**
+ * Geometry of a massing annex wing (side/rear) as an enterable room: its
+ * shell walls with window openings, the junction doorway + window carved
+ * into the main wall, and the clear interior bounds. The kit builds the
+ * exterior from these rects, the interior pass floors/ceilings/furnishes
+ * the room, and collision uses the same rects, so the wing the player
+ * sees from the street is the room they can walk into from the main room.
+ * Dimensions mirror the kit massing formulas exactly (single source here).
+ */
+function computeAnnexSpec(building) {
+  const massing = building.massing;
+  if (!massing || (massing.kind !== 'side-annex' && massing.kind !== 'rear-annex')) return null;
+  if (!Number.isFinite(building.width) || !Number.isFinite(building.depth) || !Number.isFinite(building.height)) return null;
+  const W = building.width;
+  const D = building.depth;
+  const H = building.height;
+  const thickness = wallThickness(building);
+  const side = massing.side || 1;
+  const h = Math.min(Math.max(H * 0.62, 2.25), Math.max(2.25, H - 0.9));
+  let cx; let cz; let w; let d; let junctionWall;
+  if (massing.kind === 'side-annex') {
+    w = massing.extension || 1.6;
+    d = Math.min(Math.max(D * 0.55, 2.0), D * 0.72);
+    cx = side * (W / 2 + w / 2 - 0.06);
+    cz = -D / 2 + d / 2;
+    junctionWall = side > 0 ? 'right' : 'left';
+  } else {
+    d = massing.extension || 1.6;
+    w = Math.min(Math.max(W * 0.66, 2.4), W * 0.86);
+    cx = Math.max(-W / 2 + w / 2 - 0.1, Math.min(W / 2 - w / 2 + 0.1, side * W * 0.1));
+    cz = -(D / 2 + d / 2 - 0.06);
+    junctionWall = 'back';
+  }
+  const span = junctionWall === 'back' ? w : d;
+  const spanLo = junctionWall === 'back' ? cx - w / 2 : cz - d / 2;
+  const spanHi = junctionWall === 'back' ? cx + w / 2 : cz + d / 2;
+  const doorWidth = Math.min(0.85, Math.max(0.62, span * 0.3));
+  const winWidth = 0.6;
+  const edge = 0.18;
+  const pier = 0.18;
+  const wallWindows = getWindowSpecs(building).filter((spec) => spec.side === junctionWall);
+  const overlapsWindow = (along, width) => wallWindows.some((spec) => Math.abs(spec.along - along) < (spec.alongWidth + width) / 2 + 0.1
+    && spec.minY < ANNEX_WINDOW_MAX_Y && spec.maxY > ANNEX_WINDOW_MIN_Y);
+  // Prefer the doorway toward one end of the shared wall so a full window
+  // bay fits beside it: a centred door leaves too little pier on each side
+  // of a short annex span. Candidates are checked against the main wall's
+  // existing windows; if no new bay fits, an existing window centred inside
+  // the span serves as the junction window (already carved and glazed).
+  const loDoor = spanLo + edge + doorWidth / 2;
+  const hiDoor = spanHi - edge - doorWidth / 2;
+  const midDoor = (spanLo + spanHi) / 2;
+  const candidates = [
+    { door: loDoor, win: loDoor + doorWidth / 2 + pier + winWidth / 2 },
+    { door: hiDoor, win: hiDoor - doorWidth / 2 - pier - winWidth / 2 },
+    { door: midDoor, win: midDoor + doorWidth / 2 + pier + winWidth / 2 },
+    { door: midDoor, win: midDoor - doorWidth / 2 - pier - winWidth / 2 },
+  ];
+  let doorAlong = midDoor;
+  let winAlong = null;
+  for (const candidate of candidates) {
+    if (candidate.win < spanLo + edge + winWidth / 2 || candidate.win > spanHi - edge - winWidth / 2) continue;
+    if (overlapsWindow(candidate.door, doorWidth) || overlapsWindow(candidate.win, winWidth)) continue;
+    doorAlong = candidate.door;
+    winAlong = candidate.win;
+    break;
+  }
+  let junctionWindow = null;
+  let junctionWindowRect = null;
+  let windowAdopted = false;
+  if (winAlong !== null) {
+    junctionWindow = { along: winAlong, alongWidth: winWidth, minY: ANNEX_WINDOW_MIN_Y, maxY: ANNEX_WINDOW_MAX_Y };
+    junctionWindowRect = junctionWall === 'back'
+      ? rect(winAlong, -(D / 2 - thickness / 2), winWidth, thickness, ANNEX_WINDOW_MIN_Y, ANNEX_WINDOW_MAX_Y, 'window')
+      : rect(side * (W / 2 - thickness / 2), winAlong, thickness, winWidth, ANNEX_WINDOW_MIN_Y, ANNEX_WINDOW_MAX_Y, 'window');
+  } else {
+    // Adopt an existing window centred in the span, shifting the doorway
+    // to the far side of it when the centred door would crowd its pier.
+    for (const spec of wallWindows) {
+      if (spec.along < spanLo || spec.along > spanHi) continue;
+      const doorSpots = [midDoor,
+        spec.along - spec.alongWidth / 2 - pier - doorWidth / 2,
+        spec.along + spec.alongWidth / 2 + pier + doorWidth / 2];
+      const spot = doorSpots.find((along) => along - doorWidth / 2 >= spanLo + edge
+        && along + doorWidth / 2 <= spanHi - edge
+        && Math.abs(spec.along - along) >= (spec.alongWidth + doorWidth) / 2 + pier - 0.04
+        && !wallWindows.some((other) => other !== spec && Math.abs(other.along - along) < (other.alongWidth + doorWidth) / 2 + 0.1
+          && other.minY < ANNEX_WINDOW_MAX_Y && other.maxY > ANNEX_WINDOW_MIN_Y));
+      if (spot === undefined) continue;
+      doorAlong = spot;
+      windowAdopted = true;
+      junctionWindow = { along: spec.along, alongWidth: spec.alongWidth, minY: spec.minY, maxY: spec.maxY };
+      junctionWindowRect = rect(spec.x, spec.z, spec.w, spec.d, spec.minY, spec.maxY, 'window');
+      break;
+    }
+  }
+  const inner = massing.kind === 'side-annex' ? {
+    minX: side > 0 ? W / 2 - thickness : cx - w / 2 + thickness,
+    maxX: side > 0 ? cx + w / 2 - thickness : -W / 2 + thickness,
+    minZ: cz - d / 2 + thickness,
+    maxZ: cz + d / 2 - thickness,
+  } : {
+    minX: cx - w / 2 + thickness,
+    maxX: cx + w / 2 - thickness,
+    minZ: cz - d / 2 + thickness,
+    maxZ: -D / 2 + thickness,
+  };
+  const walls = [];
+  const windows = [];
+  const addWallWindow = (wallAxis, at, along, width) => {
+    if (wallAxis === 'z') windows.push(rect(at, along, thickness, width, ANNEX_WINDOW_MIN_Y, ANNEX_WINDOW_MAX_Y, 'window'));
+    else windows.push(rect(along, at, width, thickness, ANNEX_WINDOW_MIN_Y, ANNEX_WINDOW_MAX_Y, 'window'));
+  };
+  if (massing.kind === 'side-annex') {
+    const outerAt = cx + side * (w / 2 - thickness / 2);
+    const outerWindows = [-d * 0.26, d * 0.26].map((off) => ({ along: cz + off, width: 0.62 }));
+    walls.push({ axis: 'z', at: outerAt, from: cz - d / 2, to: cz + d / 2, windows: outerWindows });
+    for (const win of outerWindows) addWallWindow('z', outerAt, win.along, win.width);
+    const spanLo = side > 0 ? W / 2 - 0.06 : cx - w / 2 + thickness;
+    const spanHi = side > 0 ? cx + w / 2 - thickness : -W / 2 + 0.06;
+    const frontAt = cz + d / 2 - thickness / 2;
+    const rearAt = cz - d / 2 + thickness / 2;
+    const frontWindows = spanHi - spanLo >= 1.5 ? [{ along: (spanLo + spanHi) / 2, width: 0.66 }] : [];
+    walls.push({ axis: 'x', at: frontAt, from: spanLo, to: spanHi, windows: frontWindows });
+    walls.push({ axis: 'x', at: rearAt, from: spanLo, to: spanHi, windows: [] });
+    for (const win of frontWindows) addWallWindow('x', frontAt, win.along, win.width);
+  } else {
+    const rearAt = cz - d / 2 + thickness / 2;
+    const rearWindows = [-w * 0.26, w * 0.26].map((off) => ({ along: cx + off, width: 0.62 }));
+    walls.push({ axis: 'x', at: rearAt, from: cx - w / 2, to: cx + w / 2, windows: rearWindows });
+    for (const win of rearWindows) addWallWindow('x', rearAt, win.along, win.width);
+    const sideFrom = cz - d / 2 + thickness;
+    const sideTo = -D / 2 + 0.06;
+    const outerSideAt = cx + side * (w / 2 - thickness / 2);
+    const innerSideAt = cx - side * (w / 2 - thickness / 2);
+    const sideWindows = d >= 1.45 ? [{ along: (sideFrom + sideTo) / 2, width: 0.6 }] : [];
+    walls.push({ axis: 'z', at: outerSideAt, from: sideFrom, to: sideTo, windows: sideWindows });
+    walls.push({ axis: 'z', at: innerSideAt, from: sideFrom, to: sideTo, windows: [] });
+    for (const win of sideWindows) addWallWindow('z', outerSideAt, win.along, win.width);
+  }
+  return {
+    kind: massing.kind, side, cx, cz, w, d, h, thickness,
+    inner,
+    bounds: { minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 },
+    junction: {
+      wall: junctionWall,
+      door: { along: doorAlong, alongWidth: doorWidth, minY: 0, maxY: INTERIOR_FLOOR_HEIGHT + 2.0 },
+      window: junctionWindow,
+      windowRect: junctionWindowRect,
+      windowAdopted,
+    },
+    windows,
+    walls,
+  };
+}
+
+/** Memoized annex spec (player queries call this every frame). */
+export function getAnnexSpec(building) {
+  let spec = annexSpecCache.get(building);
+  if (spec === undefined) {
+    spec = computeAnnexSpec(building) || false;
+    annexSpecCache.set(building, spec);
+  }
+  return spec || null;
+}
+
+/** Annex shell wall rectangles with real window openings subtracted. */
+export function getAnnexWallRects(building) {
+  const spec = getAnnexSpec(building);
+  if (!spec) return [];
+  const walls = [];
+  for (const wall of spec.walls) {
+    const openings = wall.windows.map((win) => ({
+      along: win.along, alongWidth: win.width, minY: ANNEX_WINDOW_MIN_Y, maxY: ANNEX_WINDOW_MAX_Y,
+    }));
+    walls.push(...subtractWallOpenings(wall.from, wall.to, openings, spec.h, (from, to, minY, maxY) => (
+      wall.axis === 'z'
+        ? rect(wall.at, (from + to) / 2, spec.thickness, to - from, minY, maxY)
+        : rect((from + to) / 2, wall.at, to - from, spec.thickness, minY, maxY)
+    )));
+  }
+  return walls;
+}
+
+function annexFurnitureSpecs(building, spec) {
+  const { inner } = spec;
+  const innerW = inner.maxX - inner.minX;
+  const innerD = inner.maxZ - inner.minZ;
+  if (innerW < 0.9 || innerD < 0.9) return [];
+  const door = spec.junction.door;
+  const corridor = spec.kind === 'side-annex' ? {
+    minX: spec.side > 0 ? building.width / 2 : -building.width / 2 - 0.85,
+    maxX: spec.side > 0 ? building.width / 2 + 0.85 : -building.width / 2,
+    minZ: door.along - door.alongWidth / 2 - 0.15,
+    maxZ: door.along + door.alongWidth / 2 + 0.15,
+  } : {
+    minX: door.along - door.alongWidth / 2 - 0.15,
+    maxX: door.along + door.alongWidth / 2 + 0.15,
+    minZ: -building.depth / 2 - 0.85,
+    maxZ: -building.depth / 2,
+  };
+  const overlaps = (a, b) => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
+  const rectOf = (x, z, w, d) => ({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  const specs = [];
+  const alongZ = spec.kind === 'side-annex';
+  const longMin = alongZ ? inner.minZ : inner.minX;
+  const longMax = alongZ ? inner.maxZ : inner.maxX;
+  const bedLong = Math.min(1.95, Math.max(1.3, longMax - longMin - 0.85));
+  const bedShort = 0.92;
+  const bedW = alongZ ? bedShort : bedLong;
+  const bedD = alongZ ? bedLong : bedShort;
+  const crossOuter = alongZ ? (spec.side > 0 ? inner.maxX : inner.minX) : inner.minZ;
+  let bedRect = null;
+  if (longMax - longMin >= bedLong + 0.45 && (alongZ ? innerW : innerD) >= bedShort + 0.1) {
+    for (const atMin of [true, false]) {
+      const alongCentre = atMin ? longMin + bedLong / 2 + 0.04 : longMax - bedLong / 2 - 0.04;
+      const x = alongZ ? crossOuter - spec.side * (bedW / 2 + 0.04) : alongCentre;
+      const z = alongZ ? alongCentre : crossOuter + bedD / 2 + 0.04;
+      const candidate = rectOf(x, z, bedW, bedD);
+      if (!overlaps(candidate, corridor)) {
+        bedRect = candidate;
+        specs.push({ kind: 'bed', x, z, w: bedW, d: bedD, h: 0.62, material: 'fabric' });
+        break;
+      }
+    }
+  }
+  const tableSize = 0.85;
+  if ((alongZ ? innerW : innerD) >= tableSize + 0.1 && longMax - longMin >= tableSize + 0.1) {
+    for (const atMin of [false, true]) {
+      const alongCentre = atMin ? longMin + tableSize / 2 + 0.04 : longMax - tableSize / 2 - 0.04;
+      const x = alongZ ? crossOuter - spec.side * (tableSize / 2 + 0.04) : alongCentre;
+      const z = alongZ ? alongCentre : crossOuter + tableSize / 2 + 0.04;
+      const candidate = rectOf(x, z, tableSize, tableSize);
+      if (!overlaps(candidate, corridor) && (!bedRect || !overlaps(candidate, bedRect))) {
+        specs.push({ kind: 'table', x, z, w: tableSize, d: tableSize, h: 0.74, material: 'wood' });
+        break;
+      }
+    }
+  }
+  return specs;
+}
+
+/** A second room is added only when there is enough clear floor around it. */
+export function getPartitionSpec(building) {
+  if (building.type === 'courtyard' || building.variant === 'lighthouse') return null;
+  if (building.width < 4.4 || building.depth < 3.6 || building.height < 2.8) return null;
+  const thickness = Math.min(0.12, wallThickness(building));
+  const innerW = Math.max(0.5, building.width - wallThickness(building) * 2 - 0.12);
+  const innerD = Math.max(0.5, building.depth - wallThickness(building) * 2 - 0.12);
+  const openingWidth = Math.min(0.92, Math.max(0.58, innerW * 0.28));
+  const door = getDoorSpec(building);
+  const openingX = Math.max(-innerW / 2 + openingWidth / 2, Math.min(innerW / 2 - openingWidth / 2, door.x));
+  const stair = getInteriorStairSpec(building);
+  const ceiling = stair ? getInteriorGroundCeilingHeight(building) : getInteriorCeilingHeight(building);
+  return {
+    // In two-story rooms the partition sits 0.35 m behind the slab edge:
+    // at the slab edge itself its top (soffit height) would clip the
+    // climber's body span on the last treads.
+    z: stair ? stair.slabEdgeZ - 0.35 : building.depth * 0.08,
+    thickness,
+    innerW,
+    innerD,
+    openingX,
+    openingWidth,
+    minY: INTERIOR_FLOOR_HEIGHT,
+    maxY: ceiling - 0.06,
+    openingTop: INTERIOR_FLOOR_HEIGHT + Math.min(2.05, Math.max(1.2, ceiling - INTERIOR_FLOOR_HEIGHT - 0.18)),
+  };
+}
+
+export const EMBEDDED_INTERIOR_LIGHT_RADIUS = 24;
+
+/**
+ * Warm point-light specs for the walk-in (embedded) interiors: courtyards,
+ * lighthouses and observatories. GTA rooms get two real point lights toggled
+ * by the door transition; these buildings are entered on foot, so their
+ * fixtures were emissive-only and the rooms read flat. Each spec sits at the
+ * fixture the layout already builds (lantern core / lighthouse top lamp);
+ * hosts parent the lights to the building and gate them by player distance
+ * (EMBEDDED_INTERIOR_LIGHT_RADIUS) so villages never light every court at
+ * once. Returns [] for GTA-interior and ordinary facade buildings.
+ */
+export function getEmbeddedInteriorLightSpecs(building) {
+  if (!building || building.gtaInterior) return [];
+  if (building.variant === 'lighthouse') {
+    const h = Math.max(3, building.height || 6);
+    if (h < 4.5) {
+      return [{ color: 0xffc98a, position: [0, h * 0.55, 0], intensity: 12, distance: 12, decay: 1.7 }];
+    }
+    return [
+      { color: 0xffc98a, position: [0, Math.min(2.6, h * 0.3), 0], intensity: 12, distance: 15, decay: 1.7 },
+      { color: 0xffc98a, position: [0, Math.max(3.4, h - 0.55), 0], intensity: 13, distance: 17, decay: 1.7 },
+    ];
+  }
+  if (building.type === 'courtyard') {
+    return [{ color: 0xffc98a, position: [0, 2.45, 0], intensity: 12, distance: 18, decay: 1.7 }];
+  }
+  if (building.variant === 'observatory') {
+    return [{ color: 0xffc98a, position: [0, 2.45, 0], intensity: 13, distance: 18, decay: 1.7 }];
+  }
+  return [];
+}
+
+export function getPartitionRects(building) {
+  const partition = getPartitionSpec(building);
+  if (!partition) return [];
+  const { z, thickness, innerW, openingX, openingWidth, minY, maxY, openingTop } = partition;
+  const leftEnd = openingX - openingWidth / 2;
+  const rightStart = openingX + openingWidth / 2;
+  const leftWidth = Math.max(0, leftEnd + innerW / 2);
+  const rightWidth = Math.max(0, innerW / 2 - rightStart);
+  const result = [];
+  if (leftWidth > 0.01) result.push(rect(-innerW / 2 + leftWidth / 2, z, leftWidth, thickness, minY, maxY, 'partition'));
+  if (rightWidth > 0.01) result.push(rect(innerW / 2 - rightWidth / 2, z, rightWidth, thickness, minY, maxY, 'partition'));
+  if (openingTop < maxY - 0.01) result.push(rect(openingX, z, openingWidth, thickness, openingTop, maxY, 'lintel'));
+  return result;
+}
+
+/**
+ * Courtyards keep their thick side wings but gain a real front opening. These
+ * rectangles deliberately mirror addCourtyardWalls in the renderer.
+ */
+export function getCourtyardWallRects(building) {
+  const { openingWidth, openingDepth, sideWidth, endDepth } = courtyardDimensions(building);
+  const sideOffset = building.width / 2 - sideWidth / 2;
+  const endOffset = building.depth / 2 - endDepth / 2;
+  const door = getDoorSpec(building);
+  const walls = [
+    rect(-sideOffset, 0, sideWidth, building.depth, 0, building.height),
+    rect(sideOffset, 0, sideWidth, building.depth, 0, building.height),
+    rect(0, -endOffset, openingWidth, endDepth, 0, building.height),
+  ];
+  const frontZ = endOffset;
+  const leftWidth = Math.max(0, door.x - door.width / 2 + openingWidth / 2);
+  const rightWidth = Math.max(0, openingWidth / 2 - (door.x + door.width / 2));
+  if (leftWidth > 0.01) walls.push(rect(-openingWidth / 2 + leftWidth / 2, frontZ, leftWidth, endDepth, 0, building.height));
+  if (rightWidth > 0.01) walls.push(rect(openingWidth / 2 - rightWidth / 2, frontZ, rightWidth, endDepth, 0, building.height));
+  const doorTop = INTERIOR_FLOOR_HEIGHT + door.height;
+  if (doorTop < building.height - 0.02) {
+    walls.push(rect(door.x, frontZ, door.width, endDepth, doorTop, building.height, 'lintel'));
+  }
+  // The low inner parapets are above head height and do not affect ground
+  // collision. openingDepth is retained here to document the open court size.
+  void openingDepth;
+  return walls;
+}
+
+function pointInRect(point, rectangle, margin = INTERIOR_PLAYER_RADIUS) {
+  return Math.abs(point.x - rectangle.x) <= rectangle.w / 2 + margin
+    && Math.abs(point.z - rectangle.z) <= rectangle.d / 2 + margin;
+}
+
+function furnitureRect(spec) {
+  return { x: spec.x, z: spec.z, w: spec.w, d: spec.d };
+}
+
+const NON_SOLID_FURNITURE = new Set([
+  'rug', 'goods', 'towel', 'oars', 'star-chart', 'tool-rack', 'weapon-rack', 'lifebuoy',
+]);
+
+function isSolidFurniture(spec) {
+  return !NON_SOLID_FURNITURE.has(spec.kind);
+}
+
+/**
+ * Interactive doors: one deterministic state record per real building id.
+ * Embedded walk-in doors default open (their panels rest swung inside, as
+ * before); GTA facade doors default closed and gate the fade transition.
+ * The separate GTA room registers its entry panel under the facade id, so
+ * a single toggle swings both sides of the same doorway. Records exist
+ * independently of meshes (blueprint queries and save restore run before
+ * any pivot is built); `progress` animates 0 (shut) -> 1 (fully swung).
+ */
+const doorRecords = new Map();
+const DOOR_SWING_SECONDS = 0.55;
+
+export function doorKeyFor(building) {
+  return building?.facadeId || building?.id || null;
+}
+
+/** Registry key for a host's interior partition door (independent of the
+ * entrance door record, so F can toggle it separately). */
+export function partitionDoorKeyFor(building) {
+  const key = doorKeyFor(building);
+  return key ? `${key}#partition` : null;
+}
+
+function doorRecord(key, defaultOpen) {
+  let record = doorRecords.get(key);
+  if (!record) {
+    const open = Boolean(defaultOpen);
+    record = { open, defaultOpen: open, progress: open ? 1 : 0, touched: false, pivots: new Set() };
+    doorRecords.set(key, record);
+  }
+  return record;
+}
+
+export function registerDoorPivot(key, pivot, openAngle, defaultOpen = true) {
+  if (!key || !pivot) return null;
+  const record = doorRecord(key, defaultOpen);
+  const entry = { pivot, openAngle: Number.isFinite(openAngle) ? openAngle : Math.PI * 0.46 };
+  record.pivots.add(entry);
+  pivot.rotation.y = record.progress * entry.openAngle;
+  pivot.userData.doorPivotKey = key;
+  return record;
+}
+
+export function setDoorOpen(key, open) {
+  const record = doorRecords.get(key);
+  if (!record) return false;
+  record.open = Boolean(open);
+  record.touched = true;
+  return true;
+}
+
+export function toggleDoor(key) {
+  const record = doorRecords.get(key);
+  if (!record) return false;
+  setDoorOpen(key, !record.open);
+  return record.open;
+}
+
+export function getDoorRecordFor(key) {
+  return doorRecords.get(key) || null;
+}
+
+/** Doors without a record (never built interactively) never block anyone. */
+export function isDoorPassable(key) {
+  const record = doorRecords.get(key);
+  return !record || record.progress > 0.75;
+}
+
+export function isDoorClosedForCollision(key) {
+  const record = doorRecords.get(key);
+  return Boolean(record && !record.open && record.progress < 0.15);
+}
+
+function doorPivotAttached(pivot) {
+  let node = pivot;
+  while (node.parent) node = node.parent;
+  return Boolean(node.isScene);
+}
+
+export function updateDoorPivots(dt) {
+  const step = Math.max(0, Number.isFinite(dt) ? dt : 0) / DOOR_SWING_SECONDS;
+  for (const record of doorRecords.values()) {
+    const target = record.open ? 1 : 0;
+    if (record.progress < target) record.progress = Math.min(target, record.progress + step);
+    else if (record.progress > target) record.progress = Math.max(target, record.progress - step);
+    for (const entry of [...record.pivots]) {
+      if (!doorPivotAttached(entry.pivot)) {
+        record.pivots.delete(entry);
+        continue;
+      }
+      entry.pivot.rotation.y = record.progress * entry.openAngle;
+    }
+  }
+}
+
+export function getDoorStatesSnapshot() {
+  const states = {};
+  for (const [key, record] of doorRecords) {
+    if (record.touched) states[key] = record.open;
+  }
+  return states;
+}
+
+export function restoreDoorStates(states) {
+  if (!states || typeof states !== 'object') return;
+  for (const [key, open] of Object.entries(states)) {
+    if (typeof key !== 'string' || typeof open !== 'boolean') continue;
+    const record = doorRecord(key, open);
+    record.open = open;
+    record.touched = true;
+    record.progress = open ? 1 : 0;
+    for (const entry of record.pivots) entry.pivot.rotation.y = record.progress * entry.openAngle;
+  }
+}
+
+export function resetDoorStates() {
+  for (const record of doorRecords.values()) {
+    record.open = record.defaultOpen;
+    record.touched = false;
+  }
+}
+
+/**
+ * Toggleable interior lamps. Hosts register their real PointLights here
+ * (embedded distance-gated lights and the GTA room pair); gating code
+ * multiplies visibility by the record state, so F can switch a lamp off
+ * without fighting the per-frame distance gate. Defaults on. Lights of
+ * disposed fields are pruned on access (same attached check as doors).
+ */
+const lampRecords = new Map();
+
+export function lampKeyFor(building, index) {
+  const key = doorKeyFor(building);
+  return key ? `${key}#lamp${index}` : null;
+}
+
+/** Light fixtures of a GTA pseudo room (single source for host builders
+ * and interaction targeting). Index 0: main room lamp, 1: entry zone. */
+export function getGtaRoomLampSpecs(pseudo) {
+  return [
+    { position: [0, 2.5, 0], intensity: 14, distance: 20, decay: 1.7 },
+    { position: [0, 2.35, (pseudo?.depth || 6) * 0.26], intensity: 10, distance: 16, decay: 1.7 },
+  ];
+}
+
+function lampRecord(key) {
+  let record = lampRecords.get(key);
+  if (!record) {
+    record = { on: true, defaultOn: true, touched: false, lights: new Set() };
+    lampRecords.set(key, record);
+  }
+  return record;
+}
+
+function lampPrune(record) {
+  for (const light of [...record.lights]) {
+    if (!doorPivotAttached(light)) record.lights.delete(light);
+  }
+}
+
+export function registerLampLight(key, light) {
+  if (!key || !light) return null;
+  const record = lampRecord(key);
+  record.lights.add(light);
+  return record;
+}
+
+export function getLampRecordFor(key) {
+  const record = lampRecords.get(key) || null;
+  if (record) lampPrune(record);
+  return record;
+}
+
+export function setLampOn(key, on) {
+  const record = lampRecords.get(key);
+  if (!record) return false;
+  record.on = Boolean(on);
+  record.touched = true;
+  return true;
+}
+
+export function toggleLamp(key) {
+  const record = lampRecords.get(key);
+  if (!record) return false;
+  setLampOn(key, !record.on);
+  return record.on;
+}
+
+export function isLampOn(key) {
+  const record = lampRecords.get(key);
+  return !record || record.on;
+}
+
+/** 0/1 multiplier for host light gating; prunes lights of disposed fields. */
+export function lampVisibleFactor(key) {
+  const record = lampRecords.get(key);
+  if (!record) return 1;
+  lampPrune(record);
+  return record.on ? 1 : 0;
+}
+
+export function getLampStatesSnapshot() {
+  const states = {};
+  for (const [key, record] of lampRecords) {
+    if (record.touched) states[key] = record.on;
+  }
+  return states;
+}
+
+export function restoreLampStates(states) {
+  if (!states || typeof states !== 'object') return;
+  for (const [key, on] of Object.entries(states)) {
+    if (typeof key !== 'string' || typeof on !== 'boolean') continue;
+    const record = lampRecord(key);
+    record.on = on;
+    record.touched = true;
+  }
+}
+
+export function resetLampStates() {
+  for (const record of lampRecords.values()) {
+    record.on = record.defaultOn;
+    record.touched = false;
+  }
+}
+
+/** Furniture kinds the player can sit on, with the seat top above its base. */
+export const SITTABLE_KINDS = new Set(['chair', 'armchair', 'sofa', 'bench', 'bed']);
+const SEAT_TOP_METERS = { chair: 0.45, armchair: 0.47, sofa: 0.47 };
+
+export function seatEyeHeight(spec) {
+  const top = spec.kind === 'bench' ? spec.h
+    : spec.kind === 'bed' ? spec.h * 0.95
+      : (SEAT_TOP_METERS[spec.kind] ?? 0.45);
+  return top + 0.82;
+}
+
+/**
+ * Nearest sittable furniture spec for a building-local point standing on
+ * the same floor surface. Uses the cached collision furniture list.
+ */
+export function findSeatSpec(building, localPoint, relativeY, maxDistance = 1.7) {
+  if (!building || !localPoint) return null;
+  const surface = getInteriorFloorSurfaceAt(building, localPoint, relativeY);
+  let best = null;
+  let bestDistance = maxDistance;
+  for (const spec of collisionData(building).furniture) {
+    if (!SITTABLE_KINDS.has(spec.kind)) continue;
+    const base = spec.baseY ?? INTERIOR_FLOOR_HEIGHT;
+    if (Math.abs(base - surface) > 0.35) continue;
+    const distance = Math.hypot(spec.x - localPoint.x, spec.z - localPoint.z);
+    if (distance < bestDistance) {
+      best = spec;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+/**
+ * Deterministic furniture layout. A clear central aisle is preserved from the
+ * front door; collision uses these same rectangles as the visible furniture.
+ */
+function upperFurnitureSpecs(building, stair) {
+  const specs = [];
+  const baseY = stair.upperY;
+  const add = (kind, x, z, w, d, h, material = 'wood') => {
+    specs.push({ kind, x, z, w, d, h, material, baseY });
+  };
+  const backZ = -stair.floorD / 2;
+  const bedroomKinds = new Set(['house', 'inn', 'villa', 'castle', 'tavern', 'tower', 'watchtower']);
+  if (bedroomKinds.has(building.variant)) {
+    add('bed', stair.floorW / 2 - 1.15, backZ + 1.35, 1.7, 2.2, 0.75, 'fabric');
+    add('rug', stair.floorW * 0.14, stair.slabEdgeZ - 1.5, 1.8, 1.1, 0.025, 'fabric');
+  } else {
+    add('bench', stair.floorW / 2 - 1.4, backZ + 0.85, 2.2, 0.55, 0.5);
+  }
+  add('shelf', -stair.floorW / 2 + 1.25, backZ + 0.35, 1.9, 0.45, 1.7);
+  // Second shelf beside the first, clear of the bed/bench on the other side.
+  add('shelf', -stair.floorW / 2 + 3.3, backZ + 0.35, 1.9, 0.45, 1.7);
+  return specs;
+}
+
+/**
+ * Seeded per-building variation of the base templates: identical layouts
+ * everywhere read as stamped-out copies, so a deterministic stream keyed
+ * by the building id swaps some pieces in place (sofa <-> armchair pair,
+ * hearth benches -> armchairs, cabinet <-> shelf, rug sizes). Every swap
+ * is footprint-guarded against the other specs, so routes and collisions
+ * stay valid; the same building always yields the same variation.
+ */
+function varyFurnitureSpecs(building, specs) {
+  const rand = seededRandom(hash32('furniture-variation-v1', building.id || building.facadeId || ''));
+  const fireplaces = specs.filter((s) => s.kind === 'fireplace');
+  const sameFloor = (a, b) => Math.round(a.baseY || 0) === Math.round(b.baseY || 0);
+  const overlaps = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 0.02
+    && Math.abs(a.z - b.z) < (a.d + b.d) / 2 + 0.02;
+  const result = [];
+  for (const spec of specs) {
+    let replacement = null;
+    if (spec.kind === 'sofa' && rand() < 0.12) {
+      replacement = [-0.46, 0.46].map((off) => ({
+        ...spec, kind: 'armchair', x: spec.x + off, w: 0.82, d: 0.76, h: 0.98,
+      }));
+    } else if (spec.kind === 'bench'
+      && fireplaces.some((f) => Math.hypot(f.x - spec.x, f.z - spec.z) < 2.4) && rand() < 0.4) {
+      replacement = [{ ...spec, kind: 'armchair', w: 0.82, d: 0.76, h: 0.98, material: 'fabric' }];
+    } else if (spec.kind === 'cabinet' && rand() < 0.25) {
+      replacement = [{ ...spec, kind: 'shelf', h: Math.min(spec.h, 1.35) }];
+    } else if (spec.kind === 'shelf' && rand() < 0.2) {
+      replacement = [{ ...spec, kind: 'cabinet', h: Math.min(spec.h, 1.6) }];
+    } else if (spec.kind === 'rug' && rand() < 0.3) {
+      const k = 0.85 + rand() * 0.3;
+      replacement = [{ ...spec, w: spec.w * k, d: spec.d * k }];
+    }
+    if (!replacement) { result.push(spec); continue; }
+    const clash = replacement.some((r) => isSolidFurniture(r) && specs.some((other) => (
+      other !== spec && sameFloor(other, r) && isSolidFurniture(other) && overlaps(r, other))));
+    if (clash) result.push(spec);
+    else result.push(...replacement);
+  }
+  return result;
+}
+
+export function getFurnitureSpecs(building) {
+  const specs = varyFurnitureSpecs(building, getFurnitureSpecsBase(building));
+  const stair = getInteriorStairSpec(building);
+  if (stair) specs.push(...upperFurnitureSpecs(building, stair));
+  const gallery = getCourtyardGallerySpec(building);
+  if (gallery) {
+    // Ground pieces must clear the solid gallery stair along the left
+    // court wall: slide them east past the flight, stepping toward the
+    // court centre only when a neighbour already occupies that row.
+    const rectsOverlap = (ax, az, aw, ad, b) => Math.abs(ax - b.x) < (aw + b.w) / 2 - 0.015
+      && Math.abs(az - b.z) < (ad + b.d) / 2 - 0.015;
+    for (const spec of specs) {
+      const overlapsStair = spec.x + spec.w / 2 > gallery.stairMinX
+        && spec.x - spec.w / 2 < gallery.stairMaxX
+        && spec.z + spec.d / 2 > gallery.stripMinZ && spec.z - spec.d / 2 < gallery.stairFrontZ;
+      if (!overlapsStair) continue;
+      const minX = -gallery.ow / 2 + 0.04 + spec.w / 2;
+      const maxX = gallery.ow / 2 - 0.04 - spec.w / 2;
+      const eastX = Math.max(minX, Math.min(maxX, gallery.stairMaxX + 0.06 + spec.w / 2));
+      let placed = null;
+      for (let dx = 0; dx <= 1.2 && !placed; dx += 0.15) {
+        for (const cz of [spec.z, spec.z + 0.55, spec.z - 0.4]) {
+          const cx = eastX + dx;
+          if (cx < minX - 0.001 || cx > maxX + 0.001) continue;
+          if (cz + spec.d / 2 > gallery.od / 2 - 0.15) continue;
+          const hitsStair = cx + spec.w / 2 > gallery.stairMinX && cx - spec.w / 2 < gallery.stairMaxX
+            && cz + spec.d / 2 > gallery.stripMinZ && cz - spec.d / 2 < gallery.stairFrontZ;
+          if (hitsStair) continue;
+          const hitsOther = specs.some((other) => other !== spec && (other.baseY ?? 0) === 0
+            && rectsOverlap(cx, cz, spec.w, spec.d, other));
+          if (!hitsOther) { placed = [cx, cz]; break; }
+        }
+      }
+      if (placed) {
+        const dx = placed[0] - spec.x;
+        const dz = placed[1] - spec.z;
+        const followers = specs.filter((other) => other !== spec
+          && Math.abs(other.x - spec.x) < spec.w / 2 && Math.abs(other.z - spec.z) < spec.d / 2);
+        spec.x = placed[0];
+        spec.z = placed[1];
+        for (const follower of followers) { follower.x += dx; follower.z += dz; }
+      }
+    }
+    specs.push({
+      kind: 'bench', x: gallery.ow / 2 - 0.55, z: gallery.stripMinZ + 0.25,
+      w: 0.9, d: 0.4, h: 0.45, material: 'wood', baseY: gallery.galleryY,
+    });
+  }
+  const lighthouseStair = getLighthouseStairSpec(building);
+  if (lighthouseStair) {
+    const innerR = lighthouseStair.innerR;
+    const bedAngle = lighthouseStair.arrivalAngle + Math.PI - 0.85;
+    const bedR = Math.max(0.5, innerR - 1.0);
+    specs.push({
+      kind: 'bed', x: Math.sin(bedAngle) * bedR, z: Math.cos(bedAngle) * bedR,
+      w: 1.2, d: 1.9, h: 0.7, material: 'fabric', baseY: lighthouseStair.deckY,
+    });
+    const shelfAngle = lighthouseStair.arrivalAngle + Math.PI - 1.55;
+    const shelfR = Math.max(0.5, innerR - 0.6);
+    specs.push({
+      kind: 'shelf', x: Math.sin(shelfAngle) * shelfR, z: Math.cos(shelfAngle) * shelfR,
+      w: 1.2, d: 0.4, h: 1.6, material: 'wood', baseY: lighthouseStair.deckY,
+    });
+  }
+  return specs;
+}
+
+function getFurnitureSpecsBase(building) {
+  if (building.width < 1.45 || building.depth < 1.45 || building.height < 1.7) return [];
+  const door = getDoorSpec(building);
+  const thickness = Math.min(INTERIOR_WALL_THICKNESS, building.width * 0.12, building.depth * 0.12);
+  const innerW = Math.max(0.35, building.width - thickness * 2 - 0.18);
+  const innerD = Math.max(0.35, building.depth - thickness * 2 - 0.18);
+  const specs = [];
+  const annexSpec = getAnnexSpec(building);
+  if (annexSpec) specs.push(...annexFurnitureSpecs(building, annexSpec));
+  const partition = getPartitionSpec(building);
+  const add = (kind, x, z, w, d, h, material = 'wood', avoidOverlap = true) => {
+    const actualW = Math.min(w, innerW);
+    const actualD = Math.min(d, innerD);
+    const maxX = Math.max(0, innerW / 2 - actualW / 2);
+    const maxZ = Math.max(0, innerD / 2 - actualD / 2);
+    const spec = {
+      kind,
+      x: Math.max(-maxX, Math.min(maxX, x)),
+      z: Math.max(-maxZ, Math.min(maxZ, z)),
+      w: actualW,
+      d: actualD,
+      h: Math.min(h, Math.max(0.12, getInteriorCeilingHeight(building) - INTERIOR_FLOOR_HEIGHT - 0.12)),
+      material,
+    };
+    if (kind === 'fireplace') {
+      // The rendered hearth slab overhangs the collision footprint
+      // (+0.4 wide, +0.5 deep centred 0.22 toward the room); clamp the
+      // spec so the visual slab also stays inside the inner walls.
+      const hearthW = actualW + 0.4;
+      const hearthD = actualD + 0.5;
+      if (hearthW > innerW || hearthD > innerD) return;
+      const hearthMaxX = innerW / 2 - hearthW / 2;
+      spec.x = Math.max(-hearthMaxX, Math.min(hearthMaxX, spec.x));
+      const rearLimit = -innerD / 2 + hearthD / 2 - 0.22;
+      const frontLimit = innerD / 2 - hearthD / 2 - 0.22;
+      spec.z = Math.max(rearLimit, Math.min(frontLimit, spec.z));
+    }
+    if (partition) {
+      const clearance = partition.thickness / 2 + 0.08;
+      const crossesPartition = Math.abs(spec.z - partition.z) < clearance + spec.d / 2;
+      const blocksPartitionOpening = crossesPartition
+        && Math.abs(spec.x - partition.openingX) < partition.openingWidth / 2 + spec.w / 2 + 0.06;
+      if (crossesPartition && (blocksPartitionOpening || spec.kind === 'rug')) return;
+      if (crossesPartition) {
+        const targetZ = spec.z >= partition.z
+          ? partition.z + clearance + spec.d / 2
+          : partition.z - clearance - spec.d / 2;
+        if (targetZ + spec.d / 2 > innerD / 2 || targetZ - spec.d / 2 < -innerD / 2) return;
+        spec.z = targetZ;
+      }
+    }
+    if (annexSpec && isSolidFurniture(spec)) {
+      const jd = annexSpec.junction.door;
+      const halfAlong = jd.alongWidth / 2 + 0.18;
+      let blocksJunction = false;
+      if (annexSpec.junction.wall === 'back') {
+        blocksJunction = spec.z - spec.d / 2 < -building.depth / 2 + 0.95
+          && spec.z + spec.d / 2 > -building.depth / 2
+          && Math.abs(spec.x - jd.along) < halfAlong + spec.w / 2;
+      } else {
+        const wallX = annexSpec.side * building.width / 2;
+        const innerX = wallX - annexSpec.side * 0.95;
+        const corridorMinX = Math.min(wallX, innerX);
+        const corridorMaxX = Math.max(wallX, innerX);
+        blocksJunction = spec.x + spec.w / 2 > corridorMinX && spec.x - spec.w / 2 < corridorMaxX
+          && Math.abs(spec.z - jd.along) < halfAlong + spec.d / 2;
+      }
+      if (blocksJunction) return;
+    }
+    // Reserve a real player-width route from the door to the central room (or
+    // to the connecting partition opening). A table merely being in the front
+    // half is not enough to reject it if it stands beside this route; conversely
+    // a counter touching the route must move back instead of silently sealing it.
+    const aisleHalf = Math.max(0.30, Math.min(0.42, door.width * 0.42));
+    const aisleEnd = partition ? partition.z : 0;
+    const aisleStart = Math.min(aisleEnd, door.z - 0.12) - INTERIOR_PLAYER_RADIUS;
+    const aisleFinish = door.z + 0.10 + INTERIOR_PLAYER_RADIUS;
+    const overlapsFrontAisle = spec.z + spec.d / 2 > aisleStart
+      && spec.z - spec.d / 2 < aisleFinish
+      && Math.abs(spec.x - door.x) < aisleHalf + spec.w / 2 + INTERIOR_PLAYER_RADIUS;
+    const overlapsFurniture = avoidOverlap && isSolidFurniture(spec) && specs.some((other) => (
+      isSolidFurniture(other)
+      && Math.abs(spec.x - other.x) < (spec.w + other.w) / 2 + 0.06
+      && Math.abs(spec.z - other.z) < (spec.d + other.d) / 2 + 0.06
+    ));
+    if ((!overlapsFrontAisle || spec.kind === 'rug') && !overlapsFurniture) specs.push(spec);
+  };
+  const variant = building.variant || 'house';
+  // Put tables and work surfaces on the side away from the entrance. This is
+  // deterministic and works for either door offset without narrowing the door.
+  const clearSide = door.x >= 0 ? -1 : 1;
+  const clearSideX = (fraction = 0.30) => clearSide * innerW * fraction;
+
+  if (variant === 'lighthouse') {
+    const radius = Math.max(0.3, door.radius - thickness - 0.16);
+    add('bench', -radius * 0.34, -radius * 0.22, Math.min(0.58, radius * 0.62), 0.28, 0.42);
+    add('table', radius * 0.34, radius * 0.10, Math.min(0.48, radius * 0.52), Math.min(0.48, radius * 0.52), 0.62);
+    add('chair', radius * 0.34, -radius * 0.18, 0.34, 0.34, 0.46);
+    add('star-chart', -radius * 0.30, radius * 0.24, 0.34, 0.10, 0.46, 'fabric');
+    return specs.filter((spec) => Math.hypot(spec.x, spec.z) + Math.max(spec.w, spec.d) / 2 < radius);
+  }
+
+  if (building.type === 'courtyard') {
+    // Courtyard furniture belongs in the open court, not inside the solid side
+    // wings. Keep the back strip furnished and the entrance-to-court lane clear.
+    const court = courtyardDimensions(building);
+    const courtW = Math.max(0.60, court.openingWidth - 0.24);
+    const courtD = Math.max(0.60, court.openingDepth - 0.24);
+    const leftX = -courtW * 0.26;
+    const rightX = courtW * 0.26;
+    const backZ = -courtD * 0.36;
+    const backD = Math.min(0.52, courtD * 0.20);
+    if (variant === 'inn') {
+      add('bed', leftX, -courtD * 0.30, Math.min(0.82, courtW * 0.28), courtD * 0.36, 0.68, 'fabric');
+      add('counter', rightX, -courtD * 0.30, Math.min(0.90, courtW * 0.30), backD, 0.76);
+      add('cabinet', rightX, courtD * 0.30, Math.min(0.48, courtW * 0.22), 0.34, 0.82);
+      add('rug', 0, courtD * 0.02, Math.min(0.90, courtW * 0.34), Math.min(0.60, courtD * 0.24), 0.025, 'fabric');
+      return specs;
+    }
+    if (variant === 'tavern' || variant === 'shop') {
+      add('counter', leftX, backZ, Math.min(1.10, courtW * 0.34), backD, 0.76);
+      add('table', rightX, backZ, Math.min(0.72, courtW * 0.30), backD, 0.74);
+      add('shelf', -courtW * 0.40, -courtD * 0.30, Math.min(0.28, courtW * 0.16), backD, 1.20);
+      add('goods', leftX, backZ, Math.min(0.60, courtW * 0.20), 0.20, 0.16, 'fabric');
+      add('rug', 0, courtD * 0.10, Math.min(0.90, courtW * 0.34), Math.min(0.60, courtD * 0.24), 0.025, 'fabric');
+      return specs;
+    }
+    if (variant === 'bathhouse') {
+      add('pool', 0, -courtD * 0.30, courtW * 0.48, courtD * 0.30, 0.18, 'water');
+      add('planter', -courtW * 0.40, backZ, Math.min(0.28, courtW * 0.16), backD, 0.42, 'stone');
+      add('planter', courtW * 0.40, backZ, Math.min(0.28, courtW * 0.16), backD, 0.42, 'stone');
+      add('towel', rightX, courtD * 0.30, 0.36, 0.22, 0.08, 'fabric');
+      return specs;
+    }
+    if (variant === 'factory' || variant === 'observatory') {
+      add(variant === 'factory' ? 'machine' : 'desk', leftX, backZ, Math.min(0.90, courtW * 0.34), backD, variant === 'factory' ? 0.96 : 0.76, variant === 'factory' ? 'stone' : 'wood');
+      add(variant === 'factory' ? 'workbench' : 'cabinet', rightX, backZ, Math.min(0.72, courtW * 0.28), backD, 0.76);
+      add(variant === 'factory' ? 'tool-rack' : 'star-chart', 0, -courtD * 0.42, Math.min(0.70, courtW * 0.26), 0.10, 0.62, 'fabric');
+      return specs;
+    }
+    if (variant === 'castle') {
+      add('table', leftX, backZ, Math.min(0.72, courtW * 0.30), backD, 0.74);
+      add('bench', rightX, backZ, Math.min(0.68, courtW * 0.28), backD, 0.44);
+      add('weapon-rack', 0, -courtD * 0.42, Math.min(0.70, courtW * 0.26), 0.10, 0.92, 'fabric');
+      add('rug', 0, courtD * 0.10, Math.min(0.90, courtW * 0.34), Math.min(0.60, courtD * 0.24), 0.025, 'fabric');
+      return specs;
+    }
+    add('table', leftX, backZ, Math.min(0.72, courtW * 0.30), backD, 0.74);
+    add('bench', rightX, backZ, Math.min(0.68, courtW * 0.28), backD, 0.44);
+    add('planter', 0, courtD * 0.30, Math.min(0.34, courtW * 0.18), Math.min(0.34, courtD * 0.20), 0.42, 'stone');
+    add('rug', 0, courtD * 0.02, Math.min(0.90, courtW * 0.34), Math.min(0.60, courtD * 0.24), 0.025, 'fabric');
+    return specs;
+  }
+
+  if (variant === 'shop') {
+    const counterWidth = Math.min(1.8, innerW * 0.42);
+    add('counter', 0, -innerD * 0.30, counterWidth, 0.42, 0.76);
+    add('shelf', -innerW * 0.38, -innerD * 0.38, 0.30, innerD * 0.20, 1.35);
+    add('shelf', innerW * 0.38, -innerD * 0.38, 0.30, innerD * 0.20, 1.35);
+    add('crate', clearSideX(0.34), innerD * 0.24, 0.40, 0.40, 0.42);
+    add('crate', -clearSideX(0.34), innerD * 0.24, 0.36, 0.36, 0.36);
+    add('goods', 0, -innerD * 0.30, counterWidth * 0.62, 0.24, 0.16, 'fabric');
+    add('table', 0, innerD * 0.16, Math.min(1.6, innerW * 0.4), 0.6, 0.74);
+    add('goods', 0, innerD * 0.16, 1.0, 0.38, 0.9, 'fabric');
+    add('crate', -innerW * 0.42, innerD * 0.34, 0.4, 0.4, 0.4);
+    add('crate', innerW * 0.42, innerD * 0.34, 0.4, 0.4, 0.4);
+    add('shelf', -innerW * 0.42, innerD * 0.02, 0.3, innerD * 0.2, 1.35);
+    add('shelf', innerW * 0.42, innerD * 0.02, 0.3, innerD * 0.2, 1.35);
+    return specs;
+  }
+  if (variant === 'workshop') {
+    add('workbench', 0, -innerD * 0.32, Math.min(1.10, innerW * 0.42), 0.46, 0.76);
+    add('shelf', -innerW * 0.38, -innerD * 0.36, 0.30, innerD * 0.24, 1.25);
+    add('crate', clearSideX(0.32), innerD * 0.25, 0.40, 0.40, 0.40);
+    add('chair', clearSideX(0.30), innerD * 0.10, 0.40, 0.40, 0.48);
+    add('tool-rack', -clearSideX(0.36), innerD * 0.30, 0.42, 0.16, 0.72);
+    add('drill-press', -clearSideX(0.30), -innerD * 0.30, 0.56, 0.92, 1.40, 'stone');
+    add('cabinet', clearSideX(0.38), -innerD * 0.34, 0.52, 0.36, 0.9);
+    add('spinning-wheel', -clearSideX(0.30), innerD * 0.18, 0.56, 1.18, 1.11);
+    add('tool-chest', innerW * 0.40, innerD * 0.30, 0.62, 0.40, 0.65, 'stone');
+    return specs;
+  }
+  if (variant === 'bathhouse') {
+    add('pool', 0, -innerD * 0.32, innerW * 0.52, innerD * 0.26, 0.18, 'water');
+    add('bench', -innerW * 0.36, innerD * 0.12, 0.68, 0.30, 0.42);
+    add('bench', innerW * 0.36, innerD * 0.12, 0.68, 0.30, 0.42);
+    add('planter', -innerW * 0.36, innerD * 0.32, 0.38, 0.38, 0.42, 'stone');
+    add('planter', innerW * 0.36, innerD * 0.32, 0.38, 0.38, 0.42, 'stone');
+    add('towel', clearSideX(0.34), innerD * 0.30, 0.42, 0.24, 0.08, 'fabric');
+    add('bench', -innerW * 0.36, -innerD * 0.10, 0.68, 0.3, 0.42);
+    add('bench', innerW * 0.36, -innerD * 0.10, 0.68, 0.3, 0.42);
+    add('towel', -innerW * 0.36, innerD * 0.12, 0.42, 0.24, 0.52, 'fabric');
+    add('cabinet', 0, -innerD * 0.44, 0.7, 0.32, 0.8);
+    return specs;
+  }
+  if (variant === 'boathouse') {
+    // Proportional miniature of the pinnace hull (canonical 9.24 x 12.63 x
+    // 35.25 m): length along z, so the stored hull keeps its real silhouette
+    // instead of being stretched into a slab.
+    const boatLength = innerD * 0.48;
+    add('boat', 0, -innerD * 0.22, boatLength * 0.262, boatLength, boatLength * 0.358);
+    add('crate', clearSideX(0.34), innerD * 0.25, 0.38, 0.38, 0.38);
+    add('crate', -clearSideX(0.34), innerD * 0.25, 0.34, 0.34, 0.34);
+    add('rope', clearSideX(0.34), -innerD * 0.10, 0.28, 0.28, 0.12);
+    add('oars', -clearSideX(0.34), -innerD * 0.12, 0.46, 0.16, 0.12);
+    add('crate', -clearSideX(0.34), -innerD * 0.34, 0.36, 0.36, 0.36);
+    add('bench', clearSideX(0.34), -innerD * 0.28, 0.62, 0.3, 0.42);
+    add('lifebuoy', innerW * 0.38, -innerD * 0.47, 0.55, 0.12, 1.15, 'fabric');
+    return specs;
+  }
+  if (variant === 'tavern') {
+    add('counter', 0, -innerD * 0.32, Math.min(2.4, innerW * 0.56), 0.42, 0.76);
+    const firstTableX = clearSideX(0.30);
+    const secondTableX = -clearSideX(0.30);
+    const firstTableZ = innerD * 0.16;
+    const secondTableZ = -innerD * 0.04;
+    add('table', firstTableX, firstTableZ, 0.76, 0.52, 0.74);
+    add('table', secondTableX, secondTableZ, 0.72, 0.50, 0.74);
+    add('bench', firstTableX, firstTableZ + 0.34, 0.64, 0.28, 0.42);
+    add('chair', firstTableX, firstTableZ - 0.52, 0.38, 0.38, 0.48);
+    add('chair', secondTableX, secondTableZ + 0.50, 0.38, 0.38, 0.48);
+    add('fireplace', innerW * 0.42, -innerD * 0.36, 1.5, 0.55, 1.3, 'stone');
+    add('armchair', innerW * 0.42, -innerD * 0.36 + 0.98, 0.82, 0.76, 0.98, 'fabric');
+    add('barrel', -innerW * 0.40, -innerD * 0.34, 0.38, 0.38, 0.50);
+    add('barrel', innerW * 0.40, -innerD * 0.34, 0.38, 0.38, 0.50);
+    add('rug', 0, partition ? (partition.z + innerD * 0.48) * 0.5 : innerD * 0.10, Math.min(1.2, innerW * 0.42), Math.min(0.8, innerD * 0.20), 0.025, 'fabric');
+    add('table', 0, innerD * 0.28, 0.8, 0.52, 0.74);
+    add('bench', 0, innerD * 0.28 + 0.42, 0.68, 0.28, 0.42);
+    add('barrel', -innerW * 0.40, innerD * 0.30, 0.38, 0.38, 0.5);
+    add('chair', -firstTableX, innerD * 0.16, 0.38, 0.38, 0.48);
+    return specs;
+  }
+  if (variant === 'inn') {
+    const bedWidth = Math.min(1.0, innerW * 0.24);
+    const bedDepth = Math.min(1.9, innerD * 0.48);
+    const bedZ = -innerD * 0.30;
+    add('counter', 0, bedZ, Math.min(1.1, innerW * 0.26), 0.42, 0.76);
+    add('fireplace', -innerW * 0.42, -innerD * 0.38, 1.5, 0.55, 1.3, 'stone');
+    add('armchair', -innerW * 0.42, -innerD * 0.38 + 0.98, 0.82, 0.76, 0.98, 'fabric');
+    add('bed', -innerW * 0.30, bedZ, bedWidth, bedDepth, 0.68, 'fabric');
+    add('bed', innerW * 0.30, bedZ, bedWidth, bedDepth, 0.68, 'fabric');
+    const tableX = clearSideX(0.30);
+    const tableZ = innerD * 0.20;
+    const tableWidth = Math.min(0.82, innerW * 0.25);
+    const tableDepth = Math.min(0.52, innerD * 0.22);
+    add('table', tableX, tableZ, tableWidth, tableDepth, 0.74);
+    add('chair', tableX, tableZ - tableDepth / 2 - 0.27, 0.38, 0.38, 0.48);
+    add('chair', tableX, tableZ + tableDepth / 2 + 0.27, 0.38, 0.38, 0.48);
+    add('cabinet', -clearSideX(0.38), innerD * 0.30, 0.52, 0.38, 0.88);
+    add('barrel', clearSideX(0.38), innerD * 0.32, 0.34, 0.34, 0.46);
+    add('rug', 0, innerD * 0.02, Math.min(1.1, innerW * 0.34), Math.min(0.72, innerD * 0.20), 0.025, 'fabric');
+    add('cabinet', clearSideX(0.38), -innerD * 0.36, 0.52, 0.38, 0.88);
+    add('chair', 0, innerD * 0.34, 0.4, 0.4, 0.48);
+    add('rug', 0, -innerD * 0.18, Math.min(1.3, innerW * 0.4), Math.min(0.85, innerD * 0.2), 0.025, 'fabric');
+    return specs;
+  }
+  if (variant === 'granary') {
+    add('grain-bin', -innerW * 0.25, -innerD * 0.16, Math.min(0.88, innerW * 0.30), Math.min(0.68, innerD * 0.30), 0.88, 'stone');
+    add('grain-bin', innerW * 0.25, -innerD * 0.16, Math.min(0.88, innerW * 0.30), Math.min(0.68, innerD * 0.30), 0.88, 'stone');
+    add('sack', clearSideX(0.34), innerD * 0.20, 0.36, 0.36, 0.40, 'fabric');
+    add('sack', -clearSideX(0.34), innerD * 0.20, 0.36, 0.36, 0.40, 'fabric');
+    add('sack', 0, innerD * 0.32, 0.34, 0.34, 0.38, 'fabric');
+    add('shelf', 0, -innerD * 0.42, innerW * 0.42, innerD * 0.18, 1.20);
+    add('crate', clearSideX(0.36), -innerD * 0.02, 0.38, 0.38, 0.38);
+    add('sack', -innerW * 0.30, -innerD * 0.36, 0.36, 0.36, 0.4, 'fabric');
+    add('sack', innerW * 0.30, -innerD * 0.36, 0.36, 0.36, 0.4, 'fabric');
+    add('grain-bin', 0, -innerD * 0.08, Math.min(0.8, innerW * 0.28), 0.6, 0.88, 'stone');
+    return specs;
+  }
+  if (variant === 'factory') {
+    add('machine', 0, -innerD * 0.34, Math.min(1.25, innerW * 0.42), 0.42, 0.96, 'stone');
+    add('workbench', clearSideX(0.30), innerD * 0.18, 0.82, 0.44, 0.76);
+    add('crate', -clearSideX(0.34), innerD * 0.25, 0.40, 0.40, 0.40);
+    add('crate', clearSideX(0.36), innerD * 0.32, 0.36, 0.36, 0.36);
+    add('shelf', innerW * 0.38, -innerD * 0.36, 0.30, innerD * 0.22, 1.20);
+    add('tool-rack', -clearSideX(0.36), -innerD * 0.10, 0.46, 0.16, 0.78);
+    add('drill-press', -clearSideX(0.32), -innerD * 0.08, 0.56, 0.92, 1.40, 'stone');
+    add('workbench', -clearSideX(0.30), innerD * 0.30, 0.82, 0.44, 0.76);
+    add('tool-chest', innerW * 0.40, innerD * 0.30, 0.62, 0.40, 0.65, 'stone');
+    return specs;
+  }
+  if (variant === 'observatory') {
+    add('desk', 0, -innerD * 0.34, Math.min(1.10, innerW * 0.42), 0.42, 0.76);
+    add('chair', clearSideX(0.30), innerD * 0.16, 0.40, 0.40, 0.48);
+    add('chair', -clearSideX(0.30), innerD * 0.16, 0.40, 0.40, 0.48);
+    add('shelf', innerW * 0.38, -innerD * 0.36, 0.30, innerD * 0.22, 1.25);
+    add('cabinet', -innerW * 0.38, -innerD * 0.36, 0.48, 0.34, 0.82);
+    add('star-chart', 0, -innerD * 0.42, Math.min(1.0, innerW * 0.42), 0.10, 0.62, 'fabric');
+    add('rug', 0, innerD * 0.02, Math.min(1.1, innerW * 0.40), Math.min(0.76, innerD * 0.20), 0.025, 'fabric');
+    return specs;
+  }
+  if (variant === 'castle') {
+    add('fireplace', 0, -innerD * 0.40, 1.7, 0.6, 1.45, 'stone');
+    add('bench', -innerW * 0.32, -innerD * 0.24, 0.78, 0.32, 0.44);
+    add('armchair', innerW * 0.30, -innerD * 0.40 + 1.0, 0.82, 0.76, 0.98, 'fabric');
+    add('table', clearSideX(0.30), innerD * 0.16, 0.82, 0.52, 0.74);
+    add('chair', clearSideX(0.30), innerD * 0.16 + 0.54, 0.38, 0.38, 0.48);
+    add('crate', -clearSideX(0.32), innerD * 0.24, 0.38, 0.38, 0.40);
+    add('weapon-rack', -clearSideX(0.36), -innerD * 0.34, 0.52, 0.18, 0.92);
+    add('rug', 0, innerD * 0.02, Math.min(1.2, innerW * 0.42), Math.min(0.82, innerD * 0.22), 0.025, 'fabric');
+    add('table', 0, -innerD * 0.18, Math.min(2.3, innerW * 0.5), 0.72, 0.76);
+    add('bench', 0, -innerD * 0.18 + 0.55, 1.1, 0.3, 0.44);
+    add('weapon-rack', innerW * 0.38, -innerD * 0.34, 0.52, 0.18, 0.92);
+    return specs;
+  }
+  if (variant === 'watchtower' || variant === 'tower') {
+    // A watch post, not a bedroom: weapon racks flanking a rear map table,
+    // stools, stores and a bench in the entry zone. No bed, no hearth.
+    add('weapon-rack', -clearSideX(0.36), -innerD * 0.34, 0.52, 0.18, 0.92);
+    add('weapon-rack', clearSideX(0.36), -innerD * 0.34, 0.52, 0.18, 0.92);
+    add('table', 0, -innerD * 0.30, Math.min(1.3, innerW * 0.34), 0.62, 0.74);
+    add('chair', -0.5, -innerD * 0.30 + 0.68, 0.4, 0.4, 0.5);
+    add('chair', 0.5, -innerD * 0.30 + 0.68, 0.4, 0.4, 0.5);
+    add('barrel', clearSideX(0.38), -innerD * 0.28, 0.4, 0.4, 0.55);
+    add('crate', clearSideX(0.34), innerD * 0.28, 0.4, 0.4, 0.4);
+    add('crate', -clearSideX(0.34), innerD * 0.28, 0.36, 0.36, 0.36);
+    add('bench', -clearSideX(0.30), innerD * 0.14, 0.68, 0.28, 0.42);
+    add('rug', 0, partition ? (partition.z + innerD * 0.48) * 0.5 : innerD * 0.12, Math.min(1.2, innerW * 0.4), Math.min(0.8, innerD * 0.2), 0.025, 'fabric');
+    return specs;
+  }
+  if (variant === 'villa') {
+    // A villa keeps the residential core but furnished generously: a wide
+    // bed with a bench at its foot, fireplace, writing desk, a dining table
+    // with chairs, wardrobe and shelves — not the farmhouse layout.
+    const bedX = -clearSideX(0.34);
+    const bedZ = -innerD * 0.30;
+    const bedW = Math.min(1.25, innerW * 0.26);
+    const bedD = Math.min(2.1, innerD * 0.40);
+    add('bed', bedX, bedZ, bedW, bedD, 0.72, 'fabric');
+    add('bench', bedX, bedZ + bedD / 2 + 0.3, Math.min(1.1, bedW), 0.3, 0.44);
+    add('fireplace', clearSideX(0.36), -innerD * 0.38, 1.6, 0.6, 1.4, 'stone');
+    add('sofa', clearSideX(0.36), -innerD * 0.38 + 1.15, 1.7, 0.8, 0.72, 'fabric');
+    add('armchair', clearSideX(0.36) - 1.52, -innerD * 0.38 + 0.95, 0.82, 0.76, 0.98, 'fabric');
+    add('armchair', clearSideX(0.36) + 1.52, -innerD * 0.38 + 0.95, 0.82, 0.76, 0.98, 'fabric');
+    add('desk', clearSideX(0.36), innerD * 0.30, 1.15, 0.55, 0.76);
+    add('chair', clearSideX(0.36), innerD * 0.30 - 0.62, 0.42, 0.42, 0.52);
+    const diningX = -clearSideX(0.32);
+    const diningZ = innerD * 0.22;
+    add('table', diningX, diningZ, 1.5, 0.85, 0.74);
+    add('chair', diningX - 1.02, diningZ, 0.4, 0.4, 0.5);
+    add('chair', diningX + 1.02, diningZ, 0.4, 0.4, 0.5);
+    add('chair', diningX, diningZ + 0.85, 0.4, 0.4, 0.5);
+    add('shelf', -clearSideX(0.40), innerD * 0.36, 0.6, 0.4, 1.35);
+    add('cabinet', clearSideX(0.40), -innerD * 0.30, 0.72, 0.44, 1.6);
+    add('rug', 0, partition ? (partition.z + innerD * 0.48) * 0.5 : innerD * 0.14, Math.min(1.6, innerW * 0.46), Math.min(1.0, innerW * 0.2), 0.025, 'fabric');
+    return specs;
+  }
+
+  // Residential rooms use real-world furniture proportions where the shell
+  // has space for them. The bed and table occupy opposite sides, leaving the
+  // entrance route open even when the door is offset. The same rectangles drive
+  // rendering and collision, including the optional external GLB assets.
+  const bedWidth = Math.min(1.05, innerW * 0.32);
+  const bedDepth = Math.min(2.0, innerD * 0.40);
+  const bedHeight = Math.min(0.78, Math.max(0.46, bedDepth * 0.42));
+  add('bed', -clearSideX(0.30), -innerD * 0.27, bedWidth, bedDepth, bedHeight, 'fabric');
+  add('fireplace', clearSideX(0.34), -innerD * 0.36, 1.5, 0.55, 1.3, 'stone');
+  if (innerW >= 6.5) add('sofa', clearSideX(0.34), -innerD * 0.36 + 1.05, 1.7, 0.8, 0.72, 'fabric');
+  else add('armchair', clearSideX(0.34), -innerD * 0.36 + 0.98, 0.82, 0.76, 0.98, 'fabric');
+  const tableWidth = Math.min(0.95, innerW * 0.30);
+  const tableDepth = Math.min(0.72, innerD * 0.22);
+  const tableX = clearSideX(0.30);
+  const tableZ = partition ? Math.min(innerD * 0.34, partition.z + innerD * 0.20) : innerD * 0.16;
+  add('table', tableX, tableZ, tableWidth, tableDepth, 0.74);
+  add('chair', tableX, tableZ - tableDepth / 2 - 0.27, 0.38, 0.38, 0.48);
+  add('chair', tableX, tableZ + tableDepth / 2 + 0.27, 0.38, 0.38, 0.48);
+  add(
+    'shelf', -clearSideX(0.38), innerD * 0.30,
+    Math.min(0.64, innerW * 0.18), Math.min(0.42, innerD * 0.16), 1.35,
+  );
+  add(
+    'cabinet', clearSideX(0.38), -innerD * 0.34,
+    Math.min(0.58, innerW * 0.18), Math.min(0.42, innerD * 0.14), 0.82,
+  );
+  add('rug', 0, innerD * 0.12, Math.min(1.15, innerW * 0.46), Math.min(0.88, innerD * 0.24), 0.025, 'fabric');
+  add('chair', -clearSideX(0.30), innerD * 0.32, 0.44, 0.44, 0.52);
+  add('cabinet', -clearSideX(0.38), -innerD * 0.34, 0.58, 0.42, 0.82);
+  add('shelf', clearSideX(0.38), innerD * 0.34, 0.6, 0.4, 1.35);
+  add('rug', 0, -innerD * 0.14, Math.min(1.3, innerW * 0.44), Math.min(0.85, innerD * 0.22), 0.025, 'fabric');
+  return specs;
+}
+
+function bodyIntersects(rectangle, relativeY, margin = 0.04) {
+  const bottom = relativeY - INTERIOR_PLAYER_HEIGHT;
+  const top = relativeY;
+  return top > rectangle.minY - margin && bottom < rectangle.maxY + margin;
+}
+
+const collisionCache = new WeakMap();
+
+function collisionData(building) {
+  let data = collisionCache.get(building);
+  if (!data) {
+    data = {
+      walls: building.variant === 'lighthouse' ? [] : getCollisionRects(building),
+      horizontal: getHorizontalCollisionRects(building),
+      furniture: getFurnitureSpecs(building),
+    };
+    collisionCache.set(building, data);
+  }
+  return data;
+}
+
+function furnitureBlocked(building, point, relativeY, specs = null) {
+  return (specs || getFurnitureSpecs(building)).some((spec) => {
+    if (!isSolidFurniture(spec)) return false;
+    const furniture = {
+      ...furnitureRect(spec),
+      minY: spec.baseY ?? INTERIOR_FLOOR_HEIGHT,
+      maxY: (spec.baseY ?? INTERIOR_FLOOR_HEIGHT) + spec.h,
+    };
+    return bodyIntersects(furniture, relativeY, 0.02) && pointInRect(point, furniture, 0.04);
+  });
+}
+
+function lighthouseBlocked(building, point, relativeY, furnitureSpecs) {
+  const door = getDoorSpec(building);
+  const outer = door.radius;
+  const inner = Math.max(0.1, outer - INTERIOR_WALL_THICKNESS);
+  const radius = Math.hypot(point.x, point.z);
+  const bottom = relativeY - INTERIOR_PLAYER_HEIGHT;
+  const top = relativeY;
+  const ceilingY = building.height - 0.12;
+  if (radius <= outer && bodyIntersects({ minY: ceilingY - 0.05, maxY: ceilingY + 0.05 }, relativeY, 0)) return true;
+  if (radius <= outer && bodyIntersects({ minY: building.height, maxY: building.height + 0.35 }, relativeY, 0)) return true;
+  if (bottom > building.height + 0.2) return false;
+  const wallVertical = top > -20 && bottom < building.height;
+  if (wallVertical && radius >= inner - INTERIOR_PLAYER_RADIUS && radius <= outer + INTERIOR_PLAYER_RADIUS) {
+    const angle = Math.atan2(point.x, point.z);
+    const doorHalfAngle = Math.min(0.85, door.width / Math.max(0.2, outer * 2));
+    const inDoor = Math.abs(angle) < doorHalfAngle && top <= INTERIOR_FLOOR_HEIGHT + door.height + 0.02;
+    if (!inDoor) return true;
+  }
+  // The upper cylinder is closed above the doorway, just like a real lintel.
+  if (top > INTERIOR_FLOOR_HEIGHT + door.height && bottom < building.height
+    && radius <= outer + INTERIOR_PLAYER_RADIUS && radius >= inner - INTERIOR_PLAYER_RADIUS) return true;
+  const stairSpec = getLighthouseStairSpec(building);
+  if (stairSpec && radius < stairSpec.columnR + INTERIOR_PLAYER_RADIUS
+    && bottom < stairSpec.deckY && top > INTERIOR_FLOOR_HEIGHT) return true;
+  return furnitureBlocked(building, point, relativeY, furnitureSpecs);
+}
+
+/** Player collision query in world space, including walls, glass and furniture. */
+export function isBuildingBlocked(building, x, z, y = 0) {
+  const point = worldToBuildingLocal(building, x, z);
+  const relativeY = y - building.position.y;
+  const data = collisionData(building);
+  if (building.variant === 'lighthouse') return lighthouseBlocked(building, point, relativeY, data.furniture);
+  for (const wall of data.walls) {
+    if (bodyIntersects(wall, relativeY) && pointInRect(point, wall)) return true;
+  }
+  for (const horizontal of data.horizontal) {
+    if (bodyIntersects(horizontal, relativeY, 0) && pointInRect(point, horizontal, 0.02)) return true;
+  }
+  if (furnitureBlocked(building, point, relativeY, data.furniture)) return true;
+  // Closable embedded doors: the static rects leave walk-in doorways open,
+  // so a shut interactive door adds its rectangle on the fly. GTA facades
+  // already carry a permanent solid door rect in the cached walls.
+  if (!building.gtaInterior && building.variant !== 'lighthouse') {
+    const key = doorKeyFor(building);
+    if (key && isDoorClosedForCollision(key)) {
+      const door = getDoorSpec(building);
+      if (!door.radius && relativeY > -1 && relativeY < INTERIOR_FLOOR_HEIGHT + door.height) {
+        const thickness = wallThickness(building);
+        if (Math.abs(point.x - door.x) <= door.width / 2 + 0.03
+          && Math.abs(point.z - door.z) <= thickness / 2 + 0.05) return true;
+      }
+    }
+  }
+  // Interior partition doors leave their opening open in the static rects,
+  // so a shut partition panel adds its doorway rectangle on the fly. The
+  // GTA recursion below reaches this check with the pseudo host.
+  if (!building.gtaInterior && building.variant !== 'lighthouse') {
+    const partition = getPartitionSpec(building);
+    if (partition) {
+      const pkey = partitionDoorKeyFor(building);
+      if (pkey && isDoorClosedForCollision(pkey)
+        && relativeY > partition.minY - 1 && relativeY < partition.openingTop + 0.15
+        && Math.abs(point.x - partition.openingX) <= partition.openingWidth / 2 + 0.03
+        && Math.abs(point.z - partition.z) <= partition.thickness / 2 + 0.05) return true;
+    }
+  }
+  if (building.gtaInterior) {
+    // The separate interior room lives at its own anchor far below the
+    // facade; only test it when the player is actually down there (the
+    // height band keeps surface collision queries at facade cost).
+    const pseudo = building.gtaInterior;
+    const pseudoRelativeY = y - pseudo.position.y;
+    if (pseudoRelativeY > -1 && pseudoRelativeY < pseudo.height + 2) {
+      return isBuildingBlocked(pseudo, x, z, y);
+    }
+  }
+  return false;
+}
+
+/** Floor height inside a building, or null when the point is outside it. */
+export function getBuildingFloor(building, x, z, eyeY = null) {
+  if (building.gtaInterior) return null;
+  const point = worldToBuildingLocal(building, x, z);
+  const door = getDoorSpec(building);
+  let base = null;
+  if (building.variant !== 'lighthouse') {
+    const halfD = building.depth / 2;
+    const approachLength = 0.85;
+    if (point.z >= halfD && point.z <= halfD + approachLength
+      && Math.abs(point.x - door.x) <= door.width / 2 + 0.18) {
+      const t = 1 - (point.z - halfD) / approachLength;
+      base = building.position.y - INTERIOR_FLOOR_HEIGHT + INTERIOR_FLOOR_HEIGHT * 2 * t;
+    }
+  }
+  if (base === null) {
+    const annex = getAnnexSpec(building);
+    if (annex && point.x >= annex.inner.minX - 0.05 && point.x <= annex.inner.maxX + 0.05
+      && point.z >= annex.inner.minZ - 0.05 && point.z <= annex.inner.maxZ + 0.05) {
+      base = building.position.y + INTERIOR_FLOOR_HEIGHT;
+    }
+  }
+  if (base === null) {
+    let inside = buildingContains(building, x, z, 0.02);
+    if (building.variant === 'lighthouse') {
+      inside = Math.hypot(point.x, point.z) <= door.radius - INTERIOR_WALL_THICKNESS * 0.5;
+    }
+    if (inside) base = building.position.y + INTERIOR_FLOOR_HEIGHT;
+  }
+  if (eyeY === null || !Number.isFinite(eyeY)) return base;
+  const upper = embeddedUpperSurfaceAt(building, point, eyeY - building.position.y);
+  if (upper === null) return base;
+  const upperAbs = building.position.y + upper;
+  return base === null ? upperAbs : Math.max(base, upperAbs);
+}
+
+export function getBuildingEntrance(building, inside = false) {
+  const door = getDoorSpec(building);
+  const localZ = inside ? door.z - 0.62 : door.z + 0.72;
+  const point = localToWorld(building, door.x, localZ);
+  return {
+    x: point.x,
+    y: building.position.y + INTERIOR_FLOOR_HEIGHT + 1.4,
+    z: point.z,
+    rotation: building.rotation || 0,
+    buildingId: building.id,
+  };
+}
+
+/**
+ * GTA-style separate interiors: the facade is a dressed shell and the real
+ * room is built at the building's anchor far below (same xz/rotation,
+ * independent width/depth). Crossing the doorway threshold fades and
+ * teleports the player between the facade door and the interior door.
+ * These pure helpers describe the trigger zones and arrival points; the
+ * movement layer performs the actual transition.
+ */
+export function isAtBuildingDoor(building, x, z, inside = false) {
+  if (!building) return false;
+  const door = getDoorSpec(building);
+  if (door.radius) return false;
+  const point = worldToBuildingLocal(building, x, z);
+  if (Math.abs(point.x - door.x) > 0.85) return false;
+  return inside
+    ? point.z >= door.z - 1.0 && point.z <= door.z + 0.3
+    : point.z >= door.z - 0.3 && point.z <= door.z + 1.05;
+}
+
+/** Arrival point just inside (entering) or just outside (leaving) the door. */
+export function getGtaTransition(building, inside) {
+  const pseudo = building?.gtaInterior;
+  if (!pseudo) return null;
+  if (inside) {
+    const door = getDoorSpec(building);
+    const point = localToWorld(building, door.x, door.z + 1.45);
+    return { x: point.x, z: point.z, yaw: (building.rotation || 0) + Math.PI };
+  }
+  const door = getDoorSpec(pseudo);
+  const point = localToWorld(pseudo, door.x, door.z - 1.45);
+  return {
+    x: point.x,
+    y: pseudo.position.y + INTERIOR_FLOOR_HEIGHT + 1.4,
+    z: point.z,
+    yaw: pseudo.rotation || 0,
+  };
+}
+
+/** Axis-aligned safety bounds + eye height for movement inside the room. */
+export function getGtaInteriorBounds(pseudo) {
+  const corners = buildingCorners(pseudo, -0.35);
+  return {
+    minX: Math.min(...corners.map((corner) => corner.x)),
+    maxX: Math.max(...corners.map((corner) => corner.x)),
+    minZ: Math.min(...corners.map((corner) => corner.z)),
+    maxZ: Math.max(...corners.map((corner) => corner.z)),
+    floorY: pseudo.position.y + INTERIOR_FLOOR_HEIGHT + INTERIOR_PLAYER_HEIGHT,
+    // Stair-aware floor: the eye height follows the flight slope and the
+    // upper slab instead of staying pinned to the ground floor.
+    floorAt: (x, z, eyeY) => pseudo.position.y
+      + getInteriorFloorSurfaceAt(pseudo, worldToBuildingLocal(pseudo, x, z), eyeY - pseudo.position.y)
+      + INTERIOR_PLAYER_HEIGHT,
+  };
+}
+
+function addBox(kit, group, material, dimensions, position, name, detail = 'base', part = 'interior', rotation = [0, 0, 0]) {
+  return kit.box(group, material, dimensions, position, name, detail, part, rotation);
+}
+
+function addFurniture(kit, group, building, spec, materials, index) {
+  const id = `${building.id}-furniture-${index}`;
+  const wood = materials.trunk || materials.door;
+  const fabric = materials.fabric || materials.shutter || wood;
+  const stone = materials.plinth || materials.foundation || wood;
+  const material = spec.material === 'fabric' ? fabric
+    : spec.material === 'water' ? (materials.water || stone)
+      : spec.material === 'stone' ? stone : wood;
+  const y = (spec.baseY ?? INTERIOR_FLOOR_HEIGHT) + 0.04;
+  const furnitureAsset = {
+    bed: 'bed',
+    table: 'table',
+    counter: 'table',
+    workbench: 'table',
+    desk: 'table',
+    shelf: 'shelf',
+    bench: 'bench',
+    chair: 'chair',
+    armchair: 'armchair',
+    sofa: 'sofa',
+    cabinet: 'cabinet',
+    'tool-chest': 'tool-chest',
+    boat: 'boat',
+    'drill-press': 'drill-press',
+    'spinning-wheel': 'spinning-wheel',
+  }[spec.kind];
+  if (furnitureAsset) {
+    const placed = kit.asset?.(group, furnitureAsset, {
+      position: [spec.x, y, spec.z],
+      size: [spec.w, spec.h, spec.d],
+      name: `${id}-${spec.kind}-asset`,
+      detail: 'base',
+      part: spec.kind,
+    });
+    if (placed) return;
+  }
+  if (spec.kind === 'fireplace') {
+    const dark = materials.metal || wood;
+    addBox(kit, group, stone, [spec.w + 0.4, 0.1, spec.d + 0.5], [spec.x, y + 0.05, spec.z + 0.22], `${id}-hearth`, 'base', 'fireplace');
+    addBox(kit, group, stone, [spec.w, spec.h, spec.d], [spec.x, y + spec.h / 2, spec.z], `${id}-fireplace`, 'base', 'fireplace');
+    addBox(kit, group, dark, [spec.w * 0.52, spec.h * 0.52, 0.07], [spec.x, y + spec.h * 0.34, spec.z + spec.d / 2 + 0.015], `${id}-firebox`, 'base', 'fireplace');
+    addBox(kit, group, wood, [spec.w + 0.18, 0.09, spec.d + 0.14], [spec.x, y + spec.h + 0.03, spec.z + 0.04], `${id}-mantel`, 'base', 'fireplace');
+    addBox(kit, group, stone, [spec.w * 0.5, 0.75, spec.d * 0.75], [spec.x, y + spec.h + 0.42, spec.z - 0.05], `${id}-chimney`, 'base', 'fireplace');
+    kit.cylinder(group, wood, [0.05], spec.w * 0.4, 7, [spec.x, y + 0.17, spec.z + spec.d / 2 + 0.07], `${id}-log`, 'high', 'fireplace', [0, 0, Math.PI / 2]);
+    kit.cylinder(group, wood, [0.045], spec.w * 0.34, 7, [spec.x + 0.1, y + 0.26, spec.z + spec.d / 2 + 0.07], `${id}-log`, 'high', 'fireplace', [0, 0, Math.PI / 2]);
+    for (const [dx, dz, r] of [[-0.2, 0.09, 0.085], [0.05, 0.11, 0.1], [0.26, 0.08, 0.075]]) {
+      kit.sphere(group, getEmberMaterial(), r, [spec.x + dx, y + 0.16, spec.z + spec.d / 2 + dz], `${id}-ember`, 'high', 'fireplace', [1.35, 0.55, 1]);
+    }
+    return;
+  }
+  if (spec.kind === 'rug') {
+    addBox(kit, group, material, [spec.w, 0.025, spec.d], [spec.x, y, spec.z], `${id}-rug`, 'high', 'rug');
+    return;
+  }
+  if (spec.kind === 'pool') {
+    addBox(kit, group, stone, [spec.w + 0.12, spec.h, spec.d + 0.12], [spec.x, y + spec.h / 2, spec.z], `${id}-pool-rim`, 'base', 'pool');
+    addBox(kit, group, material, [spec.w, 0.035, spec.d], [spec.x, y + spec.h + 0.02, spec.z], `${id}-pool-water`, 'base', 'water');
+    return;
+  }
+  if (spec.kind === 'bed') {
+    addBox(kit, group, wood, [spec.w, spec.h * 0.65, spec.d], [spec.x, y + spec.h * 0.325, spec.z], `${id}-bed-frame`, 'base', 'bed');
+    addBox(kit, group, fabric, [spec.w * 0.92, spec.h * 0.32, spec.d * 0.92], [spec.x, y + spec.h * 0.78, spec.z], `${id}-mattress`, 'base', 'bed');
+    addBox(kit, group, wood, [spec.w + 0.06, spec.h * 0.82, 0.10], [spec.x, y + spec.h * 0.41, spec.z - spec.d / 2], `${id}-headboard`, 'high', 'bed');
+    addBox(kit, group, materials.shutter || fabric, [spec.w * 0.88, 0.055, spec.d * 0.42], [spec.x, y + spec.h * 0.98, spec.z + spec.d * 0.20], `${id}-blanket`, 'high', 'bed');
+    for (const side of [-1, 1]) {
+      addBox(kit, group, materials.plinth || fabric, [spec.w * 0.36, 0.10, 0.24], [spec.x + side * spec.w * 0.20, y + spec.h * 0.98, spec.z - spec.d * 0.30], `${id}-pillow`, 'high', 'bed');
+    }
+    return;
+  }
+  if (spec.kind === 'table' || spec.kind === 'counter' || spec.kind === 'workbench' || spec.kind === 'desk') {
+    addBox(kit, group, material, [spec.w, 0.10, spec.d], [spec.x, y + spec.h, spec.z], `${id}-top`, 'base', spec.kind);
+    for (const xSide of [-1, 1]) {
+      for (const zSide of [-1, 1]) {
+        addBox(kit, group, wood, [0.07, spec.h, 0.07], [spec.x + xSide * (spec.w / 2 - 0.07), y + spec.h / 2, spec.z + zSide * (spec.d / 2 - 0.07)], `${id}-leg`, 'high', spec.kind);
+      }
+    }
+    addBox(kit, group, wood, [spec.w * 0.82, 0.06, 0.06], [spec.x, y + spec.h * 0.28, spec.z], `${id}-brace`, 'high', spec.kind);
+    if (spec.kind === 'counter') {
+      addBox(kit, group, stone, [spec.w + 0.06, 0.08, spec.d + 0.06], [spec.x, y + spec.h + 0.09, spec.z], `${id}-counter-top`, 'high', 'counter');
+      for (const side of [-1, 1]) addBox(kit, group, materials.shutter || wood, [spec.w * 0.38, spec.h * 0.48, 0.035], [spec.x + side * spec.w * 0.23, y + spec.h * 0.52, spec.z + spec.d / 2 + 0.02], `${id}-counter-drawer`, 'high', 'counter');
+    }
+    return;
+  }
+  if (spec.kind === 'shelf') {
+    addBox(kit, group, wood, [spec.w, spec.h, 0.10], [spec.x, y + spec.h / 2, spec.z - spec.d / 2], `${id}-shelf-back`, 'base', 'shelf');
+    for (const side of [-1, 1]) {
+      addBox(kit, group, wood, [0.07, spec.h, spec.d], [spec.x + side * (spec.w / 2 - 0.035), y + spec.h / 2, spec.z], `${id}-shelf-side`, 'high', 'shelf');
+    }
+    for (let level = 0; level < 3; level += 1) {
+      const shelfY = y + 0.18 + level * (spec.h - 0.25) / 2;
+      addBox(kit, group, wood, [spec.w, 0.06, spec.d], [spec.x, shelfY, spec.z], `${id}-shelf`, 'high', 'shelf');
+      for (let item = 0; item < 3; item += 1) {
+        const itemX = spec.x + (item - 1) * spec.w * 0.27;
+        addBox(kit, group, item % 2 ? (materials.shutter || fabric) : stone, [spec.w * 0.16, 0.16 + (item % 2) * 0.06, spec.d * 0.58], [itemX, shelfY + 0.11, spec.z], `${id}-shelf-item`, 'high', 'shelf');
+      }
+    }
+    return;
+  }
+  if (spec.kind === 'barrel') {
+    kit.cylinder(group, material, [spec.w * 0.43, spec.w * 0.50], spec.h, 12, [spec.x, y + spec.h / 2, spec.z], `${id}-barrel`, 'base', 'barrel');
+    for (const level of [0.25, 0.75]) {
+      kit.torus(group, material, spec.w * 0.47, 0.018, [spec.x, y + spec.h * level, spec.z], `${id}-barrel-rim`, 'high', 'barrel');
+    }
+    return;
+  }
+  if (spec.kind === 'grain-bin') {
+    addBox(kit, group, material, [spec.w, spec.h, spec.d], [spec.x, y + spec.h / 2, spec.z], `${id}-grain-bin`, 'base', 'grain-bin');
+    addBox(kit, group, wood, [spec.w + 0.06, 0.07, spec.d + 0.06], [spec.x, y + spec.h + 0.035, spec.z], `${id}-grain-lid`, 'high', 'grain-bin');
+    return;
+  }
+  if (spec.kind === 'sack') {
+    addBox(kit, group, material, [spec.w * 0.82, spec.h * 0.62, spec.d * 0.82], [spec.x, y + spec.h * 0.31, spec.z], `${id}-sack-body`, 'base', 'sack');
+    kit.sphere(group, material, spec.w * 0.43, [spec.x, y + spec.h * 0.62, spec.z], `${id}-sack-top`, 'high', 'sack', [1, 0.65, 1]);
+    return;
+  }
+  if (spec.kind === 'machine') {
+    const metal = materials.metal || stone;
+    // A workshop machine, not a table: plinth body, upper housing, rear
+    // column with an exhaust stack, a front head with a hanging spindle, a
+    // side flywheel on its axle and a small drive gear on the face.
+    addBox(kit, group, material, [spec.w, spec.h * 0.52, spec.d], [spec.x, y + spec.h * 0.26, spec.z], `${id}-machine-body`, 'base', 'machine');
+    addBox(kit, group, wood, [spec.w * 0.72, spec.h * 0.30, spec.d * 0.82], [spec.x, y + spec.h * 0.67, spec.z - spec.d * 0.06], `${id}-machine-housing`, 'base', 'machine');
+    addBox(kit, group, material, [spec.w * 0.30, spec.h * 0.48, spec.d * 0.34], [spec.x - spec.w * 0.22, y + spec.h * 0.76, spec.z - spec.d * 0.30], `${id}-machine-column`, 'high', 'machine');
+    addBox(kit, group, metal, [spec.w * 0.42, spec.h * 0.15, spec.d * 0.40], [spec.x + spec.w * 0.20, y + spec.h * 0.90, spec.z + spec.d * 0.24], `${id}-machine-head`, 'high', 'machine');
+    kit.cylinder(group, metal, [spec.w * 0.045], spec.h * 0.20, 10, [spec.x + spec.w * 0.20, y + spec.h * 0.74, spec.z + spec.d * 0.34], `${id}-machine-spindle`, 'high', 'machine');
+    kit.cylinder(group, metal, [spec.w * 0.06], spec.h * 0.26, 10, [spec.x - spec.w * 0.28, y + spec.h * 0.87, spec.z - spec.d * 0.30], `${id}-machine-stack`, 'high', 'machine');
+    kit.torus(group, wood, spec.h * 0.30, 0.035, [spec.x + spec.w / 2 + 0.04, y + spec.h * 0.42, spec.z - spec.d * 0.08], `${id}-machine-flywheel`, 'high', 'machine', [0, Math.PI / 2, 0]);
+    kit.cylinder(group, metal, [spec.w * 0.04], spec.w * 0.16, 10, [spec.x + spec.w / 2 + 0.02, y + spec.h * 0.42, spec.z - spec.d * 0.08], `${id}-machine-axle`, 'high', 'machine', [0, 0, Math.PI / 2]);
+    kit.torus(group, materials.shutter || wood, spec.w * 0.16, 0.03, [spec.x + spec.w * 0.20, y + spec.h * 0.62, spec.z + spec.d / 2 + 0.03], `${id}-machine-gear`, 'high', 'machine', [0, 0, 0]);
+    return;
+  }
+  if (spec.kind === 'drill-press') {
+    // Procedural fallback for the CC0 drill-press GLB: base, column, motor,
+    // head, chuck and bit over a work table, with a three-spoke feed handle.
+    const metal = materials.metal || stone;
+    const hubX = spec.x + spec.w * 0.30;
+    const hubY = y + spec.h * 0.80;
+    const hubZ = spec.z + spec.d * 0.30;
+    addBox(kit, group, material, [spec.w, spec.h * 0.05, spec.d], [spec.x, y + spec.h * 0.025, spec.z], `${id}-drill-base`, 'base', 'drill-press');
+    kit.cylinder(group, metal, [spec.w * 0.12], spec.h * 0.74, 14, [spec.x, y + spec.h * 0.42, spec.z - spec.d * 0.30], `${id}-drill-column`, 'base', 'drill-press');
+    kit.cylinder(group, wood, [spec.w * 0.17], spec.d * 0.30, 14, [spec.x, y + spec.h * 0.85, spec.z - spec.d * 0.30], `${id}-drill-motor`, 'high', 'drill-press', [Math.PI / 2, 0, 0]);
+    addBox(kit, group, material, [spec.w * 0.52, spec.h * 0.15, spec.d * 0.70], [spec.x, y + spec.h * 0.85, spec.z + spec.d * 0.04], `${id}-drill-head`, 'base', 'drill-press');
+    addBox(kit, group, metal, [spec.w * 0.16, spec.h * 0.45, spec.d * 0.16], [spec.x, y + spec.h * 0.27, spec.z - spec.d * 0.05], `${id}-drill-tablepost`, 'high', 'drill-press');
+    addBox(kit, group, metal, [spec.w * 0.85, spec.h * 0.03, spec.d * 0.40], [spec.x, y + spec.h * 0.50, spec.z + spec.d * 0.17], `${id}-drill-table`, 'base', 'drill-press');
+    kit.cylinder(group, metal, [spec.w * 0.07], spec.h * 0.09, 12, [spec.x, y + spec.h * 0.72, spec.z + spec.d * 0.30], `${id}-drill-chuck`, 'high', 'drill-press');
+    kit.cylinder(group, metal, [spec.w * 0.018], spec.h * 0.14, 8, [spec.x, y + spec.h * 0.61, spec.z + spec.d * 0.30], `${id}-drill-bit`, 'high', 'drill-press');
+    kit.cylinder(group, wood, [spec.w * 0.055], spec.w * 0.22, 10, [hubX, hubY, hubZ], `${id}-drill-hub`, 'high', 'drill-press', [0, 0, Math.PI / 2]);
+    for (const angle of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) {
+      const dirY = Math.cos(angle);
+      const dirZ = Math.sin(angle);
+      const len = spec.w * 0.34;
+      kit.cylinder(group, wood, [0.014], len, 8,
+        [hubX + spec.w * 0.10, hubY + dirY * len / 2, hubZ + dirZ * len / 2],
+        `${id}-drill-feed`, 'high', 'drill-press', [angle, 0, 0]);
+      kit.sphere(group, wood, spec.w * 0.045, [hubX + spec.w * 0.10, hubY + dirY * len, hubZ + dirZ * len], `${id}-drill-knob`, 'high', 'drill-press');
+    }
+    return;
+  }
+  if (spec.kind === 'spinning-wheel') {
+    // Procedural fallback for the CC0 spinning-wheel GLB: side frames, seat,
+    // a spoked drive wheel, and the spindle frame with its treadle.
+    const wheelX = spec.x - spec.w * 0.10;
+    const wheelY = y + spec.h * 0.55;
+    const wheelZ = spec.z - spec.d * 0.24;
+    for (const side of [-1, 1]) {
+      addBox(kit, group, wood, [0.06, spec.h * 0.40, spec.d * 0.62], [spec.x + side * spec.w * 0.32, y + spec.h * 0.20, spec.z - spec.d * 0.08], `${id}-wheel-frame`, 'base', 'spinning-wheel');
+    }
+    addBox(kit, group, wood, [spec.w * 0.9, spec.h * 0.045, spec.d * 0.38], [spec.x, y + spec.h * 0.43, spec.z + spec.d * 0.24], `${id}-wheel-seat`, 'base', 'spinning-wheel');
+    addBox(kit, group, wood, [spec.w * 0.7, 0.05, 0.05], [spec.x, y + spec.h * 0.08, spec.z + spec.d * 0.28], `${id}-wheel-stretcher`, 'high', 'spinning-wheel');
+    addBox(kit, group, wood, [spec.w * 0.7, 0.05, 0.05], [spec.x, y + spec.h * 0.08, spec.z - spec.d * 0.35], `${id}-wheel-stretcher`, 'high', 'spinning-wheel');
+    kit.torus(group, wood, spec.d * 0.30, 0.028, [wheelX, wheelY, wheelZ], `${id}-wheel-rim`, 'base', 'spinning-wheel', [0, Math.PI / 2, 0]);
+    for (const angle of [0, Math.PI / 3, (Math.PI * 2) / 3]) {
+      addBox(kit, group, wood, [0.03, spec.d * 0.57, 0.03], [wheelX, wheelY, wheelZ], `${id}-wheel-spoke`, 'high', 'spinning-wheel', [angle, 0, 0]);
+    }
+    kit.cylinder(group, wood, [0.035], spec.w * 0.55, 10, [wheelX, wheelY, wheelZ], `${id}-wheel-hub`, 'high', 'spinning-wheel', [0, 0, Math.PI / 2]);
+    for (const side of [-1, 1]) {
+      addBox(kit, group, wood, [0.05, spec.h * 0.28, 0.05], [spec.x + side * spec.w * 0.18, y + spec.h * 0.58, spec.z + spec.d * 0.34], `${id}-wheel-upright`, 'high', 'spinning-wheel');
+    }
+    kit.cylinder(group, materials.metal || wood, [0.022], spec.w * 0.5, 8, [spec.x, y + spec.h * 0.70, spec.z + spec.d * 0.34], `${id}-wheel-spindle`, 'high', 'spinning-wheel', [0, 0, Math.PI / 2]);
+    addBox(kit, group, wood, [spec.w * 0.5, 0.04, spec.d * 0.18], [spec.x + spec.w * 0.05, y + spec.h * 0.10, spec.z + spec.d * 0.30], `${id}-wheel-treadle`, 'high', 'spinning-wheel', [0.3, 0, 0]);
+    return;
+  }
+  if (spec.kind === 'chair') {
+    addBox(kit, group, material, [spec.w, 0.08, spec.d], [spec.x, y + spec.h * 0.55, spec.z], `${id}-chair-seat`, 'base', 'chair');
+    addBox(kit, group, wood, [spec.w, spec.h * 0.48, 0.07], [spec.x, y + spec.h * 0.80, spec.z - spec.d * 0.40], `${id}-chair-back`, 'high', 'chair');
+    for (const xSide of [-1, 1]) {
+      for (const zSide of [-1, 1]) {
+        addBox(kit, group, wood, [0.055, spec.h * 0.55, 0.055], [spec.x + xSide * spec.w * 0.36, y + spec.h * 0.275, spec.z + zSide * spec.d * 0.36], `${id}-chair-leg`, 'high', 'chair');
+      }
+    }
+    return;
+  }
+  if (spec.kind === 'bench') {
+    addBox(kit, group, wood, [spec.w, 0.10, spec.d], [spec.x, y + spec.h, spec.z], `${id}-seat`, 'base', 'bench');
+    for (const xSide of [-1, 1]) {
+      for (const zSide of [-1, 1]) {
+        addBox(kit, group, wood, [0.07, spec.h, 0.07], [spec.x + xSide * (spec.w / 2 - 0.07), y + spec.h / 2, spec.z + zSide * (spec.d / 2 - 0.05)], `${id}-bench-leg`, 'high', 'bench');
+      }
+    }
+    addBox(kit, group, wood, [spec.w * 0.90, 0.06, 0.06], [spec.x, y + spec.h * 0.48, spec.z], `${id}-bench-brace`, 'high', 'bench');
+    return;
+  }
+  if (spec.kind === 'cabinet') {
+    addBox(kit, group, wood, [spec.w, spec.h, spec.d], [spec.x, y + spec.h / 2, spec.z], `${id}-cabinet-body`, 'base', 'cabinet');
+    for (const side of [-1, 1]) {
+      addBox(kit, group, materials.shutter || fabric, [spec.w * 0.43, spec.h * 0.78, 0.045], [spec.x + side * spec.w * 0.23, y + spec.h * 0.52, spec.z + spec.d / 2 + 0.025], `${id}-cabinet-door`, 'high', 'cabinet');
+      addBox(kit, group, materials.light || stone, [0.045, 0.045, 0.055], [spec.x + side * 0.07, y + spec.h * 0.52, spec.z + spec.d / 2 + 0.065], `${id}-cabinet-handle`, 'high', 'cabinet');
+    }
+    addBox(kit, group, stone, [spec.w + 0.06, 0.07, spec.d + 0.06], [spec.x, y + spec.h + 0.035, spec.z], `${id}-cabinet-top`, 'high', 'cabinet');
+    return;
+  }
+  if (spec.kind === 'armchair') {
+    addBox(kit, group, fabric, [spec.w, 0.18, spec.d], [spec.x, y + 0.38, spec.z], `${id}-armchair-seat`, 'base', 'armchair');
+    addBox(kit, group, fabric, [spec.w, spec.h * 0.58, 0.16], [spec.x, y + spec.h * 0.68, spec.z - spec.d / 2 + 0.08], `${id}-armchair-back`, 'high', 'armchair');
+    for (const side of [-1, 1]) {
+      addBox(kit, group, fabric, [0.14, 0.34, spec.d], [spec.x + side * (spec.w / 2 - 0.07), y + 0.60, spec.z], `${id}-armchair-arm`, 'high', 'armchair');
+      addBox(kit, group, wood, [0.06, 0.30, 0.06], [spec.x + side * (spec.w / 2 - 0.08), y + 0.15, spec.z + spec.d / 2 - 0.08], `${id}-armchair-leg`, 'high', 'armchair');
+      addBox(kit, group, wood, [0.06, 0.30, 0.06], [spec.x + side * (spec.w / 2 - 0.08), y + 0.15, spec.z - spec.d / 2 + 0.08], `${id}-armchair-leg`, 'high', 'armchair');
+    }
+    return;
+  }
+  if (spec.kind === 'sofa') {
+    addBox(kit, group, fabric, [spec.w, 0.22, spec.d], [spec.x, y + 0.34, spec.z], `${id}-sofa-seat`, 'base', 'sofa');
+    addBox(kit, group, fabric, [spec.w, spec.h * 0.52, 0.18], [spec.x, y + spec.h * 0.66, spec.z - spec.d / 2 + 0.09], `${id}-sofa-back`, 'high', 'sofa');
+    for (const side of [-1, 1]) {
+      addBox(kit, group, fabric, [0.16, 0.36, spec.d], [spec.x + side * (spec.w / 2 - 0.08), y + 0.58, spec.z], `${id}-sofa-arm`, 'high', 'sofa');
+      addBox(kit, group, wood, [0.07, 0.24, 0.07], [spec.x + side * (spec.w / 2 - 0.10), y + 0.12, spec.z + spec.d / 2 - 0.09], `${id}-sofa-leg`, 'high', 'sofa');
+      addBox(kit, group, wood, [0.07, 0.24, 0.07], [spec.x + side * (spec.w / 2 - 0.10), y + 0.12, spec.z - spec.d / 2 + 0.09], `${id}-sofa-leg`, 'high', 'sofa');
+    }
+    for (const side of [-1, 1]) {
+      addBox(kit, group, material, [spec.w * 0.40, 0.12, spec.d * 0.62], [spec.x + side * spec.w * 0.22, y + 0.50, spec.z + 0.04], `${id}-sofa-cushion`, 'high', 'sofa');
+    }
+    return;
+  }
+  if (spec.kind === 'tool-chest') {
+    addBox(kit, group, stone, [spec.w, spec.h, spec.d], [spec.x, y + spec.h / 2, spec.z], `${id}-tool-chest-body`, 'base', 'tool-chest');
+    for (let drawer = 0; drawer < 3; drawer += 1) {
+      addBox(kit, group, materials.shutter || wood, [spec.w * 0.86, spec.h * 0.22, 0.04], [spec.x, y + spec.h * (0.24 + drawer * 0.26), spec.z + spec.d / 2 + 0.02], `${id}-tool-chest-drawer`, 'high', 'tool-chest');
+      addBox(kit, group, materials.light || stone, [spec.w * 0.30, 0.035, 0.05], [spec.x, y + spec.h * (0.24 + drawer * 0.26), spec.z + spec.d / 2 + 0.05], `${id}-tool-chest-handle`, 'high', 'tool-chest');
+    }
+    addBox(kit, group, wood, [spec.w * 0.5, 0.05, 0.08], [spec.x, y + spec.h + 0.025, spec.z], `${id}-tool-chest-top-handle`, 'high', 'tool-chest');
+    return;
+  }
+  if (spec.kind === 'crate') {
+    addBox(kit, group, wood, [spec.w, spec.h, spec.d], [spec.x, y + spec.h / 2, spec.z], `${id}-crate-body`, 'base', 'crate');
+    for (const side of [-1, 1]) {
+      addBox(kit, group, stone, [spec.w + 0.035, 0.055, 0.045], [spec.x, y + spec.h * (side > 0 ? 0.78 : 0.22), spec.z + spec.d / 2 + 0.025], `${id}-crate-band`, 'high', 'crate');
+    }
+    addBox(kit, group, stone, [0.055, spec.h * 0.82, 0.045], [spec.x, y + spec.h / 2, spec.z + spec.d / 2 + 0.03], `${id}-crate-brace`, 'high', 'crate', [0, 0, 0.65]);
+    return;
+  }
+  if (spec.kind === 'planter') {
+    kit.cylinder(group, stone, [spec.w * 0.42, spec.w * 0.50], spec.h * 0.62, 12, [spec.x, y + spec.h * 0.31, spec.z], `${id}-planter-pot`, 'base', 'planter');
+    kit.sphere(group, materials.leaf || fabric, spec.w * 0.46, [spec.x, y + spec.h * 0.82, spec.z], `${id}-planter-leaves`, 'high', 'planter', [1, 0.85, 1]);
+    return;
+  }
+  if (spec.kind === 'goods') {
+    const goodsY = y + 0.88;
+    for (let item = 0; item < 4; item += 1) {
+      const itemX = spec.x + (item - 1.5) * spec.w * 0.22;
+      kit.sphere(group, item % 2 ? materials.leaf || fabric : material, 0.09 + (item % 2) * 0.025, [itemX, goodsY, spec.z], `${id}-goods`, 'high', 'goods', [1, 0.85, 1]);
+    }
+    return;
+  }
+  if (spec.kind === 'tool-rack' || spec.kind === 'weapon-rack') {
+    const rackY = y + 0.52 + spec.h / 2;
+    addBox(kit, group, wood, [spec.w, spec.h, 0.08], [spec.x, rackY, spec.z - spec.d / 2], `${id}-${spec.kind}-back`, 'base', spec.kind);
+    for (let tool = 0; tool < 3; tool += 1) {
+      const toolX = spec.x + (tool - 1) * spec.w * 0.28;
+      kit.cylinder(group, tool === 1 ? stone : wood, [0.025], spec.h * 0.72, 8, [toolX, rackY, spec.z + 0.04], `${id}-${spec.kind}-tool`, 'high', spec.kind);
+      addBox(kit, group, materials.shutter || stone, [0.16, 0.08, 0.06], [toolX, rackY + spec.h * 0.30, spec.z + 0.05], `${id}-${spec.kind}-head`, 'high', spec.kind);
+    }
+    return;
+  }
+  if (spec.kind === 'star-chart') {
+    const chartY = y + 0.72 + spec.h / 2;
+    addBox(kit, group, stone, [spec.w + 0.10, spec.h + 0.10, 0.07], [spec.x, chartY, spec.z], `${id}-star-chart-frame`, 'base', 'star-chart');
+    addBox(kit, group, material, [spec.w, spec.h, 0.035], [spec.x, chartY, spec.z + 0.055], `${id}-star-chart-paper`, 'high', 'star-chart');
+    for (let star = 0; star < 6; star += 1) {
+      const starX = spec.x + ((star % 3) - 1) * spec.w * 0.27;
+      const starY = chartY + (star < 3 ? -1 : 1) * spec.h * 0.22;
+      kit.sphere(group, materials.light || stone, 0.025, [starX, starY, spec.z + 0.085], `${id}-star`, 'high', 'star-chart', [1, 1, 1]);
+    }
+    return;
+  }
+  if (spec.kind === 'towel') {
+    addBox(kit, group, fabric, [spec.w, 0.045, spec.d], [spec.x, y + spec.h + 0.03, spec.z], `${id}-towel`, 'high', 'towel');
+    addBox(kit, group, fabric, [spec.w * 0.82, 0.28, 0.035], [spec.x, y + spec.h - 0.10, spec.z + spec.d / 2], `${id}-towel-drape`, 'high', 'towel');
+    return;
+  }
+  if (spec.kind === 'oars') {
+    for (const side of [-1, 1]) {
+      addBox(kit, group, wood, [spec.w, 0.055, 0.055], [spec.x, y + 0.07 + side * 0.07, spec.z], `${id}-oar`, 'high', 'oars', [0, 0, side * 0.18]);
+      addBox(kit, group, wood, [spec.w * 0.28, 0.10, 0.12], [spec.x + side * spec.w * 0.38, y + 0.07 + side * 0.07, spec.z], `${id}-oar-blade`, 'high', 'oars', [0, 0, side * 0.18]);
+    }
+    return;
+  }
+  if (spec.kind === 'boat') {
+    addBox(kit, group, wood, [spec.w, spec.h * 0.55, spec.d], [spec.x, y + spec.h * 0.28, spec.z], `${id}-hull`, 'base', 'boat');
+    addBox(kit, group, materials.plinth || wood, [spec.w * 0.72, 0.06, spec.d * 0.82], [spec.x, y + spec.h * 0.62, spec.z], `${id}-boat-interior`, 'high', 'boat');
+    return;
+  }
+  if (spec.kind === 'lifebuoy') {
+    const placed = kit.asset?.(group, 'lifebuoy', {
+      position: [spec.x, y + spec.h, spec.z],
+      size: [spec.w, spec.w * 1.07, spec.d],
+      name: `${id}-lifebuoy-asset`,
+      detail: 'high',
+      part: 'lifebuoy',
+    });
+    if (!placed) {
+      kit.torus(group, materials.shutter || fabric, spec.w / 2, spec.d / 2, [spec.x, y + spec.h + spec.w / 2, spec.z], `${id}-lifebuoy-ring`, 'high', 'lifebuoy');
+    }
+    return;
+  }
+  if (spec.kind === 'rope') {
+    kit.torus(group, material, spec.w * 0.42, 0.025, [spec.x, y + spec.h, spec.z], `${id}-rope`, 'high', 'rope', [Math.PI / 2, 0, 0]);
+    return;
+  }
+  addBox(kit, group, material, [spec.w, spec.h, spec.d], [spec.x, y + spec.h / 2, spec.z], `${id}-${spec.kind}`, 'base', spec.kind);
+}
+
+/**
+ * Interactive door dressing for a GTA-style facade: the doorway hole in
+ * the shell gets a hinged plank panel (braces, handle, trim, entrance
+ * steps) that defaults shut. The player opens it with the interact key;
+ * only then does walking into the doorway fire the fade/teleport
+ * transition. The panel hangs on a pivot Group so the settlement bake
+ * step leaves it dynamic.
+ */
+export function addExteriorDoorDress(kit, group, building, materials) {
+  const door = getDoorSpec(building);
+  if (door.radius) return;
+  const trim = materials.trim || materials.plinth || materials.foundation || materials.door;
+  const wood = materials.door || materials.trunk || trim;
+  const metal = materials.metal || trim;
+  const id = building.id;
+  const panelWidth = door.width * 0.96;
+  const doorPivot = new THREE.Group();
+  doorPivot.name = `${id}-door-pivot`;
+  doorPivot.position.set(door.x - door.width / 2 + 0.02, INTERIOR_FLOOR_HEIGHT, door.z);
+  group.add(doorPivot);
+  addBox(kit, doorPivot, wood, [panelWidth, door.height, 0.07],
+    [panelWidth / 2, door.height / 2, 0], `${id}-door-panel`, 'base', 'door-panel');
+  for (const fraction of [0.26, 0.74]) {
+    addBox(kit, doorPivot, wood, [panelWidth, 0.15, 0.035],
+      [panelWidth / 2, door.height * fraction, 0.055],
+      `${id}-door-brace`, 'base', 'door-panel');
+  }
+  addBox(kit, doorPivot, metal, [0.17, 0.05, 0.07],
+    [door.width - 0.19, 1.0, 0.08],
+    `${id}-door-handle`, 'base', 'door-trim');
+  doorPivot.traverse((object) => {
+    if (object.isMesh) {
+      object.receiveShadow = true;
+      object.castShadow = true;
+    }
+  });
+  // Swings outward against the facade; the pseudo-room panel under the
+  // same record swings inward inside the separate room.
+  registerDoorPivot(doorKeyFor(building), doorPivot, -Math.PI * 0.52, false);
+  for (const side of [-1, 1]) {
+    addBox(kit, group, trim, [0.10, door.height, 0.16],
+      [door.x + side * (door.width / 2 + 0.05), INTERIOR_FLOOR_HEIGHT + door.height / 2, door.z],
+      `${id}-door-jamb`, 'high', 'door-trim');
+  }
+  addBox(kit, group, trim, [door.width + 0.20, 0.12, 0.18],
+    [door.x, INTERIOR_FLOOR_HEIGHT + door.height + 0.06, door.z], `${id}-door-lintel`, 'high', 'door-trim');
+  if (building.variant !== 'lighthouse' && building.variant !== 'boathouse') {
+    for (let step = 0; step < 3; step += 1) {
+      const stepHeight = 0.08 * (step + 1);
+      addBox(kit, group, trim,
+        [door.width + 0.28, stepHeight, 0.24],
+        [door.x, stepHeight / 2, door.z + 0.72 - step * 0.22],
+        `${id}-entrance-step`, 'base', 'entrance-step');
+    }
+  }
+}
+
+
+// Per-variant interior dressing: the partition wall, ceiling beams and the
+// hanging lamp used to be one identical template in every GTA room. The
+// collision spec (getPartitionSpec) is unchanged; only the visible style
+// differs — wall material and flush rear-face decor, beam weight/material,
+// and the lamp fixture hanging over the main point light at (0, 2.5, 0).
+const PARTITION_STYLE = {
+  castle: 'stone', tower: 'stone', watchtower: 'stone',
+  bathhouse: 'bath',
+  tavern: 'timber', inn: 'timber', granary: 'timber', boathouse: 'timber',
+  factory: 'metal', workshop: 'metal',
+};
+
+const BEAM_STYLE = {
+  castle: 'heavy', tavern: 'heavy', granary: 'heavy', boathouse: 'heavy',
+  tower: 'heavy', watchtower: 'heavy',
+  bathhouse: 'vault',
+  factory: 'steel', workshop: 'steel',
+};
+
+const LAMP_STYLE = {
+  castle: 'chandelier', tavern: 'chandelier', inn: 'chandelier', villa: 'chandelier',
+  factory: 'pendant', workshop: 'pendant',
+  bathhouse: 'bath-lantern',
+  shop: 'lantern-row',
+};
+
+function addRodBetween(kit, group, material, from, to, radius, name, part) {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const dz = to[2] - from[2];
+  const len = Math.hypot(dx, dy, dz);
+  if (!(len > 0.001)) return;
+  // Cylinder axis is +Y; Euler XYZ applies Rz then Ry: Y -> (-sinB, cosB, 0)
+  // under Rz(B), then Ry(P) turns it to (-sinB*cosP, cosB, sinB*sinP).
+  const beta = Math.acos(Math.max(-1, Math.min(1, dy / len)));
+  const phi = Math.atan2(dz, -dx);
+  kit.cylinder(
+    group, material, [radius], len, 8,
+    [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2],
+    name, 'high', part, [0, phi, beta],
+  );
+}
+
+function addLanternFixture(kit, group, materials, id, x, z, topY, bulbY, scale, main) {
+  const metal = materials.metal || materials.door;
+  const suffix = main ? '' : '-side';
+  const cordBottom = bulbY + 0.24 * scale;
+  if (topY - cordBottom > 0.03) {
+    kit.cylinder(group, metal, [0.016], topY - cordBottom, 8,
+      [x, (topY + cordBottom) / 2, z], `${id}-lantern${suffix}-cord`, 'high', 'lamp-fixture');
+  }
+  kit.cylinder(group, metal, [0.05 * scale, 0.18 * scale], 0.09 * scale, 12,
+    [x, bulbY + 0.21 * scale, z], `${id}-lantern${suffix}-cap`, 'high', 'lamp-fixture');
+  kit.torus(group, metal, 0.155 * scale, 0.014, [x, bulbY + 0.16 * scale, z],
+    `${id}-lantern${suffix}-ring`, 'high', 'lamp-fixture', [Math.PI / 2, 0, 0]);
+  for (const px of [-1, 1]) {
+    for (const pz of [-1, 1]) {
+      addBox(kit, group, metal, [0.028, 0.34 * scale, 0.028],
+        [x + px * 0.135 * scale, bulbY, z + pz * 0.135 * scale],
+        `${id}-lantern${suffix}-post`, 'high', 'lamp-fixture');
+    }
+  }
+  kit.torus(group, metal, 0.155 * scale, 0.014, [x, bulbY - 0.16 * scale, z],
+    `${id}-lantern${suffix}-ring`, 'high', 'lamp-fixture', [Math.PI / 2, 0, 0]);
+  kit.cylinder(group, metal, [0.13 * scale, 0.045 * scale], 0.07 * scale, 12,
+    [x, bulbY - 0.20 * scale, z], `${id}-lantern${suffix}-base`, 'high', 'lamp-fixture');
+  kit.sphere(group, materials.light || metal, 0.085 * scale, [x, bulbY, z],
+    `${id}-interior-lamp${suffix}`, 'high', 'lamp', [1, 1, 1]);
+}
+
+function addChandelierFixture(kit, group, materials, id, topY, ringY) {
+  // Procedural fallback for the CC0 lantern-chandelier GLB: two candle rings
+  // joined by spokes, chains up to an apex ring, and a glowing core orb.
+  const dark = materials.metal || materials.door;
+  const candleMat = materials.trim || materials.plinth || dark;
+  const hubY = ringY + 0.34;
+  const apexY = ringY + 0.48;
+  kit.cylinder(group, dark, [0.024], Math.max(0.05, topY - hubY), 10,
+    [0, (topY + hubY) / 2, 0], `${id}-chandelier-stem`, 'high', 'lamp-fixture');
+  kit.sphere(group, dark, 0.05, [0, hubY, 0], `${id}-chandelier-hub`, 'high', 'lamp-fixture', [1, 1, 1]);
+  kit.torus(group, dark, 0.085, 0.016, [0, apexY, 0], `${id}-chandelier-apex`, 'high', 'lamp-fixture', [Math.PI / 2, 0, 0]);
+  kit.torus(group, dark, 0.44, 0.032, [0, ringY, 0], `${id}-chandelier-ring`, 'high', 'lamp-fixture', [Math.PI / 2, 0, 0]);
+  kit.torus(group, dark, 0.26, 0.022, [0, ringY + 0.20, 0], `${id}-chandelier-ring`, 'high', 'lamp-fixture', [Math.PI / 2, 0, 0]);
+  for (const deg of [30, 150, 270]) {
+    const a = deg * Math.PI / 180;
+    addRodBetween(kit, group, dark, [0, hubY, 0],
+      [Math.cos(a) * 0.44, ringY, Math.sin(a) * 0.44], 0.016, `${id}-chandelier-spoke`, 'lamp-fixture');
+  }
+  for (const deg of [90, 210, 330]) {
+    const a = deg * Math.PI / 180;
+    addRodBetween(kit, group, dark,
+      [Math.cos(a) * 0.085, apexY, Math.sin(a) * 0.085],
+      [Math.cos(a) * 0.44, ringY + 0.02, Math.sin(a) * 0.44], 0.012, `${id}-chandelier-chain`, 'lamp-fixture');
+  }
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i * 60 + 15) * Math.PI / 180;
+    const cx = Math.cos(a) * 0.44;
+    const cz = Math.sin(a) * 0.44;
+    kit.cylinder(group, candleMat, [0.017], 0.15, 8, [cx, ringY + 0.10, cz],
+      `${id}-chandelier-candle`, 'high', 'lamp-fixture');
+    kit.sphere(group, getEmberMaterial(), 0.024, [cx, ringY + 0.205, cz],
+      `${id}-chandelier-flame`, 'high', 'lamp', [1, 1.7, 1]);
+  }
+  kit.sphere(group, materials.light || dark, 0.065, [0, ringY + 0.20, 0],
+    `${id}-interior-lamp`, 'high', 'lamp', [1, 1, 1]);
+}
+
+function addPendantFixture(kit, group, materials, id, topY, shadeY) {
+  // Procedural fallback for the CC0 hanging industrial lamp GLB.
+  const metal = materials.metal || materials.door;
+  const rodBottom = shadeY + 0.15;
+  if (topY - rodBottom > 0.03) {
+    kit.cylinder(group, metal, [0.018], topY - rodBottom, 8,
+      [0, (topY + rodBottom) / 2, 0], `${id}-pendant-rod`, 'high', 'lamp-fixture');
+  }
+  kit.cylinder(group, metal, [0.045], 0.07, 10, [0, shadeY + 0.14, 0],
+    `${id}-pendant-collar`, 'high', 'lamp-fixture');
+  kit.cylinder(group, metal, [0.06, 0.30], 0.22, 18, [0, shadeY, 0],
+    `${id}-pendant-shade`, 'high', 'lamp-fixture');
+  kit.sphere(group, materials.light || metal, 0.06, [0, shadeY - 0.13, 0],
+    `${id}-interior-lamp`, 'high', 'lamp', [1, 1, 1]);
+}
+
+function addPartitionDecor(kit, group, building, materials, partition, rects, style, id) {
+  // Flush dressing on the spec wall: opening trim on the entry face and
+  // style-specific decor on the rear face. Everything stays within the
+  // partition clearance the furniture layout already reserves (wall face
+  // +0.08), so collision rectangles and routes are untouched.
+  const wood = materials.trunk || materials.door;
+  const trimMat = style === 'metal' ? (materials.metal || wood) : (materials.trim || wood);
+  const floorY = partition.minY;
+  const topY = partition.maxY;
+  const midY = (floorY + topY) / 2;
+  const wallH = topY - floorY;
+  const zFront = partition.z + partition.thickness / 2;
+  const zRear = partition.z - partition.thickness / 2;
+  const openingH = partition.openingTop - floorY;
+  for (const side of [-1, 1]) {
+    addBox(kit, group, trimMat, [0.10, openingH + 0.06, 0.05],
+      [partition.openingX + side * (partition.openingWidth / 2 + 0.05), floorY + openingH / 2, zFront + 0.025],
+      `${id}-partition-jamb`, 'high', 'interior-partition');
+  }
+  addBox(kit, group, trimMat, [partition.openingWidth + 0.34, 0.16, 0.06],
+    [partition.openingX, partition.openingTop + 0.04, zFront + 0.03],
+    `${id}-partition-lintel-trim`, 'high', 'interior-partition');
+  for (const faceZ of [zFront + 0.022, zRear - 0.022]) {
+    addBox(kit, group, trimMat, [partition.innerW, 0.12, 0.045],
+      [0, topY - 0.07, faceZ], `${id}-partition-rail`, 'high', 'interior-partition');
+    addBox(kit, group, trimMat, [partition.innerW, 0.13, 0.04],
+      [0, floorY + 0.07, faceZ], `${id}-partition-baseboard`, 'high', 'interior-partition');
+  }
+  const segments = rects
+    .filter((r) => r.kind !== 'lintel' && r.w > 0.05)
+    .map((r) => ({ x0: r.x - r.w / 2, x1: r.x + r.w / 2, cx: r.x, w: r.w }));
+  const variant = building.variant || '';
+  if (style === 'stone') {
+    for (const side of [-1, 1]) {
+      const px = partition.openingX + side * (partition.openingWidth / 2 + 0.16);
+      addBox(kit, group, materials.stone || trimMat, [0.24, wallH - 0.1, 0.055],
+        [px, midY, zRear - 0.028], `${id}-partition-pilaster`, 'high', 'interior-partition');
+      kit.sphere(group, getEmberMaterial(), 0.05, [px, floorY + 1.95, zRear - 0.09],
+        `${id}-partition-flame`, 'high', 'lamp', [1, 1.5, 1]);
+    }
+  } else if (style === 'bath') {
+    // Voussoir arch over the opening on the entry face.
+    const cx = partition.openingX;
+    const cy = partition.openingTop - 0.03;
+    const radius = partition.openingWidth / 2 + 0.09;
+    for (let i = 0; i < 7; i += 1) {
+      const a = Math.PI * i / 6;
+      addBox(kit, group, trimMat, [0.17, 0.10, 0.055],
+        [cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, zFront + 0.028],
+        `${id}-partition-arch`, 'high', 'interior-partition', [0, 0, a + Math.PI / 2]);
+    }
+    addBox(kit, group, trimMat, [0.15, 0.24, 0.07],
+      [cx, cy + radius + 0.03, zFront + 0.035], `${id}-partition-keystone`, 'high', 'interior-partition');
+    for (const seg of segments) {
+      if (seg.w < 1.4) continue;
+      kit.cylinder(group, materials.metal || trimMat, [0.022], Math.min(1.6, seg.w * 0.5), 8,
+        [seg.cx, floorY + 1.52, zRear - 0.06], `${id}-partition-towelrail`, 'high', 'interior-partition', [0, 0, Math.PI / 2]);
+      addBox(kit, group, materials.fabric || wood, [0.30, 0.52, 0.03],
+        [seg.cx - 0.3, floorY + 1.24, zRear - 0.055], `${id}-partition-towel`, 'high', 'interior-partition');
+      addBox(kit, group, materials.fabric || wood, [0.30, 0.52, 0.03],
+        [seg.cx + 0.3, floorY + 1.24, zRear - 0.055], `${id}-partition-towel`, 'high', 'interior-partition');
+    }
+  } else if (style === 'timber') {
+    const grooveMat = materials.door || wood;
+    for (const seg of segments) {
+      for (let x = seg.x0 + 0.3; x < seg.x1 - 0.15; x += 0.5) {
+        addBox(kit, group, grooveMat, [0.035, wallH - 0.3, 0.02],
+          [x, midY, zRear - 0.012], `${id}-partition-groove`, 'high', 'interior-partition');
+      }
+      if (variant === 'granary') {
+        addBox(kit, group, grooveMat, [Math.min(seg.w * 0.85, 2.2), 0.09, 0.025],
+          [seg.cx, midY, zRear - 0.014], `${id}-partition-brace`, 'high', 'interior-partition', [0, 0, 0.45]);
+      }
+      if (variant === 'boathouse') {
+        kit.torus(group, materials.fabric || wood, 0.15, 0.028,
+          [seg.cx, floorY + 1.55, zRear - 0.035], `${id}-partition-rope`, 'high', 'interior-partition', [0, 0, 0]);
+      }
+    }
+    if (variant === 'tavern') {
+      for (const side of [-1, 1]) {
+        const sx = partition.openingX + side * (partition.openingWidth / 2 + 0.2);
+        addBox(kit, group, trimMat, [0.07, 0.16, 0.07],
+          [sx, floorY + 1.72, zRear - 0.05], `${id}-partition-sconce`, 'high', 'sconce');
+        kit.sphere(group, getEmberMaterial(), 0.045, [sx, floorY + 1.86, zRear - 0.07],
+          `${id}-partition-flame`, 'high', 'lamp', [1, 1.5, 1]);
+      }
+    }
+  } else if (style === 'metal') {
+    for (let x = -partition.innerW / 2 + 0.4; x < partition.innerW / 2 - 0.2; x += 1.1) {
+      if (Math.abs(x - partition.openingX) < partition.openingWidth / 2 + 0.15) continue;
+      addBox(kit, group, trimMat, [0.055, wallH - 0.3, 0.025],
+        [x, midY, zRear - 0.013], `${id}-partition-seam`, 'high', 'interior-partition');
+      addBox(kit, group, trimMat, [0.055, wallH - 0.3, 0.025],
+        [x, midY, zFront + 0.013], `${id}-partition-seam`, 'high', 'interior-partition');
+    }
+  } else if (variant === 'shop') {
+    for (const seg of segments) {
+      if (seg.w < 0.9) continue;
+      const shelfW = Math.min(seg.w - 0.3, 1.7);
+      for (const shelfY of [floorY + 1.12, floorY + 1.52]) {
+        addBox(kit, group, wood, [shelfW, 0.045, 0.07],
+          [seg.cx, shelfY, zRear - 0.035], `${id}-partition-shelf`, 'high', 'interior-partition');
+      }
+      for (const off of [-0.3, 0, 0.3]) {
+        addBox(kit, group, materials.fabric || wood, [0.16, 0.2, 0.05],
+          [seg.cx + off * shelfW, floorY + 1.24, zRear - 0.045], `${id}-partition-goods`, 'high', 'interior-partition');
+      }
+    }
+  } else if (variant === 'villa' && segments.length) {
+    const seg = segments[0];
+    addBox(kit, group, trimMat, [0.85, 0.62, 0.04],
+      [seg.cx, floorY + 1.55, zRear - 0.03], `${id}-partition-art-frame`, 'high', 'wall-art');
+    addBox(kit, group, materials.fabric || wood, [0.72, 0.5, 0.02],
+      [seg.cx, floorY + 1.55, zRear - 0.055], `${id}-partition-art`, 'high', 'wall-art');
+  } else if (variant === 'dome' && segments.length) {
+    const seg = segments[segments.length - 1];
+    kit.torus(group, trimMat, 0.30, 0.035, [seg.cx, floorY + 1.7, zRear - 0.02],
+      `${id}-partition-medallion`, 'high', 'interior-partition', [0, 0, 0]);
+    kit.cylinder(group, materials.fabric || wood, [0.24], 0.03, 18,
+      [seg.cx, floorY + 1.7, zRear - 0.02], `${id}-partition-medallion-core`, 'high', 'interior-partition', [Math.PI / 2, 0, 0]);
+  }
+  // Seeded wall picture on a wide rear-face segment (styles without a
+  // dedicated rear-face feature; bath rails, shop shelves, villa art and
+  // the dome medallion already dress theirs).
+  if (style !== 'bath' && style !== 'metal' && variant !== 'shop' && variant !== 'villa' && variant !== 'dome') {
+    const wide = segments.filter((s) => s.w >= 1.6);
+    if (wide.length) {
+      const rand = seededRandom(hash32('partition-wall-art-v1', id));
+      const seg = wide[Math.floor(rand() * wide.length) % wide.length];
+      const palette = [0x8a4b3a, 0x51606e, 0x6b7a4f, 0xa8894f, 0x704838];
+      const canvas = canvasMaterial(palette[Math.floor(rand() * palette.length) % palette.length]);
+      addBox(kit, group, trimMat, [0.95, 0.68, 0.045],
+        [seg.cx, floorY + 1.58, zRear - 0.032], `${id}-partition-picture-frame`, 'high', 'wall-art');
+      addBox(kit, group, canvas, [0.82, 0.55, 0.02],
+        [seg.cx, floorY + 1.58, zRear - 0.055], `${id}-partition-picture`, 'high', 'wall-art');
+    }
+  }
+  // Interactive partition door: a pivot panel hanging in the partition
+  // opening, registered under its own key so F toggles it independently
+  // of the entrance door. Defaults open (resting swung into the rear
+  // room); shutting it adds a dynamic collision rect (isBuildingBlocked).
+  const pKey = partitionDoorKeyFor(building);
+  if (pKey) {
+    const panelW = partition.openingWidth * 0.94;
+    const panelH = Math.max(0.4, openingH - 0.08);
+    const pivot = new THREE.Group();
+    pivot.name = `${id}-partition-door-pivot`;
+    pivot.position.set(
+      partition.openingX - partition.openingWidth / 2 + 0.04,
+      floorY + 0.03,
+      partition.z,
+    );
+    group.add(pivot);
+    const placed = kit.asset?.(pivot, 'door', {
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [panelW, panelH / 2, 1],
+      name: `${id}-partition-door-asset`,
+      detail: 'base',
+      part: 'door',
+    });
+    if (!placed) {
+      addBox(kit, pivot, materials.door || wood, [panelW, panelH, 0.06],
+        [panelW / 2, panelH / 2, 0], `${id}-partition-door`, 'base', 'door');
+      addBox(kit, pivot, materials.metal || trimMat, [0.05, 0.05, 0.09],
+        [panelW * 0.78, Math.min(1.0, panelH * 0.52), 0.07], `${id}-partition-door-handle`, 'high', 'door-trim');
+    }
+    pivot.traverse((object) => {
+      if (object.isMesh) {
+        object.receiveShadow = true;
+        object.castShadow = false;
+      }
+    });
+    registerDoorPivot(pKey, pivot, Math.PI * 0.46, true);
+  }
+}
+
+function addInteriorStair(kit, group, building, materials, floorMaterial, trim, wood, stair) {
+  const id = building.id;
+  const groundY = INTERIOR_FLOOR_HEIGHT;
+  // Solid stacked treads climbing from the entry hall to the upper floor,
+  // hugging the side wall opposite any annex wing.
+  for (let i = 0; i < stair.steps; i += 1) {
+    const topY = groundY + stair.rise * (i + 1) / stair.steps;
+    const z = stair.zBottom - (i + 0.5) * stair.tread;
+    addBox(kit, group, wood, [stair.width, topY - groundY + 0.12, stair.tread + 0.04],
+      [stair.centerX, (topY + groundY) / 2 - 0.02, z], `${id}-stair-tread`, 'base', 'stair');
+  }
+  // Upper floor slab over the back room, embedded into the side walls.
+  const slabBackZ = -stair.floorD / 2 - 0.3;
+  addBox(kit, group, floorMaterial, [stair.floorW + 0.3, UPPER_SLAB_THICKNESS, stair.slabEdgeZ - slabBackZ],
+    [0, stair.upperY - UPPER_SLAB_THICKNESS / 2, (stair.slabEdgeZ + slabBackZ) / 2],
+    `${id}-upper-floor`, 'base', 'upper-floor');
+  // Edge beam and support posts carry the slab over the back room.
+  addBox(kit, group, trim, [stair.floorW, 0.24, 0.16],
+    [0, stair.upperY - 0.21, stair.slabEdgeZ + 0.02], `${id}-upper-edge-beam`, 'high', 'upper-floor');
+  for (const px of [-stair.floorW / 2 + 0.45, stair.floorW / 2 - 0.45]) {
+    if (px >= stair.minX - 0.2 && px <= stair.maxX + 0.2) continue;
+    addBox(kit, group, wood, [0.18, stair.soffitY - groundY, 0.18],
+      [px, (groundY + stair.soffitY) / 2, stair.slabEdgeZ - 0.4], `${id}-upper-post`, 'high', 'upper-floor');
+  }
+  // Beams under the slab finish the ground-floor ceiling of the back room.
+  for (const bz of [stair.slabEdgeZ - 1.0, -stair.floorD * 0.22, -stair.floorD / 2 + 0.9]) {
+    if (bz >= stair.slabEdgeZ) continue;
+    addBox(kit, group, wood, [stair.floorW, 0.16, 0.14],
+      [0, stair.soffitY - 0.08, bz], `${id}-upper-beam`, 'high', 'ceiling-beam');
+  }
+  // Balustrade along the open side of the flight and along the slab edge.
+  const railLen = Math.hypot(stair.run, stair.rise) + 0.25;
+  const railAngle = Math.atan2(stair.rise, stair.run);
+  addBox(kit, group, trim, [0.07, 0.05, railLen],
+    [stair.openX, groundY + stair.rise / 2 + 0.95, stair.zBottom - stair.run / 2],
+    `${id}-stair-rail`, 'high', 'stair', [railAngle, 0, 0]);
+  for (let i = 0; i < stair.steps; i += 2) {
+    const topY = groundY + stair.rise * (i + 1) / stair.steps;
+    const z = stair.zBottom - (i + 0.5) * stair.tread;
+    addBox(kit, group, wood, [0.06, 0.95, 0.06],
+      [stair.openX, topY + 0.475, z], `${id}-stair-baluster`, 'high', 'stair');
+  }
+  const guardEndX = -stair.side * stair.floorW / 2;
+  const guardLen = Math.abs(guardEndX - stair.openX);
+  addBox(kit, group, trim, [guardLen, 0.06, 0.08],
+    [(guardEndX + stair.openX) / 2, stair.upperY + 0.92, stair.slabEdgeZ - 0.06],
+    `${id}-upper-guardrail`, 'high', 'upper-floor');
+  for (let f = 0.08; f < 0.96; f += 0.14) {
+    const gx = stair.openX + (guardEndX - stair.openX) * f;
+    addBox(kit, group, wood, [0.05, 0.92, 0.05],
+      [gx, stair.upperY + 0.46, stair.slabEdgeZ - 0.06], `${id}-upper-baluster`, 'high', 'upper-floor');
+  }
+  // A lantern hangs from the slab soffit over the back room's ground
+  // floor; the main lamp serves the double-height entry hall and the
+  // upper floor above it.
+  addLanternFixture(kit, group, materials, id, 0, stair.slabEdgeZ - 1.7, stair.soffitY, stair.soffitY - 0.55, 1, false);
+}
+
+function addLighthouseStair(kit, group, building, floorMaterial, trim, wood, spec) {
+  const id = building.id;
+  const floorTop = INTERIOR_FLOOR_HEIGHT + 0.08;
+  const ceilingBottom = building.height - 0.17;
+  // Central column: the spiral treads hang between it and the tower wall,
+  // and it continues through the deck as the lantern post.
+  kit.cylinder(group, wood, [spec.columnR], Math.max(0.2, ceilingBottom - floorTop), 12,
+    [0, (floorTop + ceilingBottom) / 2, 0], `${id}-lighthouse-column`, 'base', 'stair');
+  // Keeper's deck under the lantern.
+  kit.cylinder(group, floorMaterial, [spec.innerR + 0.12], 0.16, 24,
+    [0, spec.deckY - 0.08, 0], `${id}-lighthouse-deck`, 'base', 'upper-floor');
+  kit.torus(group, trim, spec.innerR - 0.04, 0.045, [0, spec.deckY - 0.2, 0], `${id}-lighthouse-deck-rim`, 'high', 'upper-floor', [Math.PI / 2, 0, 0]);
+  const r0 = spec.columnR - 0.02;
+  const r1 = spec.innerR - 0.02;
+  const radialLen = r1 - r0;
+  const rCenter = (r0 + r1) / 2;
+  const arcLen = (Math.PI * 2 * spec.rMid) / spec.stepsPerTurn + 0.05;
+  for (let i = 0; i < spec.totalSteps; i += 1) {
+    const angle = spec.startAngle + (i + 0.5) * spec.anglePerStep;
+    const topY = spec.groundY + (i + 1) * spec.riser;
+    addBox(kit, group, wood, [radialLen, 0.09, arcLen],
+      [Math.sin(angle) * rCenter, topY - 0.045, Math.cos(angle) * rCenter],
+      `${id}-lighthouse-step`, 'base', 'stair', [0, angle - Math.PI / 2, 0]);
+  }
+}
+
+function addObservatoryDeck(kit, group, building, floorMaterial, trim, wood, spec) {
+  const id = building.id;
+  const floorTop = INTERIOR_FLOOR_HEIGHT + 0.04;
+  const deckTop = spec.deckY - 0.02;
+  const deckH = Math.max(0.1, deckTop - floorTop);
+  // Tiered plank rows form the rear gallery segment against the back wall.
+  for (let z = spec.chordZ + 0.15; z > -spec.innerR; z -= 0.3) {
+    const halfW = Math.sqrt(Math.max(0.01, spec.innerR * spec.innerR - z * z)) - 0.03;
+    addBox(kit, group, floorMaterial, [halfW * 2, deckH, 0.32],
+      [0, floorTop + deckH / 2, z], `${id}-observatory-deck`, 'base', 'upper-floor');
+  }
+  // Solid flight up the front edge of the deck, right of the pier.
+  const stepCx = (spec.stairMinX + spec.stairMaxX) / 2;
+  for (let i = 0; i < spec.steps; i += 1) {
+    const topY = spec.groundY + (i + 1) * spec.riser;
+    const z = spec.stairFrontZ - (i + 0.5) * spec.tread;
+    addBox(kit, group, wood, [spec.stairMaxX - spec.stairMinX, Math.max(0.08, topY - floorTop), spec.tread + 0.04],
+      [stepCx, (topY + floorTop) / 2 - 0.01, z], `${id}-observatory-step`, 'base', 'stair');
+  }
+  // Front fascia + railing, split around the stair arrival.
+  const chordHalfW = Math.sqrt(Math.max(0.01, spec.innerR * spec.innerR - spec.chordZ * spec.chordZ)) - 0.03;
+  const spans = [[-chordHalfW, spec.stairMinX - 0.06], [spec.stairMaxX + 0.06, chordHalfW]];
+  for (const [x0, x1] of spans) {
+    if (x1 - x0 < 0.1) continue;
+    addBox(kit, group, trim, [x1 - x0, 0.18, 0.1],
+      [(x0 + x1) / 2, spec.deckY - 0.11, spec.chordZ + 0.04], `${id}-observatory-fascia`, 'high', 'upper-floor');
+    addBox(kit, group, trim, [x1 - x0, 0.06, 0.08],
+      [(x0 + x1) / 2, spec.deckY + 0.92, spec.chordZ + 0.05], `${id}-observatory-rail`, 'high', 'upper-floor');
+    for (let x = x0 + 0.15; x < x1 - 0.05; x += 0.7) {
+      addBox(kit, group, wood, [0.055, 0.92, 0.055], [x, spec.deckY + 0.46, spec.chordZ + 0.05], `${id}-observatory-baluster`, 'high', 'upper-floor');
+    }
+  }
+}
+
+function addCourtyardGallery(kit, group, building, materials, floorMaterial, trim, wood, spec) {
+  const id = building.id;
+  const groundY = spec.groundY;
+  const soffitY = spec.galleryY - 0.16;
+  const stairCx = (spec.stairMinX + spec.stairMaxX) / 2;
+  const stairW = spec.stairMaxX - spec.stairMinX;
+  // Solid flight climbing the left court wall toward the rear gallery.
+  for (let i = 0; i < spec.steps; i += 1) {
+    const topY = groundY + (i + 1) * spec.riser;
+    const cz = spec.stairFrontZ - (i + 0.5) * spec.tread;
+    addBox(kit, group, wood, [stairW, topY - groundY + 0.1, spec.tread + 0.05],
+      [stairCx, (topY + groundY) / 2 - 0.02, cz], `${id}-courtyard-gallery-step`, 'base', 'stair');
+  }
+  // Handrail along the open side of the flight.
+  const railLen = Math.hypot(spec.run, spec.galleryY - groundY) + 0.2;
+  addBox(kit, group, trim, [0.06, 0.05, railLen],
+    [spec.stairMaxX - 0.04, groundY + (spec.galleryY - groundY) / 2 + 0.92, spec.stairFrontZ - spec.run / 2],
+    `${id}-courtyard-gallery-stair-rail`, 'high', 'stair', [Math.atan2(spec.galleryY - groundY, spec.run), 0, 0]);
+  for (let i = 0; i < spec.steps; i += 2) {
+    const topY = groundY + (i + 1) * spec.riser;
+    const cz = spec.stairFrontZ - (i + 0.5) * spec.tread;
+    addBox(kit, group, wood, [0.055, 0.92, 0.055],
+      [spec.stairMaxX - 0.04, topY + 0.46, cz], `${id}-courtyard-gallery-stair-baluster`, 'high', 'stair');
+  }
+  // Rear gallery deck spanning the court width.
+  const deckCx = 0;
+  addBox(kit, group, floorMaterial, [spec.ow + 0.16, 0.16, spec.stripMaxZ - spec.stripMinZ + 0.06],
+    [deckCx, spec.galleryY - 0.08, (spec.stripMinZ + spec.stripMaxZ) / 2], `${id}-courtyard-gallery-deck`, 'base', 'upper-floor');
+  addBox(kit, group, trim, [spec.ow + 0.1, 0.2, 0.12],
+    [deckCx, spec.galleryY - 0.22, spec.stripMaxZ - 0.02], `${id}-courtyard-gallery-beam`, 'high', 'upper-floor');
+  // Posts carry the deck front edge east of the stair arrival.
+  for (let x = spec.stairMaxX + 0.35; x < spec.ow / 2 - 0.05; x += 1.05) {
+    addBox(kit, group, wood, [0.12, soffitY - groundY, 0.12],
+      [x, (groundY + soffitY) / 2, spec.stripMaxZ - 0.12], `${id}-courtyard-gallery-post`, 'high', 'upper-floor');
+  }
+  // Railing along the front edge from the stair arrival to the east wall.
+  const railZ = spec.stripMaxZ - 0.05;
+  const railStartX = spec.stairMaxX + 0.08;
+  const railEndX = spec.ow / 2 - 0.05;
+  if (railEndX > railStartX) {
+    addBox(kit, group, trim, [railEndX - railStartX, 0.06, 0.08],
+      [(railStartX + railEndX) / 2, spec.galleryY + 0.92, railZ], `${id}-courtyard-gallery-rail`, 'high', 'upper-floor');
+    for (let x = railStartX + 0.12; x < railEndX - 0.05; x += 0.55) {
+      addBox(kit, group, wood, [0.05, 0.9, 0.05], [x, spec.galleryY + 0.45, railZ], `${id}-courtyard-gallery-baluster`, 'high', 'upper-floor');
+    }
+  }
+  addLanternFixture(kit, group, materials, id, spec.ow * 0.22, spec.stripCenterZ, soffitY, soffitY - 0.5, 1, false);
+}
+
+/** Add the visible doorway, floor, ceiling, furnishings, and warm lamp. */
+export function addBuildingInterior(kit, group, building, materials, options = {}) {
+  const door = getDoorSpec(building);
+  const thickness = Math.min(INTERIOR_WALL_THICKNESS, building.width * 0.12, building.depth * 0.12);
+  const trim = materials.trim || materials.plinth || materials.foundation || materials.door;
+  const wood = materials.trunk || materials.door;
+  const fabric = materials.fabric || materials.shutter || wood;
+  const id = building.id;
+
+  // One arched stone surround frames the opening on the facade: the authored
+  // door-arch GLB when available, else a single extruded ring from the kit,
+  // else the original jambs + lintel. Round (lighthouse) doors keep the loose
+  // trim because a flat ring would float on the curved wall. The opening
+  // itself, the open panel below, and all collision rectangles are unchanged.
+  const surroundWidth = door.width + 0.30;
+  const surroundHeight = door.height + 0.15;
+  let surroundPlaced = false;
+  if (!door.radius) {
+    surroundPlaced = Boolean(kit.asset?.(group, 'door-arch', {
+      position: [door.x, INTERIOR_FLOOR_HEIGHT, door.z + thickness / 2 + 0.06],
+      rotation: [0, 0, 0],
+      size: [surroundWidth, surroundHeight, 0.184],
+      name: `${id}-door-arch-asset`,
+      detail: 'base',
+      part: 'door-trim',
+    })) || Boolean(kit.archedSurround?.(
+      group, trim, surroundWidth, surroundHeight,
+      [door.x, INTERIOR_FLOOR_HEIGHT, door.z + thickness / 2 - 0.03],
+      `${id}-door-arch`, 'high', 'door-trim',
+    ));
+  }
+  if (!surroundPlaced) {
+    for (const side of [-1, 1]) {
+      addBox(kit, group, trim, [0.10, door.height, 0.16], [door.x + side * (door.width / 2 + 0.05), INTERIOR_FLOOR_HEIGHT + door.height / 2, door.z], `${id}-door-jamb`, 'high', 'door-trim');
+    }
+    addBox(kit, group, trim, [door.width + 0.20, 0.12, 0.18], [door.x, INTERIOR_FLOOR_HEIGHT + door.height + 0.06, door.z], `${id}-door-lintel`, 'high', 'door-trim');
+  }
+  const doorAngle = Math.PI * 0.46;
+  const panelWidth = door.width * 0.92;
+  const panelHeight = Math.max(0.35, door.height - 0.12);
+  const hingeX = door.x - door.width / 2 + 0.03;
+  const hingeZ = door.z - 0.03;
+  // Interactive door: the panel hangs on a pivot at the hinge (local +x is
+  // the closed direction) so it can swing shut/open. The pivot is a Group
+  // child of the building group, which the settlement bake step skips, so
+  // the panel stays dynamic. Embedded doors default open (resting swung
+  // inside, as before); the GTA room side shares the facade record and
+  // therefore defaults closed.
+  const doorPivot = new THREE.Group();
+  doorPivot.name = `${id}-door-pivot`;
+  doorPivot.position.set(hingeX, INTERIOR_FLOOR_HEIGHT + 0.04, hingeZ);
+  group.add(doorPivot);
+  const doorAssetPlaced = kit.asset?.(doorPivot, 'door', {
+    position: [0, 0, 0],
+    rotation: [0, 0, 0],
+    scale: [panelWidth, panelHeight / 2, 1],
+    name: `${id}-${building.variant === 'boathouse' ? 'boat-door' : 'door-open'}-asset`,
+    detail: 'base',
+    part: 'door',
+  });
+  if (!doorAssetPlaced) {
+    addBox(
+      kit, doorPivot, materials.door || wood,
+      [panelWidth, panelHeight, 0.07],
+      [panelWidth / 2, panelHeight / 2, 0],
+      `${id}-${building.variant === 'boathouse' ? 'boat-door' : 'door-open'}`, 'base', 'door',
+    );
+    for (const offset of [-0.28, 0, 0.28]) {
+      addBox(
+        kit, doorPivot, wood,
+        [0.025, panelHeight * 0.88, 0.025],
+        [panelWidth / 2 + panelWidth * offset, panelHeight / 2, 0.045],
+        `${id}-door-plank`, 'high', 'door',
+      );
+    }
+    addBox(kit, doorPivot, materials.metal || materials.light || trim, [0.05, 0.05, 0.09], [panelWidth * 0.78, 0.96, 0.08], `${id}-door-handle`, 'high', 'door-trim');
+  }
+  doorPivot.traverse((object) => {
+    if (object.isMesh) {
+      object.receiveShadow = true;
+      object.castShadow = false;
+    }
+  });
+  const isGtaDoorSide = Boolean(building.facadeId || building.gtaInterior);
+  registerDoorPivot(doorKeyFor(building), doorPivot, doorAngle, !isGtaDoorSide);
+  if (options.entranceSteps !== false && building.variant !== 'lighthouse' && building.variant !== 'boathouse') {
+    for (let step = 0; step < 3; step += 1) {
+      const stepHeight = 0.08 * (step + 1);
+      addBox(
+        kit, group, trim,
+        [door.width + 0.28, stepHeight, 0.24],
+        [door.x, stepHeight / 2, door.z + 0.72 - step * 0.22],
+        `${id}-entrance-step`, 'base', 'entrance-step',
+      );
+    }
+  }
+
+  const courtyard = building.type === 'courtyard';
+  const lighthouse = building.variant === 'lighthouse';
+  const floorMaterial = materials.interiorFloor || wood;
+  const ceilingMaterial = materials.ceiling || materials.plinth || trim;
+  if (lighthouse) {
+    kit.cylinder(group, floorMaterial, [Math.max(0.15, door.radius - thickness)], 0.08, 20, [0, INTERIOR_FLOOR_HEIGHT + 0.04, 0], `${id}-interior-floor`, 'base', 'interior-floor');
+    kit.cylinder(group, ceilingMaterial, [Math.max(0.15, door.radius - thickness)], 0.10, 20, [0, building.height - 0.12, 0], `${id}-interior-ceiling`, 'base', 'interior-ceiling');
+    const lighthouseStair = getLighthouseStairSpec(building);
+    if (lighthouseStair) addLighthouseStair(kit, group, building, floorMaterial, trim, wood, lighthouseStair);
+  } else {
+    const floorW = Math.max(0.2, building.width - thickness * 2);
+    const floorD = Math.max(0.2, building.depth - thickness * 2);
+    addBox(kit, group, floorMaterial, [floorW, 0.08, floorD], [0, INTERIOR_FLOOR_HEIGHT + 0.04, 0], `${id}-interior-floor`, 'base', 'interior-floor');
+    const stairSpec = getInteriorStairSpec(building);
+    if (stairSpec) addInteriorStair(kit, group, building, materials, floorMaterial, trim, wood, stairSpec);
+    const observatoryDeck = getObservatoryDeckSpec(building);
+    if (observatoryDeck) addObservatoryDeck(kit, group, building, floorMaterial, trim, wood, observatoryDeck);
+    const courtyardGallery = getCourtyardGallerySpec(building);
+    if (courtyardGallery) addCourtyardGallery(kit, group, building, materials, floorMaterial, trim, wood, courtyardGallery);
+    // Plank joints come from the wood texture; loose groove boxes only
+    // multiplied interior meshes without changing the readable floor.
+    if (!courtyard) {
+      const ceilingY = getInteriorCeilingHeight(building);
+      // Span the full footprint so the slab edges embed in the walls: an
+      // inset ceiling leaves a perimeter ring gap into the roof void.
+      addBox(kit, group, ceilingMaterial, [building.width, 0.10, building.depth], [0, ceilingY, 0], `${id}-interior-ceiling`, 'base', 'interior-ceiling');
+      const beamStyle = BEAM_STYLE[building.variant] || 'light';
+      if (beamStyle === 'vault') {
+        const rise = 0.38;
+        const ribCount = Math.max(2, Math.min(5, Math.round(floorD / 2.4)));
+        const halfW = floorW / 2;
+        const slopeLen = Math.hypot(halfW, rise) + 0.12;
+        const ang = Math.atan2(rise, halfW);
+        for (let rib = 0; rib < ribCount; rib += 1) {
+          const z = ribCount === 1 ? 0 : (rib - (ribCount - 1) / 2) * (floorD * 0.8 / (ribCount - 1));
+          addBox(kit, group, trim, [slopeLen, 0.13, 0.16], [-halfW / 2, ceilingY - 0.05 + rise / 2, z], `${id}-ceiling-rib`, 'high', 'ceiling-beam', [0, 0, ang]);
+          addBox(kit, group, trim, [slopeLen, 0.13, 0.16], [halfW / 2, ceilingY - 0.05 + rise / 2, z], `${id}-ceiling-rib`, 'high', 'ceiling-beam', [0, 0, -ang]);
+        }
+        addBox(kit, group, trim, [0.15, 0.13, floorD], [0, ceilingY - 0.05 + rise - 0.05, 0], `${id}-ceiling-ridge`, 'high', 'ceiling-beam');
+      } else {
+        const heavy = beamStyle === 'heavy';
+        const steel = beamStyle === 'steel';
+        const thick = heavy ? 0.17 : steel ? 0.13 : 0.10;
+        const beamDepth = steel ? 0.12 : thick;
+        const beamMat = steel ? (materials.metal || wood) : (heavy ? (materials.door || wood) : wood);
+        const beamCount = heavy
+          ? Math.max(2, Math.min(6, Math.round(floorD / 1.9)))
+          : steel
+            ? Math.max(2, Math.min(5, Math.round(floorD / 2.3)))
+            : (floorW >= 4 ? 3 : 2);
+        for (let beam = 0; beam < beamCount; beam += 1) {
+          const z = beamCount === 1 ? 0 : (beam - (beamCount - 1) / 2) * (floorD * 0.84 / (beamCount - 1));
+          addBox(kit, group, beamMat, [floorW, thick, beamDepth], [0, ceilingY - 0.05 - thick / 2, z], `${id}-ceiling-beam`, 'high', 'ceiling-beam');
+        }
+        if (!steel && floorW >= 4) {
+          addBox(kit, group, beamMat, [thick, thick, floorD], [0, ceilingY - 0.05 - thick - thick / 2 + 0.03, 0], `${id}-ceiling-cross-beam`, 'high', 'ceiling-beam');
+        }
+      }
+    }
+  }
+
+  const annex = getAnnexSpec(building);
+  if (annex && !courtyard && !lighthouse) {
+    const annexW = Math.max(0.2, annex.inner.maxX - annex.inner.minX);
+    const annexD = Math.max(0.2, annex.inner.maxZ - annex.inner.minZ);
+    const annexCX = (annex.inner.minX + annex.inner.maxX) / 2;
+    const annexCZ = (annex.inner.minZ + annex.inner.maxZ) / 2;
+    addBox(kit, group, floorMaterial, [annexW, 0.08, annexD],
+      [annexCX, INTERIOR_FLOOR_HEIGHT + 0.04, annexCZ], `${id}-annex-floor`, 'base', 'interior-floor');
+    addBox(kit, group, ceilingMaterial, [annex.w, 0.08, annex.d],
+      [annex.cx, annex.h - 0.06, annex.cz], `${id}-annex-ceiling`, 'base', 'interior-ceiling');
+    const lampTop = annex.h - 0.12;
+    const lampY = Math.max(INTERIOR_FLOOR_HEIGHT + 1.05, annex.h - 0.55);
+    kit.cylinder(group, wood, [0.018], Math.max(0.08, lampTop - lampY), 8,
+      [annexCX, (lampTop + lampY) / 2, annexCZ], `${id}-annex-lamp-cord`, 'high', 'lamp-fixture');
+    kit.cylinder(group, (building.variant === 'factory' || building.variant === 'workshop') ? (materials.metal || trim) : trim, [0.20, 0.12], 0.16, 12,
+      [annexCX, lampY + 0.12, annexCZ], `${id}-annex-lamp-shade`, 'high', 'lamp-fixture');
+    kit.sphere(group, materials.light || trim, 0.10, [annexCX, lampY, annexCZ], `${id}-annex-lamp`, 'high', 'lamp', [1, 1, 1]);
+  }
+
+  const partition = getPartitionSpec(building);
+  const partitionStyle = PARTITION_STYLE[building.variant] || 'plaster';
+  const partitionWallMat = partitionStyle === 'timber'
+    ? getInteriorWallMaterial(wood)
+    : partitionStyle === 'stone' || partitionStyle === 'bath'
+      ? getInteriorWallMaterial(materials.stone || materials.plinth || ceilingMaterial)
+      : partitionStyle === 'metal'
+        ? (materials.metal || wood)
+        : getInteriorWallMaterial(materials.interiorWall || materials.wall || ceilingMaterial);
+  const partitionRects = getPartitionRects(building);
+  for (const part of partitionRects) {
+    addBox(
+      kit,
+      group,
+      partitionWallMat,
+      [part.w, part.maxY - part.minY, part.d],
+      [part.x, (part.minY + part.maxY) / 2, part.z],
+      `${id}-interior-partition`,
+      part.kind === 'lintel' ? 'high' : 'base',
+      'interior-partition',
+    );
+  }
+  if (partition && !courtyard && !lighthouse) {
+    addPartitionDecor(kit, group, building, materials, partition, partitionRects, partitionStyle, id);
+  }
+
+  // Baseboards, wall art and a warm lamp make the room readable without
+  // allocating a real-time shadow-casting light for every building.
+  const floorW = Math.max(0.2, building.width - thickness * 2);
+  const floorD = Math.max(0.2, building.depth - thickness * 2);
+  if (!lighthouse) {
+    addBox(kit, group, wood, [floorW, 0.12, 0.05], [0, INTERIOR_FLOOR_HEIGHT + 0.16, -floorD / 2 + 0.03], `${id}-baseboard`, 'high', 'baseboard');
+    for (const side of [-1, 1]) {
+      addBox(kit, group, wood, [0.05, 0.12, floorD], [side * (floorW / 2 - 0.03), INTERIOR_FLOOR_HEIGHT + 0.16, 0], `${id}-baseboard`, 'high', 'baseboard');
+    }
+    {
+      for (const side of [-1, 1]) {
+        // Side walls avoid the real window openings on the back facade. The
+        // previous back-wall placement put paintings directly inside windows.
+        const artX = side * (floorW / 2 - 0.06);
+        const artZ = floorD * 0.25;
+        const artY = INTERIOR_FLOOR_HEIGHT + 1.48;
+        const artW = Math.min(0.68, floorD * 0.16);
+        addBox(kit, group, trim, [0.07, 0.56, artW + 0.08], [artX, artY, artZ], `${id}-wall-art-frame`, 'high', 'wall-art');
+        addBox(kit, group, fabric || materials.roof || wood, [0.035, 0.46, artW], [artX - side * 0.045, artY, artZ], `${id}-wall-art`, 'high', 'wall-art');
+        addBox(kit, group, materials.light || trim, [0.018, 0.12, artW * 0.42], [artX - side * 0.068, artY + 0.06, artZ], `${id}-wall-art-motif`, 'high', 'wall-art');
+      }
+    }
+  }
+  const ceilingY = lighthouse ? building.height - 0.12 : getInteriorCeilingHeight(building);
+  if (lighthouse) {
+    const lampY = building.height - 0.35;
+    const cordHeight = Math.max(0.10, ceilingY - lampY);
+    kit.cylinder(group, wood, [0.018], cordHeight, 8, [0, lampY + cordHeight / 2, 0], `${id}-lamp-cord`, 'high', 'lamp-fixture');
+    kit.cylinder(group, trim, [0.20, 0.12], 0.16, 12, [0, lampY + 0.12, 0], `${id}-lamp-shade`, 'high', 'lamp-fixture');
+    kit.sphere(group, materials.light || trim, 0.10, [0, lampY, 0], `${id}-interior-lamp`, 'high', 'lamp', [1, 1, 1]);
+  } else {
+    const lampStyle = LAMP_STYLE[building.variant] || 'lantern';
+    const bulbY = Math.max(1.95, Math.min(2.5, ceilingY - 0.72));
+    if (lampStyle === 'pendant') {
+      const lampH = 1.05;
+      const placed = kit.asset?.(group, 'industrial-lamp', {
+        position: [0, ceilingY - 0.04 - lampH, 0],
+        size: [0.43, lampH, 0.43],
+        name: `${id}-industrial-lamp-asset`,
+        detail: 'high',
+        part: 'lamp-fixture',
+      });
+      if (placed) {
+        kit.sphere(group, materials.light || trim, 0.055, [0, ceilingY - 0.04 - lampH + 0.10, 0], `${id}-interior-lamp`, 'high', 'lamp', [1, 1, 1]);
+      } else {
+        addPendantFixture(kit, group, materials, id, ceilingY, bulbY - 0.05);
+      }
+    } else if (lampStyle === 'chandelier') {
+      const lampH = 1.15;
+      const placed = kit.asset?.(group, 'chandelier', {
+        position: [0, ceilingY - 0.04 - lampH, 0],
+        size: [0.76, lampH, 0.75],
+        name: `${id}-chandelier-asset`,
+        detail: 'high',
+        part: 'lamp-fixture',
+      });
+      if (placed) {
+        kit.cylinder(group, wood, [0.016], 0.10, 8, [0, ceilingY - 0.02, 0], `${id}-chandelier-cord`, 'high', 'lamp-fixture');
+        kit.sphere(group, materials.light || trim, 0.07, [0, ceilingY - 0.04 - lampH * 0.55, 0], `${id}-interior-lamp`, 'high', 'lamp', [1, 1, 1]);
+      } else {
+        addChandelierFixture(kit, group, materials, id, ceilingY, bulbY - 0.18);
+      }
+    } else if (lampStyle === 'bath-lantern') {
+      addLanternFixture(kit, group, materials, id, 0, 0, ceilingY, bulbY, 1.45, true);
+    } else if (lampStyle === 'lantern-row') {
+      addLanternFixture(kit, group, materials, id, 0, 0, ceilingY, bulbY, 1, true);
+      if (floorW > 5.5) {
+        for (const side of [-1, 1]) {
+          addLanternFixture(kit, group, materials, id, side * 1.9, 0, ceilingY, bulbY, 0.72, false);
+        }
+      }
+    } else {
+      addLanternFixture(kit, group, materials, id, 0, 0, ceilingY, bulbY, 1, true);
+    }
+  }
+  if (!lighthouse && floorW > 2.4) {
+    for (const side of [-1, 1]) {
+      const sconceX = side * (floorW / 2 - 0.09);
+      const sconceZ = -floorD * 0.25;
+      addBox(kit, group, trim, [0.10, 0.22, 0.10], [sconceX, 1.72, sconceZ], `${id}-sconce-bracket`, 'high', 'sconce');
+      if (['castle', 'tower', 'watchtower', 'tavern'].includes(building.variant || '')) {
+        kit.sphere(group, getEmberMaterial(), 0.055, [sconceX - side * 0.08, 1.84, sconceZ], `${id}-sconce`, 'high', 'sconce', [1, 1.5, 1]);
+      } else {
+        kit.sphere(group, materials.light || trim, 0.075, [sconceX - side * 0.08, 1.82, sconceZ], `${id}-sconce`, 'high', 'sconce', [1, 1, 1]);
+      }
+    }
+  }
+
+  getFurnitureSpecs(building).forEach((spec, index) => addFurniture(kit, group, building, spec, materials, index));
+  // Exterior door frames and steps stay visible from the street. Only the
+  // room and furniture detail is eligible for distance LOD; the structural
+  // shell and its collision rectangles never depend on this visual flag.
+  const interiorParts = new Set([
+    'interior-floor', 'interior-ceiling', 'interior-partition', 'ceiling-beam',
+    'floor-detail', 'baseboard', 'lamp', 'lamp-fixture', 'wall-art', 'sconce',
+    'bed', 'table', 'shelf', 'bench', 'rug', 'pool', 'cabinet', 'goods',
+    'tool-rack', 'weapon-rack', 'star-chart', 'towel', 'oars',
+    'water', 'boat', 'rope', 'counter', 'workbench', 'crate', 'planter',
+    'tavern-barrel', 'tavern-barrel-rim', 'granary-bin', 'granary-bin-lid',
+    'factory-loading-dock', 'fireplace', 'machine', 'drill-press', 'spinning-wheel',
+  ]);
+  for (const child of group.children) {
+    if (!child.isMesh) continue;
+    if (child.name.includes('-furniture-') || interiorParts.has(child.userData.kitPart)) {
+      child.userData.interior = true;
+    }
+  }
+  group.userData.interior = true;
+  group.userData.interiorDoor = { x: door.x, z: door.z, width: door.width, height: door.height };
+  return group;
+}

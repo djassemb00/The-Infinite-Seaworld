@@ -1,0 +1,23 @@
+{
+  "name": "the-infinite-seaworld-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Playable procedural aquatic-world proof of concept for The Infinite Seaworld.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "build:building-types": "node tools/build-building-types.mjs",
+    "preview": "vite preview --host 0.0.0.0",
+    "generate": "node tools/generate.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:python": "python3 -m unittest discover -s tests -p 'test_*.py' && python3 -m py_compile tools/blender/building_spec.py tools/blender/bake_buildings.py"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12",
+    "vite": "^6.0.0"
+  }
+}

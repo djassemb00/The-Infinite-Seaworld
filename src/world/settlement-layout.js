@@ -1,0 +1,395 @@
+import {
+  buildingCorners,
+  buildingFootprintsOverlap,
+  distanceToBuilding,
+  pathLength,
+  pointAtDistance,
+  roadPath,
+} from './building-geometry.js';
+import { sampleHeight } from './terrain.js';
+import { assignBuildingVariants } from './building-variants.js';
+import { applyBuildingSize, sizeClassFor } from './building-sizes.js';
+
+const BUILDING_GAP = 0.05;
+const PLAN_SCALE = 1.45;
+const TARGET_BUILDINGS = 54;
+const MAX_PER_SIDE = 20;
+const TYPE_CYCLE = Object.freeze([
+  'flat', 'courtyard', 'flat', 'dome', 'courtyard', 'flat', 'tower', 'courtyard', 'flat', 'dome',
+]);
+
+// Local control points describe lanes, never building plots. Shared points
+// make junctions exact. Short, gentle curves leave room for continuous rows
+// of small houses and narrow residential cul-de-sacs.
+const ROAD_TEMPLATES = Object.freeze([
+  {
+    id: 'main-south', kind: 'main', width: 2,
+    points: [{ x: 4, z: 30 }, { x: 2, z: 23 }, { x: 4, z: 16 }, { x: 1, z: 9 }, { x: 1.2, z: 4 }],
+  },
+  {
+    id: 'main-north', kind: 'main', width: 2,
+    points: [{ x: -1.2, z: -4 }, { x: -2, z: -10 }, { x: -1, z: -16 }, { x: 2, z: -23 }, { x: -1, z: -30 }],
+  },
+  {
+    id: 'west-lane', kind: 'lane', width: 1.2,
+    points: [{ x: -4, z: 1.2 }, { x: -10, z: -3 }, { x: -16, z: 2 }, { x: -22, z: 0 }, { x: -27, z: 3 }],
+  },
+  {
+    id: 'east-lane', kind: 'lane', width: 1.2,
+    points: [{ x: 4, z: -1.2 }, { x: 10, z: 3 }, { x: 16, z: -2 }, { x: 22, z: 1 }, { x: 27, z: -2 }],
+  },
+  {
+    id: 'northwest-alley', kind: 'alley', width: 0.85,
+    points: [{ x: -1, z: -16 }, { x: -8, z: -21 }, { x: -15, z: -17 }, { x: -21, z: -22 }],
+  },
+  {
+    id: 'northeast-alley', kind: 'alley', width: 0.85,
+    points: [{ x: 16, z: -2 }, { x: 19, z: -10 }, { x: 25, z: -14 }, { x: 29, z: -12 }],
+  },
+  {
+    id: 'southwest-alley', kind: 'alley', width: 0.85,
+    points: [{ x: 4, z: 16 }, { x: -3, z: 20 }, { x: -10, z: 17 }, { x: -17, z: 22 }, { x: -22, z: 20 }],
+  },
+  {
+    id: 'southeast-alley', kind: 'alley', width: 0.85,
+    points: [{ x: 2, z: 23 }, { x: 9, z: 26 }, { x: 15, z: 21 }, { x: 21, z: 25 }],
+  },
+  {
+    id: 'west-loop', kind: 'alley', width: 0.75,
+    points: [{ x: -16, z: 2 }, { x: -18, z: 10 }, { x: -10, z: 17 }],
+  },
+  {
+    id: 'east-loop', kind: 'alley', width: 0.75,
+    points: [{ x: 10, z: 3 }, { x: 13, z: 10 }, { x: 15, z: 21 }],
+  },
+]);
+
+const PLAZA_TEMPLATES = Object.freeze([
+  { id: 'central-rahba', x: 0, z: 0, radius: 4.2, kind: 'plaza' },
+  { id: 'pocket-square', x: -10, z: 17, radius: 2.2, kind: 'pocket-square' },
+]);
+
+function makeWarp(center, phase, planScale = PLAN_SCALE) {
+  return (point) => {
+    // Keep the plaza and its entrances fixed while allowing outer lanes to
+    // bend. The same warp is used by every road, preserving their junctions.
+    const influence = Math.max(0, Math.min(1, (Math.hypot(point.x, point.z) - 7) / 12));
+    const x = point.x + Math.sin(point.z * 0.13 + phase) * 0.65 * influence;
+    const z = point.z + Math.cos(point.x * 0.12 - phase) * 0.55 * influence;
+    return { x: center.x + x * planScale, z: center.z + z * planScale };
+  };
+}
+
+function makeRoad(template, warp, index, widthScale = 1) {
+  const points = template.points.map(warp);
+  return {
+    id: `${template.id}-${index}`,
+    kind: template.kind,
+    width: template.width * widthScale,
+    points,
+    from: { ...points[0] },
+    to: { ...points.at(-1) },
+  };
+}
+
+function baseDimensionsForType(type, random, style) {
+  if (type === 'tower') {
+    return {
+      width: 3.4 + random() * 1.0,
+      depth: 3.6 + random() * 1.2,
+      floors: 2,
+      roofHeight: 0.45,
+    };
+  }
+  if (type === 'courtyard') {
+    return {
+      width: 4.6 + random() * 1.4,
+      depth: 4.0 + random() * 1.2,
+      floors: style === 'island'
+        ? 1 + (random() > 0.82 ? 1 : 0)
+        : 1 + Math.floor(random() * 2),
+      roofHeight: 0.45,
+    };
+  }
+  if (type === 'dome') {
+    const width = 4.2 + random() * 1.2;
+    const depth = 3.8 + random() * 1.2;
+    const domeRadius = Math.min(width, depth) * (0.29 + random() * 0.04);
+    return { width, depth, floors: 1, roofHeight: domeRadius + 0.35, domeRadius };
+  }
+  return {
+    width: 4.0 + random() * 1.6,
+    depth: 3.6 + random() * 1.4,
+    floors: style === 'island'
+      ? 1 + (random() > 0.82 ? 1 : 0)
+      : 1 + Math.floor(random() * 2),
+    roofHeight: 0.45,
+  };
+}
+
+function dimensionsForType(type, random, style, scale = 1, city = false) {
+  const dimensions = baseDimensionsForType(type, random, style);
+  if (city && type === 'tower') dimensions.floors += 2;
+  else if (city && type === 'courtyard') dimensions.floors += 1;
+  return {
+    ...dimensions,
+    width: dimensions.width * scale,
+    depth: dimensions.depth * scale,
+    roofHeight: dimensions.roofHeight * scale,
+    domeRadius: (dimensions.domeRadius || 0) * scale,
+  };
+}
+
+function finalizeBuildingRoof(building, style) {
+  if (building.type === 'dome') building.roofStyle = 'dome';
+  else if (style === 'island' && building.type !== 'courtyard') {
+    // Keep some flat roofs and courtyards, while giving the island houses
+    // varied low-pitched clay roofs instead of a uniform stone-block skyline.
+    building.roofStyle = building.type === 'tower'
+      ? 'hip'
+      : building.wallTone === 0 ? 'flat' : building.wallTone === 1 ? 'gable' : 'hip';
+  } else building.roofStyle = 'flat';
+  if (building.roofStyle === 'hip' || building.roofStyle === 'gable') {
+    // Low, varied pitches are closer to weathered island roofs than the
+    // repeated tall pyramids. This is visual only; placement RNG is untouched.
+    building.roofHeight = building.roofStyle === 'hip'
+      ? Math.max(0.68, building.roofHeight * 0.82)
+      : Math.max(0.78, building.roofHeight);
+  }
+  return building;
+}
+
+function intersectsRoad(building, roads, paths) {
+  return roads.some((road, index) => {
+    const clearance = road.width / 2 + 0.18;
+    return paths[index].some((point) => distanceToBuilding(building, point.x, point.z) < clearance);
+  });
+}
+
+function intersectsPlaza(building, plazas) {
+  const radius = Math.hypot(building.width, building.depth) / 2;
+  return plazas.some((plaza) => (
+    Math.hypot(building.position.x - plaza.x, building.position.z - plaza.z) < plaza.radius + radius + 0.2
+  ));
+}
+
+function validLand(
+  building,
+  worldSeed,
+  heightSampler = (x, z) => sampleHeight(x, z, worldSeed),
+  island = null,
+) {
+  const withinIsland = (point) => !island || Math.hypot(
+    point.x - island.x,
+    point.z - island.z,
+  ) <= Math.max(0.1, island.radius - 0.15);
+  if (!withinIsland(building.position)) return false;
+  if (heightSampler(building.position.x, building.position.z) < 1.4) return false;
+  const corners = buildingCorners(building, 0.15);
+  if (!corners.every(withinIsland)) return false;
+  const heights = corners.map((point) => heightSampler(point.x, point.z));
+  return heights.every((height) => Number.isFinite(height) && height >= 1.4)
+    && Math.max(...heights) - Math.min(...heights) < 8;
+}
+
+function fitNetworkToIsland(roads, plazas, center, radius) {
+  if (!Number.isFinite(radius) || radius <= 0) return;
+  let extent = 0;
+  for (const road of roads) {
+    for (const point of road.points) extent = Math.max(extent, Math.hypot(point.x - center.x, point.z - center.z));
+  }
+  for (const plaza of plazas) {
+    extent = Math.max(extent, Math.hypot(plaza.x - center.x, plaza.z - center.z) + plaza.radius);
+  }
+  const limit = Math.max(1, radius * 0.82);
+  if (extent <= limit) return;
+  const scale = limit / extent;
+  const fitPoint = (point) => ({
+    x: center.x + (point.x - center.x) * scale,
+    z: center.z + (point.z - center.z) * scale,
+  });
+  for (const road of roads) {
+    road.points = road.points.map(fitPoint);
+    road.from = { ...road.points[0] };
+    road.to = { ...road.points.at(-1) };
+  }
+  for (const plaza of plazas) {
+    Object.assign(plaza, fitPoint(plaza));
+    plaza.radius *= scale;
+  }
+}
+
+/**
+ * Build a compact, incremental village plan with optional island styling. Roads
+ * are authored as a connected lane hierarchy; houses are fitted to their frontage
+ * with deterministic variation. No rectangular plot grid is used.
+ */
+export function createOrganicSettlementLayout(worldSeed, id, center, style, random, options = {}) {
+  const targetBuildings = Math.max(1, Math.floor(options.targetBuildings ?? TARGET_BUILDINGS));
+  const planScale = Number.isFinite(options.planScale) ? Math.max(0.1, options.planScale) : PLAN_SCALE;
+  const buildingScale = Number.isFinite(options.buildingScale) ? Math.max(0.2, options.buildingScale) : 1.16;
+  const roadScale = Number.isFinite(options.roadScale) ? Math.max(0.2, options.roadScale) : 1;
+  const plazaScale = Number.isFinite(options.plazaScale) ? Math.max(0.2, options.plazaScale) : planScale;
+  const islandRadius = Number.isFinite(options.islandRadius) ? Math.max(1, options.islandRadius) : null;
+  const city = options.settlementType === 'city';
+  const heightSampler = options.heightSampler ?? ((x, z) => sampleHeight(x, z, worldSeed));
+  const phase = random() * Math.PI * 2;
+  const warp = makeWarp(center, phase, planScale);
+  const roads = ROAD_TEMPLATES.map((template, index) => makeRoad(template, warp, index, roadScale));
+  const plazas = PLAZA_TEMPLATES.map((plaza) => ({
+    ...plaza,
+    ...warp({ x: plaza.x, z: plaza.z }),
+    radius: plaza.radius * plazaScale,
+  }));
+  if (islandRadius) fitNetworkToIsland(roads, plazas, center, islandRadius);
+  const paths = roads.map(roadPath);
+  const island = islandRadius ? { x: center.x, z: center.z, radius: islandRadius } : null;
+  const buildings = [];
+
+  const addPlazaHouses = (plaza, targetCount) => {
+    let placed = 0;
+    const attempts = targetCount * 3;
+    for (let attempt = 0; attempt < attempts && placed < targetCount && buildings.length < targetBuildings; attempt += 1) {
+      const type = TYPE_CYCLE[(attempt + plazas.indexOf(plaza) * 4) % TYPE_CYCLE.length];
+      const candidateKey = `${id}-plaza-${plazas.indexOf(plaza)}-attempt-${attempt}`;
+      const sizeClass = sizeClassFor(candidateKey, type);
+      const dimensions = applyBuildingSize(
+        dimensionsForType(type, random, style, buildingScale, city),
+        sizeClass,
+        type,
+      );
+      const angle = (attempt / attempts) * Math.PI * 2 + random() * 0.1;
+      const radial = plaza.radius + (0.22 + random() * 0.25) * buildingScale + dimensions.depth / 2;
+      const x = plaza.x + Math.cos(angle) * radial;
+      const z = plaza.z + Math.sin(angle) * radial;
+      const directionX = -Math.cos(angle);
+      const directionZ = -Math.sin(angle);
+      const building = {
+        id: `${id}-building-${buildings.length + 1}`,
+        position: { x, y: heightSampler(x, z), z },
+        width: dimensions.width,
+        depth: dimensions.depth,
+        height: dimensions.floors * (type === 'tower' ? 3.4 : 3.2),
+        roofHeight: dimensions.roofHeight,
+        domeRadius: dimensions.domeRadius || 0,
+        rotation: Math.atan2(directionX, directionZ),
+        style,
+        floors: dimensions.floors,
+        sizeClass,
+        type,
+        wallTone: Math.floor(random() * 3),
+        doorOffset: (random() - 0.5) * dimensions.width * 0.25,
+        roofAccess: type !== 'dome' && random() > 0.78,
+        frontageRoadId: null,
+        frontagePlazaId: plaza.id,
+      };
+      finalizeBuildingRoof(building, style);
+      const cornerHeights = buildingCorners(building).map((corner) => heightSampler(corner.x, corner.z));
+      building.position.y = Math.max(heightSampler(x, z), ...cornerHeights);
+      const valid = validLand(building, worldSeed, heightSampler, island)
+        && !intersectsRoad(building, roads, paths)
+        && !buildings.some((existing) => buildingFootprintsOverlap(existing, building, BUILDING_GAP / 2));
+      if (valid) {
+        buildings.push(building);
+        placed += 1;
+      }
+    }
+  };
+
+  // Houses around a rahba make an enclosed public room rather than an empty
+  // roundabout. Road entrances remain clear because every candidate is tested
+  // against the complete lane network.
+  addPlazaHouses(plazas[0], 8);
+  if (plazas[1]) addPlazaHouses(plazas[1], 4);
+
+  for (let roadIndex = 0; roadIndex < roads.length; roadIndex += 1) {
+    const road = roads[roadIndex];
+    const path = paths[roadIndex];
+    const length = pathLength(path);
+    const sideOrder = roadIndex % 2 === 0 ? [-1, 1] : [1, -1];
+
+    // Each side has its own cursor. A house advances it by its actual width,
+    // so rows become continuous frontages instead of widely spaced islands.
+    for (const side of sideOrder) {
+      let sidePlaced = 0;
+      let cursor = (2.5 + random() * 1) * buildingScale;
+      let attempts = 0;
+
+      while (sidePlaced < MAX_PER_SIDE && cursor < length - 1.5 * buildingScale && attempts < 24 && buildings.length < targetBuildings) {
+        const type = TYPE_CYCLE[(buildings.length + roadIndex * 3 + sidePlaced) % TYPE_CYCLE.length];
+        const candidateKey = `${id}-road-${roadIndex}-side-${side}-attempt-${attempts}`;
+        const sizeClass = sizeClassFor(candidateKey, type);
+        const dimensions = applyBuildingSize(
+          dimensionsForType(type, random, style, buildingScale, city),
+          sizeClass,
+          type,
+        );
+        const centerDistance = cursor + dimensions.width / 2;
+        if (centerDistance + dimensions.width / 2 > length - 1.5 * buildingScale) break;
+        const point = pointAtDistance(path, centerDistance);
+        const normalX = -point.dz;
+        const normalZ = point.dx;
+        const baseSetback = road.width / 2 + 0.18 + random() * 0.22;
+        const wallTone = Math.floor(random() * 3);
+        const doorOffset = (random() - 0.5) * dimensions.width * 0.32;
+        const roofAccess = type !== 'dome' && random() > 0.72;
+        let accepted = null;
+
+        // On a bend, a facade can meet a later part of the same lane. Try a
+        // small additional setback instead of rejecting the whole row.
+        for (let retry = 0; retry < 4 && !accepted; retry += 1) {
+          const offset = baseSetback + retry * 0.4 * buildingScale + dimensions.depth / 2;
+          const x = point.x + normalX * side * offset;
+          const z = point.z + normalZ * side * offset;
+          const directionX = -normalX * side;
+          const directionZ = -normalZ * side;
+          const building = {
+            id: `${id}-building-${buildings.length + 1}`,
+            position: { x, y: heightSampler(x, z), z },
+            width: dimensions.width,
+            depth: dimensions.depth,
+            height: dimensions.floors * (type === 'tower' ? 3.4 : 3.2),
+            roofHeight: dimensions.roofHeight,
+            domeRadius: dimensions.domeRadius || 0,
+            rotation: Math.atan2(directionX, directionZ),
+            style,
+            floors: dimensions.floors,
+            sizeClass,
+            type,
+            wallTone,
+            doorOffset,
+            roofAccess,
+            frontageRoadId: road.id,
+          };
+          finalizeBuildingRoof(building, style);
+          const cornerHeights = buildingCorners(building).map((corner) => heightSampler(corner.x, corner.z));
+          building.position.y = Math.max(heightSampler(x, z), ...cornerHeights);
+          const valid = validLand(building, worldSeed, heightSampler, island)
+            && !intersectsPlaza(building, plazas)
+            && !intersectsRoad(building, roads, paths)
+            && !buildings.some((existing) => buildingFootprintsOverlap(existing, building, BUILDING_GAP / 2));
+          if (valid) accepted = building;
+        }
+
+        if (accepted) {
+          cursor += accepted.width + BUILDING_GAP + random() * 0.05;
+          buildings.push(accepted);
+          sidePlaced += 1;
+        } else {
+          // A rejected candidate often leaves a small gap at a bend. Try the
+          // next frontage partway through it instead of skipping the whole width.
+          cursor += dimensions.width * 0.45;
+        }
+        attempts += 1;
+      }
+    }
+  }
+
+  assignBuildingVariants(buildings, {
+    style,
+    settlementType: options.settlementType ?? 'village',
+    origin: center,
+  });
+
+  return { buildings, roads, plazas, plaza: plazas[0] };
+}

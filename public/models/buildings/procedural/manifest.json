@@ -1,0 +1,304 @@
+{
+  "schemaVersion": 1,
+  "generator": "tools/build-building-assets.mjs",
+  "description": "Original detailed modular building parts for The Infinite Seaworld; procedural fallback remains available.",
+  "parts": [
+    {
+      "id": "door",
+      "file": "door.glb",
+      "kind": "door",
+      "canonical": {
+        "width": 1.01,
+        "height": 2,
+        "depth": 0.206,
+        "anchor": "hinge-bottom-left",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.01,
+          0,
+          -0.04
+        ],
+        "max": [
+          1,
+          2,
+          0.166
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 2,
+        "depth": 0.16
+      }
+    },
+    {
+      "id": "window",
+      "file": "window.glb",
+      "kind": "window",
+      "canonical": {
+        "width": 1.16,
+        "height": 1.16,
+        "depth": 0.22,
+        "anchor": "center",
+        "pivot": [
+          0,
+          0,
+          0.03
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.58,
+          -0.58,
+          -0.08
+        ],
+        "max": [
+          0.58,
+          0.58,
+          0.14
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      }
+    },
+    {
+      "id": "window-shutter",
+      "file": "window-shutter.glb",
+      "kind": "window-shutter",
+      "canonical": {
+        "width": 2.12,
+        "height": 1.16,
+        "depth": 0.236,
+        "anchor": "center",
+        "pivot": [
+          0,
+          0,
+          0.038
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.06,
+          -0.58,
+          -0.08
+        ],
+        "max": [
+          1.06,
+          0.58,
+          0.156
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      }
+    },
+    {
+      "id": "door-arch",
+      "file": "door-arch.glb",
+      "kind": "door-arch",
+      "canonical": {
+        "width": 1.324,
+        "height": 2.174,
+        "depth": 0.184,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          -0.012,
+          0.08
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.662,
+          -0.012,
+          -0.012
+        ],
+        "max": [
+          0.662,
+          2.162009,
+          0.172
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      }
+    },
+    {
+      "id": "roof-tile",
+      "file": "roof-tile.glb",
+      "kind": "roof",
+      "canonical": {
+        "width": 1,
+        "height": 0.049,
+        "depth": 1,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          -0.021,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.5,
+          -0.021,
+          -0.5
+        ],
+        "max": [
+          0.5,
+          0.028,
+          0.5
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      }
+    },
+    {
+      "id": "bed",
+      "file": "bed.glb",
+      "kind": "bed",
+      "canonical": {
+        "width": 1,
+        "height": 0.93,
+        "depth": 2,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.5,
+          0,
+          -1
+        ],
+        "max": [
+          0.5,
+          0.93,
+          1
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 2
+      }
+    },
+    {
+      "id": "table",
+      "file": "table.glb",
+      "kind": "table",
+      "canonical": {
+        "width": 1,
+        "height": 1,
+        "depth": 1,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.5,
+          0,
+          -0.5
+        ],
+        "max": [
+          0.5,
+          1,
+          0.5
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      }
+    },
+    {
+      "id": "shelf",
+      "file": "shelf.glb",
+      "kind": "shelf",
+      "canonical": {
+        "width": 1,
+        "height": 1.085,
+        "depth": 1,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.5,
+          0,
+          -0.5
+        ],
+        "max": [
+          0.5,
+          1.085,
+          0.5
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      }
+    },
+    {
+      "id": "bench",
+      "file": "bench.glb",
+      "kind": "bench",
+      "canonical": {
+        "width": 1,
+        "height": 1,
+        "depth": 1,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.5,
+          0,
+          -0.5
+        ],
+        "max": [
+          0.5,
+          1,
+          0.5
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      }
+    }
+  ]
+}

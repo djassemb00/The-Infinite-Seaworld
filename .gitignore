@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.vite/
+*.log
+.DS_Store
+
+# Unity generated files
+unity/Library/
+unity/Temp/
+unity/obj/
+unity/Logs/
+unity/UserSettings/
+unity/.vs/
+unity/*.sln
+unity/*.csproj
+unity/Build/
+build/
+__pycache__/
+*.pyc

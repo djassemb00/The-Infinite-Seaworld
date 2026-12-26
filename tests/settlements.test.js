@@ -1,0 +1,200 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {
+  SettlementField,
+  buildingContains,
+  sampleRoad,
+} from '../src/world/Settlements.js';
+import { PlayerController } from '../src/world/PlayerController.js';
+import { sampleHeight } from '../src/world/terrain.js';
+import { getDoorSpec } from '../src/world/building-interior.js';
+import { localToWorld } from '../src/world/building-geometry.js';
+
+test('settlement visuals include foundations and terrain-following road meshes', (context) => {
+  const scene = new THREE.Scene();
+  const field = new SettlementField(scene, 'SEA-2026');
+  context.after(() => field.dispose());
+  const buildings = field.blueprint.settlement.buildings;
+  const roads = field.blueprint.settlement.roads;
+  assert.ok(buildings.length > 0);
+  assert.ok(roads.length > 0);
+
+  let foundations = 0;
+  field.group.traverse((object) => {
+    if (object.name.endsWith('-foundation')) foundations += 1;
+  });
+  assert.equal(foundations, buildings.length);
+
+  const roadMeshes = field.group.children.filter((object) => object.userData.road);
+  assert.equal(roadMeshes.length, roads.length);
+  for (const roadMesh of roadMeshes) {
+    assert.equal(roadMesh.isMesh, true);
+    assert.ok(roadMesh.geometry.getAttribute('position').count >= 34);
+    assert.ok(roadMesh.geometry.getAttribute('normal'));
+    assert.ok(roadMesh.userData.roadId);
+  }
+  const road = sampleRoad(roads[0], 'SEA-2026', 4);
+  assert.equal(road.length, 5);
+  assert.equal(road[0].y, sampleHeight(roads[0].from.x, roads[0].from.z, 'SEA-2026') + 0.18);
+  assert.equal(road.at(-1).y, sampleHeight(roads[0].to.x, roads[0].to.z, 'SEA-2026') + 0.18);
+  assert.equal(field.stats.foundations, buildings.length);
+  assert.equal(field.stats.roads, roads.length);
+});
+
+test('building collision respects rotation and roof height', () => {
+  const building = {
+    position: { x: 10, y: 4, z: 20 },
+    width: 4,
+    depth: 2,
+    height: 6,
+    roofHeight: 2,
+    rotation: Math.PI / 2,
+  };
+  assert.equal(buildingContains(building, 10, 20), true);
+  assert.equal(buildingContains(building, 11.5, 20), false);
+  assert.equal(buildingContains(building, 10, 21.5), true);
+
+  const scene = new THREE.Scene();
+  const field = new SettlementField(scene, 'SEA-2026');
+  try {
+    const actual = field.blueprint.settlement.buildings[0];
+    const door = getDoorSpec(actual);
+    const wall = localToWorld(actual, actual.width / 2 - 0.09, 0);
+    const inside = localToWorld(actual, door.x, door.z - 0.4);
+    assert.equal(field.isBlocked(wall.x, wall.z, actual.position.y + 1.65), true);
+    assert.equal(field.isBlocked(inside.x, inside.z, actual.position.y + 1.65), false, 'the doorway leads into a hollow room');
+    assert.equal(field.isBlocked(actual.position.x, actual.position.z, actual.position.y + actual.height + actual.roofHeight + 2), false);
+    assert.equal(field.isBlocked(actual.position.x + 1000, actual.position.z + 1000), false);
+  } finally {
+    field.dispose();
+  }
+});
+
+test('environment avoids curved roads and plazas without blocking player movement', (context) => {
+  const scene = new THREE.Scene();
+  const field = new SettlementField(scene, 'SEA-2026');
+  context.after(() => field.dispose());
+  const road = field.blueprint.settlement.roads.find((candidate) => candidate.kind === 'main');
+  const points = sampleRoad(road, 'SEA-2026', 8);
+  const point = points[4];
+  assert.equal(field.isRoad(point.x, point.z), true);
+  assert.equal(field.isBlocked(point.x, point.z, point.y), false);
+  assert.equal(field.isEnvironmentBlocked(point.x, point.z, point.y), true);
+
+  const plaza = field.blueprint.settlement.plazas[0];
+  assert.equal(field.isRoad(plaza.x, plaza.z), true);
+  assert.equal(field.isEnvironmentBlocked(plaza.x, plaza.z, 0), true);
+});
+
+test('building surfaces use textured materials with world-scale UVs', (context) => {
+  const scene = new THREE.Scene();
+  const field = new SettlementField(scene, 'SEA-2026');
+  context.after(() => field.dispose());
+  const surfaces = new Set();
+  let texturedMeshes = 0;
+  field.group.traverse((object) => {
+    if (!object.isMesh) return;
+    const material = object.material;
+    const surface = material?.userData?.buildingSurface;
+    if (!surface) return;
+    surfaces.add(surface);
+    texturedMeshes += 1;
+    assert.ok(material.map, `${surface} needs a color map`);
+    assert.ok(material.bumpMap || material.normalMap, `${surface} needs surface relief`);
+    assert.ok(object.geometry.getAttribute('uv'), `${surface} needs UVs`);
+  });
+  assert.ok(texturedMeshes > 0);
+  for (const surface of ['wall', 'roof', 'foundation', 'door', 'window', 'dome']) {
+    assert.ok(surfaces.has(surface), `missing textured ${surface}`);
+  }
+
+  const tower = field.blueprint.settlement.buildings.find((building) => building.type === 'tower');
+  assert.ok(tower);
+  assert.equal(tower.style, 'island');
+  assert.equal(field.getBuildingMaterials(tower).roofStyle, 'hip');
+  assert.ok(field.getBuildingMaterials(tower).wall.map.name.startsWith('plaster'));
+  let hipRoofs = 0;
+  field.group.traverse((object) => {
+    if (object.name.endsWith('-hip-roof')) {
+      hipRoofs += 1;
+      assert.ok(object.geometry.getAttribute('normal'));
+      assert.ok(object.geometry.getAttribute('uv'));
+    }
+  });
+  assert.ok(hipRoofs > 0, 'island towers need hipped roofs');
+  assert.ok(
+    field.blueprint.settlement.buildings.some((building) => building.roofStyle === 'gable'),
+    'island houses need varied gable roofs',
+  );
+});
+
+test('dungeon entrance is a frameless animated wormhole beyond the settlement', (context) => {
+  const scene = new THREE.Scene();
+  const field = new SettlementField(scene, 'SEA-2026');
+  context.after(() => field.dispose());
+  const entrance = field.dungeonEntrance;
+  const settlement = field.blueprint.settlement;
+  const center = settlement.center;
+  const distanceFromCenter = (point) => Math.hypot(point.x - center.x, point.z - center.z);
+  const settlementExtent = Math.max(
+    ...settlement.buildings.map((building) => (
+      distanceFromCenter(building.position) + Math.hypot(building.width, building.depth) / 2
+    )),
+    ...settlement.roads.flatMap((road) => road.points.map(distanceFromCenter)),
+    ...settlement.plazas.map((plaza) => distanceFromCenter(plaza) + plaza.radius),
+  );
+
+  assert.ok(entrance, 'the dungeon must retain its interaction anchor');
+  assert.equal(entrance.visible, true);
+  assert.equal(entrance.children.length, 1, 'only the wormhole surface should be rendered');
+  const wormhole = entrance.getObjectByName('dungeon-wormhole');
+  assert.ok(wormhole?.isMesh);
+  assert.equal(wormhole.geometry.type, 'CircleGeometry');
+  assert.equal(wormhole.material.isShaderMaterial, true);
+  assert.equal(wormhole.material.transparent, true);
+  assert.equal(wormhole.material.depthWrite, false);
+  assert.ok(distanceFromCenter(entrance.position) > settlementExtent + 12);
+  assert.equal(field.nearestDungeonDistance(entrance.position), 0);
+  assert.equal(
+    field.isEnvironmentBlocked(entrance.position.x, entrance.position.z, entrance.position.y),
+    true,
+    'vegetation and rocks must leave the wormhole visible',
+  );
+
+  field.update(12.5);
+  assert.equal(field.wormholeMaterial.uniforms.uTime.value, 12.5);
+  field.update(Number.NaN);
+  assert.equal(field.wormholeMaterial.uniforms.uTime.value, 0);
+});
+
+test('player world collision blocks only positions reported as blocked', (context) => {
+  const previousWindow = globalThis.window;
+  const previousInput = globalThis.HTMLInputElement;
+  globalThis.window = { addEventListener() {} };
+  globalThis.HTMLInputElement = class {};
+  context.after(() => {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousInput === undefined) delete globalThis.HTMLInputElement;
+    else globalThis.HTMLInputElement = previousInput;
+  });
+
+  const player = new PlayerController(
+    new THREE.PerspectiveCamera(),
+    { addEventListener() {}, setPointerCapture() {} },
+    'SEA-2026',
+  );
+  player.position.set(0, 100, 0);
+  player.yaw = 0;
+  player.setWorldCollision(() => true);
+  player.keys.add('KeyD');
+  player.update(0.2);
+  assert.equal(player.position.x, 0);
+  assert.equal(player.position.z, 0);
+
+  player.position.set(0, 100, 0);
+  player.setWorldCollision(() => false);
+  player.update(0.2);
+  assert.ok(player.position.x > 0, 'open positions must remain movable');
+});

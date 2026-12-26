@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="معرض مستقل بثلاثة أبعاد لكل نوع من أنواع المباني الجزرية وحزمة أجزائها.">
+  <title>المباني ثلاثية الأبعاد — كل مبنى على حدة | The Infinite Seaworld</title>
+  <style>
+    :root { color-scheme: dark; --ink:#eaf6f3; --muted:#a9c7c5; --panel:#123b46; --line:rgba(183,236,241,.18); --mint:#8de0d2; --clay:#d57b52; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; font-family:Tahoma,Arial,sans-serif; color:var(--ink); background:radial-gradient(circle at 85% 0%,rgba(71,155,158,.22),transparent 34rem),linear-gradient(145deg,#082733,#0d3540 58%,#082733); }
+    button,input { font:inherit; }
+    button { cursor:pointer; }
+    .shell { width:min(1280px,calc(100% - 32px)); margin:0 auto; padding:30px 0 26px; }
+    header { display:flex; align-items:flex-start; justify-content:space-between; gap:24px; margin-bottom:22px; }
+    .eyebrow { color:var(--mint); font-size:12px; letter-spacing:.12em; margin:0 0 8px; }
+    h1 { font-size:clamp(26px,4vw,44px); line-height:1.25; margin:0; }
+    .subtitle { color:var(--muted); max-width:760px; line-height:1.9; margin:12px 0 0; }
+    .button { border:1px solid var(--line); border-radius:12px; padding:10px 15px; color:var(--ink); background:rgba(8,39,51,.65); }
+    .button.primary { background:var(--mint); color:#082733; border-color:var(--mint); font-weight:bold; }
+    .button:focus-visible { outline:2px solid var(--mint); outline-offset:3px; }
+    .stats { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px; }
+    .stat { border:1px solid var(--line); border-radius:12px; padding:9px 13px; background:rgba(8,39,51,.45); }
+    .stat strong { color:var(--mint); font-size:20px; margin-left:7px; }
+    .stat span { color:var(--muted); font-size:13px; }
+    .toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:14px; }
+    .toolbar h2 { font-size:19px; margin:0; }
+    .toggles { display:flex; gap:16px; flex-wrap:wrap; }
+    .toggle { display:inline-flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; }
+    .toggle input { accent-color:var(--mint); width:17px; height:17px; }
+    .building-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+    .building-panel { min-width:0; overflow:hidden; border:1px solid var(--line); border-radius:20px; background:rgba(8,39,51,.58); box-shadow:0 18px 50px rgba(0,0,0,.12); }
+    .panel-header { display:flex; align-items:center; gap:12px; padding:16px 18px 12px; }
+    .panel-number { display:grid; place-items:center; flex:0 0 38px; height:38px; border:1px solid rgba(141,224,210,.42); border-radius:12px; color:var(--mint); font:12px monospace; direction:ltr; }
+    .panel-header h2 { margin:0; font-size:20px; line-height:1.35; }
+    .panel-code { display:block; margin-top:4px; color:var(--muted); font:10px monospace; direction:ltr; text-align:right; }
+    .viewer { position:relative; overflow:hidden; height:340px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); background:#0b2935; }
+    .building-canvas { display:block; width:100%; height:100%; touch-action:none; }
+    .building-canvas[hidden] { display:none; }
+    .webgl-fallback { position:absolute; inset:0; display:grid; place-items:center; padding:30px; color:var(--muted); text-align:center; line-height:2; }
+    .webgl-fallback[hidden] { display:none; }
+    .viewer-hint { position:absolute; bottom:13px; left:15px; color:var(--muted); font-size:11px; pointer-events:none; }
+    .building-info { padding:15px 18px 18px; }
+    .building-info p { color:var(--muted); line-height:1.9; margin:0; }
+    .parts { display:flex; flex-wrap:wrap; gap:7px; list-style:none; padding:0; margin:13px 0 0; }
+    .parts li { padding:5px 9px; border:1px solid var(--line); border-radius:8px; color:#d5ebe5; font-size:12px; }
+    .kit-note { margin-top:18px; padding:15px 18px; border-right:3px solid var(--clay); background:rgba(213,123,82,.08); color:var(--muted); line-height:1.9; }
+    footer { display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap; color:var(--muted); font-size:12px; margin-top:20px; }
+    @media(max-width:850px){.building-grid{grid-template-columns:1fr;}header{flex-direction:column;}.viewer{height:360px;}}
+    @media(max-width:560px){.shell{width:calc(100% - 22px);padding-top:20px}.toolbar{align-items:flex-start;flex-direction:column}.viewer{height:310px}.viewer-hint{left:12px;right:12px;bottom:12px}.panel-header{padding:14px}.building-info{padding:14px}}
+    @media print{body{background:white;color:#17323a}.shell{width:100%}.header-actions,.toggles,footer,.viewer-hint{display:none}.building-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.building-panel{background:#f2f5f1;color:#17323a;break-inside:avoid}.viewer{height:280px}.subtitle,.building-info p,.stat span{color:#52706f}.kit-note{background:#f2f5f1;color:#52706f}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <p class="eyebrow">THE INFINITE SEAWORLD · 3D BUILDING KIT</p>
+        <h1>المباني ثلاثية الأبعاد</h1>
+        <p class="subtitle">ثلاثة وعشرون نموذجًا WebGL مستقلًا: ثمانية عشر مظهرًا خارجيًا وخمس غرف داخلية مفروشة بحجمها الحقيقي داخل اللعبة — غرف منفصلة واسعة على نمط GTA بمدافئ وإضاءة دافئة وأجنحة ملحقة. اسحب أي لوحة لتدوير نموذجها وتقريبه، أو فعّل «عرض الداخل» لكشف الغرف والأثاث.</p>
+      </div>
+      <div class="header-actions"><button class="button primary" id="print-button" type="button">طباعة / حفظ PDF</button></div>
+    </header>
+
+    <section class="stats" aria-label="ملخص الحزمة">
+      <div class="stat"><strong>23</strong><span>لوحات ثلاثية الأبعاد</span></div>
+      <div class="stat"><strong>4</strong><span>فئات أحجام معمارية</span></div>
+      <div class="stat"><strong>WebGL</strong><span>مشهد مستقل لكل مبنى</span></div>
+      <div class="stat"><strong>100%</strong><span>ملف مستقل بدون dependencies</span></div>
+    </section>
+
+    <div class="toolbar">
+      <h2>كل مبنى على حدة</h2>
+      <div class="toggles">
+        <label class="toggle"><input id="interior-toggle" type="checkbox"> عرض الداخل (قطع الهيكل)</label>
+        <label class="toggle"><input id="detail-toggle" type="checkbox" checked> تفاصيل الحزمة العالية</label>
+        <label class="toggle"><input id="rotate-toggle" type="checkbox"> تدوير تلقائي لكل المشاهد</label>
+      </div>
+    </div>
+
+    <section class="building-grid" aria-label="النماذج الثلاثية الأبعاد المستقلة">
+      <article class="building-panel" data-model="flat">
+        <div class="panel-header"><span class="panel-number">01</span><div><h2>البيت المسطح</h2><span class="panel-code">FLAT</span></div></div>
+        <div class="viewer">
+          <canvas class="building-canvas" id="canvas-flat" data-model="flat" aria-label="مشهد البيت المسطح ثلاثي الأبعاد"></canvas>
+          <div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div>
+          <div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div>
+        </div>
+        <div class="building-info"><p>بيت منخفض بجدران جصية وسقف شرفي ومظلة خشبية، مناسب للأزقة والساحات.</p><ul class="parts"><li>جدران جصية</li><li>سقف شرفي</li><li>باب مقوس</li><li>مظلة خشبية</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="gable">
+        <div class="panel-header"><span class="panel-number">02</span><div><h2>البيت المائل</h2><span class="panel-code">GABLE</span></div></div>
+        <div class="viewer">
+          <canvas class="building-canvas" id="canvas-gable" data-model="gable" aria-label="مشهد البيت المائل ثلاثي الأبعاد"></canvas>
+          <div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div>
+          <div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div>
+        </div>
+        <div class="building-info"><p>سقف طيني مثلث مع نهايات جصية وعوارض توضح بنية السقف.</p><ul class="parts"><li>سقف مثلث</li><li>عوارض خشبية</li><li>نوافذ بإطارات</li><li>أساس مرجاني</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="courtyard">
+        <div class="panel-header"><span class="panel-number">03</span><div><h2>بيت الفناء</h2><span class="panel-code">COURTYARD</span></div></div>
+        <div class="viewer">
+          <canvas class="building-canvas" id="canvas-courtyard" data-model="courtyard" aria-label="مشهد بيت الفناء ثلاثي الأبعاد"></canvas>
+          <div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div>
+          <div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div>
+        </div>
+        <div class="building-info"><p>أربعة أجنحة حول فناء مفتوح مع شجرة ومظلة خشبية.</p><ul class="parts"><li>أربعة أجنحة</li><li>فناء مفتوح</li><li>شجرة</li><li>مظلة خشبية</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="dome">
+        <div class="panel-header"><span class="panel-number">04</span><div><h2>البيت بالقبة</h2><span class="panel-code">DOME</span></div></div>
+        <div class="viewer">
+          <canvas class="building-canvas" id="canvas-dome" data-model="dome" aria-label="مشهد البيت بالقبة ثلاثي الأبعاد"></canvas>
+          <div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div>
+          <div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div>
+        </div>
+        <div class="building-info"><p>قبة زرقاء مخضرة مع حلقة أساس وتاج زخرفي صغير.</p><ul class="parts"><li>قبة سيراميك</li><li>حلقة أساس</li><li>تاج زخرفي</li><li>باب مقوس</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="tower">
+        <div class="panel-header"><span class="panel-number">05</span><div><h2>البرج</h2><span class="panel-code">TOWER</span></div></div>
+        <div class="viewer">
+          <canvas class="building-canvas" id="canvas-tower" data-model="tower" aria-label="مشهد البرج ثلاثي الأبعاد"></canvas>
+          <div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div>
+          <div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div>
+        </div>
+        <div class="building-info"><p>ارتفاع أكبر وسقف هرمي مخفف وزوايا حجرية وشرفة خشبية.</p><ul class="parts"><li>سقف هرمي</li><li>شرفة</li><li>زوايا حجرية</li><li>نوافذ جانبية</li></ul></div>
+      </article>
+      <article class="building-panel" data-model="shop">
+        <div class="panel-header"><span class="panel-number">06</span><div><h2>دكان السوق</h2><span class="panel-code">SHOP</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-shop" data-model="shop" aria-label="مشهد دكان السوق ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>واجهة تجارية بملابس مخططة ولوحة متجر وصناديق خشبية تطل على الأزقة.</p><ul class="parts"><li>مظلة مخططة</li><li>لافتة متجر</li><li>صناديق</li><li>سقف شرفي</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="workshop">
+        <div class="panel-header"><span class="panel-number">07</span><div><h2>الورشة الحرفية</h2><span class="panel-code">WORKSHOP</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-workshop" data-model="workshop" aria-label="مشهد الورشة الحرفية ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>إطار خشبي بارز ومدخنة ومقعد عمل لإنتاج الحرف داخل المستوطنة.</p><ul class="parts"><li>عوارض خشبية</li><li>مدخنة</li><li>مقعد عمل</li><li>سقف مائل</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="villa">
+        <div class="panel-header"><span class="panel-number">08</span><div><h2>الفيلا بشرفة</h2><span class="panel-code">VILLA</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-villa" data-model="villa" aria-label="مشهد الفيلا بشرفة ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>بيت أوسع بشرفة وأعمدة ومدخل مظلل وحديقة صغيرة أمام الواجهة.</p><ul class="parts"><li>شرفة</li><li>أعمدة</li><li>مظلة مدخل</li><li>نباتات</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="bathhouse">
+        <div class="panel-header"><span class="panel-number">09</span><div><h2>الحمام العام</h2><span class="panel-code">BATHHOUSE</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-bathhouse" data-model="bathhouse" aria-label="مشهد الحمام العام ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>مدخل مقوس وقبة وأحواض ماء وأعمدة تجعل المبنى نقطة اجتماع عامة.</p><ul class="parts"><li>قبة</li><li>مدخل مقوس</li><li>حوض ماء</li><li>أعمدة</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="watchtower">
+        <div class="panel-header"><span class="panel-number">10</span><div><h2>برج المراقبة</h2><span class="panel-code">WATCHTOWER</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-watchtower" data-model="watchtower" aria-label="مشهد برج المراقبة ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>برج مرتفع بشرفة ونافذة مراقبة وعلم خشبي لإرشاد السكان والزوار.</p><ul class="parts"><li>شرفة مراقبة</li><li>نافذة عالية</li><li>علم</li><li>سقف هرمي</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="boathouse">
+        <div class="panel-header"><span class="panel-number">11</span><div><h2>بيت القوارب</h2><span class="panel-code">BOATHOUSE</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-boathouse" data-model="boathouse" aria-label="مشهد بيت القوارب ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>بوابا خشبيان عريضان ومنحدر وقوارب صغيرة تربط القرية بالساحل.</p><ul class="parts"><li>بواب مزدوج</li><li>منحدر</li><li>طوق إنقاذ</li><li>سقف شرفي</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="lighthouse">
+        <div class="panel-header"><span class="panel-number">12</span><div><h2>المنارة الساحلية</h2><span class="panel-code">LIGHTHOUSE</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-lighthouse" data-model="lighthouse" aria-label="مشهد المنارة الساحلية ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>برج دائري مع فانوس مضيء وقمة مخروطية، معلم نادر في مدن الجزر.</p><ul class="parts"><li>برج دائري</li><li>فانوس مضيء</li><li>قمة مخروطية</li><li>ضوء تحذيري</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="tavern">
+        <div class="panel-header"><span class="panel-number">13</span><div><h2>حانة المستوطنة</h2><span class="panel-code">TAVERN · LARGE</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-tavern" data-model="tavern" aria-label="مشهد حانة المستوطنة ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>حانة واسعة بمظلة مدخل ولافتة وفوانيس وبراميل، مع طاولات ومقاعد داخلية تحافظ على ممر الدخول.</p><ul class="parts"><li>مظلة حانة</li><li>لافتة وفانوس</li><li>براميل</li><li>طاولات ومقاعد</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="granary">
+        <div class="panel-header"><span class="panel-number">14</span><div><h2>مخزن الحبوب</h2><span class="panel-code">GRANARY · LARGE</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-granary" data-model="granary" aria-label="مشهد مخزن الحبوب ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>مخزن مرتفع بتهوية خشبية وأحواض حبوب ورفوف وأكياس، مع رافعة صغيرة فوق السقف.</p><ul class="parts"><li>أحواض حبوب</li><li>فتحات تهوية</li><li>رافعة</li><li>أكياس ورفوف</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="inn">
+        <div class="panel-header"><span class="panel-number">15</span><div><h2>نزل للمسافرين</h2><span class="panel-code">INN · LARGE</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-inn" data-model="inn" aria-label="مشهد نزل المسافرين ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>نزل طوابق برواق وأعمدة ولوحة ترحيب، وغرف نوم وأثاث استقبال داخل الغرف المفصولة.</p><ul class="parts"><li>رواق مدخل</li><li>لافتة</li><li>غرفتا نوم</li><li>استقبال</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="factory">
+        <div class="panel-header"><span class="panel-number">16</span><div><h2>المصنع الحرفي</h2><span class="panel-code">FACTORY · LARGE</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-factory" data-model="factory" aria-label="مشهد المصنع الحرفي ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>مصنع كبير بمدخنة وأنبوب وتروس وآلة داخلية، مع منصة تحميل ومقاعد عمل.</p><ul class="parts"><li>مدخنة</li><li>تروس</li><li>آلة</li><li>منصة تحميل</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="observatory">
+        <div class="panel-header"><span class="panel-number">17</span><div><h2>المرصد الفلكي</h2><span class="panel-code">OBSERVATORY · LANDMARK</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-observatory" data-model="observatory" aria-label="مشهد المرصد الفلكي ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>معلم بقبة مرصد وتلسكوب ومنصة أعلى السقف، مع مكتب وخرائط نجوم داخل المبنى.</p><ul class="parts"><li>قبة مرصد</li><li>تلسكوب</li><li>منصة</li><li>مكتب وخرائط</li></ul></div>
+      </article>
+
+      <article class="building-panel" data-model="castle">
+        <div class="panel-header"><span class="panel-number">18</span><div><h2>حصن المستوطنة</h2><span class="panel-code">CASTLE · LANDMARK</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-castle" data-model="castle" aria-label="مشهد حصن المستوطنة ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>حصن واسع بأبراج أركان ومتراس فوق السقف وبوابة محصنة وعلم، مع أثاث داخلي محفوظ.</p><ul class="parts"><li>أبراج أركان</li><li>متراس</li><li>بوابة محصنة</li><li>علم</li></ul></div>
+      </article>
+      <article class="building-panel" data-model="house-interior">
+        <div class="panel-header"><span class="panel-number">19</span><div><h2>داخل البيت</h2><span class="panel-code">HOUSE · INTERIOR</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-house-interior" data-model="house-interior" aria-label="مشهد داخل البيت ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>غرفة المعيشة والنوم المنفصلة بحجمها الحقيقي داخل اللعبة (نحو 11×9 م) مع جناح ملحق ومدفأة حجرية وأثاث موزع على أرضية واسعة مفتوحة.</p><ul class="parts"><li>مدفأة حجرية</li><li>سرير وطاولة</li><li>جناح ملحق</li><li>إضاءة دافئة</li></ul></div>
+      </article>
+      <article class="building-panel" data-model="shop-interior">
+        <div class="panel-header"><span class="panel-number">20</span><div><h2>داخل الدكان</h2><span class="panel-code">SHOP · INTERIOR</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-shop-interior" data-model="shop-interior" aria-label="مشهد داخل الدكان ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>قاعة بيع واسعة (نحو 13.5×10 م) بمنضدة عرض ورفوف بضائع وصناديق عند الجدران وممر دخول واضح غير مزدحم.</p><ul class="parts"><li>منضدة بضائع</li><li>رفوف جانبية</li><li>صناديق تخزين</li><li>إضاءة دافئة</li></ul></div>
+      </article>
+      <article class="building-panel" data-model="tavern-interior">
+        <div class="panel-header"><span class="panel-number">21</span><div><h2>داخل الحانة</h2><span class="panel-code">TAVERN · INTERIOR</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-tavern-interior" data-model="tavern-interior" aria-label="مشهد داخل الحانة ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>صالة حانة بمدفأة متوهجة وطاولات ومقاعد وبراميل حول منضدة الحانة، على أرضية واسعة مقسومة بحاجز.</p><ul class="parts"><li>مدفأة متوهجة</li><li>منضدة حانة</li><li>طاولات ومقاعد</li><li>براميل</li></ul></div>
+      </article>
+      <article class="building-panel" data-model="inn-interior">
+        <div class="panel-header"><span class="panel-number">22</span><div><h2>داخل النزل</h2><span class="panel-code">INN · INTERIOR</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-inn-interior" data-model="inn-interior" aria-label="مشهد داخل النزل ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>قاعة نزل كبيرة (نحو 16×12 م) بسريرين ومدفأة وخزانة وسجادة، مقسومة بحاجز داخلي ذي فتحة باب.</p><ul class="parts"><li>سريران</li><li>مدفأة</li><li>خزانة ملابس</li><li>حاجز داخلي</li></ul></div>
+      </article>
+      <article class="building-panel" data-model="workshop-interior">
+        <div class="panel-header"><span class="panel-number">23</span><div><h2>داخل الورشة</h2><span class="panel-code">WORKSHOP · INTERIOR</span></div></div>
+        <div class="viewer"><canvas class="building-canvas" id="canvas-workshop-interior" data-model="workshop-interior" aria-label="مشهد داخل الورشة ثلاثي الأبعاد"></canvas><div class="webgl-fallback" hidden>تعذر تشغيل WebGL في هذا المتصفح.</div><div class="viewer-hint">اسحب للتدوير · عجلة الفأرة للتقريب</div></div>
+        <div class="building-info"><p>ورشة عمل واسعة بمنضدتي عمل وآلات ورفوف أدوات وخزائن على الجدران، مع مساحة حركة مفتوحة في المنتصف.</p><ul class="parts"><li>منضدتا عمل</li><li>آلات</li><li>رفوف أدوات</li><li>خزائن</li></ul></div>
+      </article>
+    </section>
+
+    <aside class="kit-note"><strong>حزمة الأجزاء:</strong> التفاصيل الموسومة كـ high-detail يمكن إخفاؤها من جميع اللوحات دون تغيير الهيكل. فعّل «عرض الداخل» لإخفاء السقف والهيكل الخارجي والفواصل العلوية مؤقتًا وكشف الأرضية والأثاث والباب. كل لوحة لها مشهد Three.js وكاميرا وتحكم مستقلان، والمشهد كله مضمّن داخل هذا الملف لذلك يعمل بفتحه مباشرة دون خادم أو اتصال خارجي. اللوحات 19–23 غرف داخلية حقيقية من اللعبة نفسها: نفس الأبعاد الموسّعة والأثاث والمدافئ والإضاءة الدافئة بمنطقتين — في العرض الخارجي تبدو ككتلة جدران دافئة، وفعّل «عرض الداخل» لرؤيتها مقطوعة.</aside>
+    <footer><span>Three.js + WebGL · OrbitControls · ثلاث وعشرون لوحة مستقلة</span><span>Building Kit v2 · 3D Showcase</span></footer>
+  </main>
+  <script id="building-asset-data" type="application/json">/*__BUILDING_ASSET_DATA__*/</script>
+  <script id="building-texture-data" type="application/json">/*__BUILDING_TEXTURE_DATA__*/</script>
+  <script id="building-kit-bundle">/*__BUILDING_KIT_BUNDLE__*/</script>
+</body>
+</html>
