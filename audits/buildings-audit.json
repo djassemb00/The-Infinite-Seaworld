@@ -1,0 +1,4632 @@
+{
+  "generatedFor": "SEA-2026",
+  "totals": {
+    "buildings": 49,
+    "gta": 34,
+    "embedded": 15,
+    "pieces": 469,
+    "seats": 122,
+    "avgScore": 9.51,
+    "perfect": 37,
+    "defectBuildings": 0
+  },
+  "kindTotals": {
+    "bed": 35,
+    "table": 43,
+    "bench": 22,
+    "fireplace": 17,
+    "sofa": 12,
+    "armchair": 13,
+    "desk": 6,
+    "chair": 68,
+    "shelf": 61,
+    "rug": 39,
+    "cabinet": 21,
+    "star-chart": 3,
+    "counter": 13,
+    "crate": 41,
+    "goods": 10,
+    "workbench": 7,
+    "tool-rack": 6,
+    "drill-press": 6,
+    "spinning-wheel": 5,
+    "tool-chest": 6,
+    "barrel": 8,
+    "weapon-rack": 7,
+    "machine": 1,
+    "boat": 1,
+    "rope": 1,
+    "oars": 1,
+    "lifebuoy": 1,
+    "grain-bin": 3,
+    "sack": 4,
+    "pool": 2,
+    "planter": 4,
+    "towel": 2
+  },
+  "buildings": [
+    {
+      "id": "spawn-village-building-1",
+      "short": "building-1",
+      "variant": "villa",
+      "type": "flat",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "gable",
+      "dims": {
+        "w": 5.18,
+        "d": 5.7,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 16.2,
+        "d": 12.96
+      },
+      "rotationDeg": 149,
+      "position": [
+        -4.81,
+        12.88,
+        8.13
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 1.04,
+        "hasDoor": true
+      },
+      "annex": "side-annex",
+      "stair": false,
+      "gallery": false,
+      "windows": 4,
+      "lamps": 2,
+      "seats": {
+        "total": 9,
+        "byKind": {
+          "armchair": 2,
+          "chair": 4,
+          "sofa": 1,
+          "bed": 1,
+          "bench": 1
+        }
+      },
+      "furniture": {
+        "total": 16,
+        "kinds": 10,
+        "counts": {
+          "bed": 2,
+          "table": 2,
+          "bench": 1,
+          "fireplace": 1,
+          "sofa": 1,
+          "armchair": 2,
+          "desk": 1,
+          "chair": 4,
+          "shelf": 1,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(10.35,-5.28) 0.92×1.95×0.62",
+              "table@(10.38,0) 0.85×0.85×0.74",
+              "bed@(5.32,-3.73) 1.25×2.1×0.72",
+              "bench@(5.32,-2.38) 1.1×0.3×0.44",
+              "fireplace@(-5.64,-4.72) 1.6×0.6×1.4",
+              "sofa@(-5.64,-3.57) 1.7×0.8×0.72",
+              "armchair@(-7.16,-3.77) 0.82×0.76×0.98",
+              "armchair@(-4.12,-3.77) 0.82×0.76×0.98",
+              "desk@(-5.64,3.73) 1.15×0.55×0.76",
+              "chair@(-5.64,3.11) 0.42×0.42×0.52",
+              "table@(5.01,2.73) 1.5×0.85×0.74",
+              "chair@(3.99,2.73) 0.4×0.4×0.5",
+              "chair@(6.03,2.73) 0.4×0.4×0.5",
+              "chair@(5.01,3.58) 0.4×0.4×0.5",
+              "shelf@(6.26,4.47) 0.6×0.4×1.35",
+              "rug@(0,3.5) 1.6×1×0.03"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.81,
+        "reachable": 1,
+        "walkCells": 3024,
+        "footCells": 3728
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-2",
+      "short": "building-2",
+      "variant": "house",
+      "type": "flat",
+      "sizeClass": "large",
+      "floors": 1,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 8.98,
+        "d": 6.41,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 11.2,
+        "d": 9.17
+      },
+      "rotationDeg": -32,
+      "position": [
+        5.02,
+        12.85,
+        -8.14
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.73,
+        "hasDoor": true
+      },
+      "annex": "rear-annex",
+      "stair": false,
+      "gallery": false,
+      "windows": 4,
+      "lamps": 2,
+      "seats": {
+        "total": 5,
+        "byKind": {
+          "sofa": 1,
+          "chair": 3,
+          "bed": 1
+        }
+      },
+      "furniture": {
+        "total": 12,
+        "kinds": 7,
+        "counts": {
+          "bed": 2,
+          "table": 2,
+          "fireplace": 1,
+          "sofa": 1,
+          "chair": 3,
+          "shelf": 2,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(-3.62,-6.57) 1.95×0.92×0.62",
+              "table@(1.93,-6.61) 0.85×0.85×0.74",
+              "bed@(3.2,-2.33) 1.05×2×0.78",
+              "fireplace@(-3.63,-3.11) 1.5×0.55×1.3",
+              "sofa@(-3.63,-2.06) 1.7×0.8×0.72",
+              "table@(-3.2,2.46) 0.95×0.72×0.74",
+              "chair@(-3.2,1.83) 0.38×0.38×0.48",
+              "chair@(-3.2,3.09) 0.38×0.38×0.48",
+              "shelf@(4.05,2.59) 0.64×0.42×1.35",
+              "chair@(3.2,2.76) 0.44×0.44×0.52",
+              "shelf@(-4.05,2.93) 0.6×0.4×1.35",
+              "rug@(0,-1.21) 1.3×0.85×0.03"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.77,
+        "reachable": 1,
+        "walkCells": 1537,
+        "footCells": 1984
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-3",
+      "short": "building-3",
+      "variant": "house",
+      "type": "tower",
+      "sizeClass": "medium",
+      "floors": 2,
+      "roofStyle": "hip",
+      "dims": {
+        "w": 5.06,
+        "d": 5.17,
+        "h": 6.8
+      },
+      "hostDims": {
+        "w": 11.92,
+        "d": 9.75
+      },
+      "rotationDeg": -153,
+      "position": [
+        -12.02,
+        11.08,
+        30.39
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 1.3,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": true,
+      "gallery": false,
+      "windows": 10,
+      "lamps": 2,
+      "seats": {
+        "total": 5,
+        "byKind": {
+          "sofa": 1,
+          "chair": 3,
+          "bed": 1
+        }
+      },
+      "furniture": {
+        "total": 15,
+        "kinds": 8,
+        "counts": {
+          "bed": 2,
+          "fireplace": 1,
+          "sofa": 1,
+          "table": 1,
+          "chair": 3,
+          "shelf": 3,
+          "cabinet": 2,
+          "rug": 2
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(3.41,-2.49) 1.05×2×0.78",
+              "fireplace@(-3.87,-3.32) 1.5×0.55×1.3",
+              "sofa@(-3.87,-2.27) 1.7×0.8×0.72",
+              "table@(-3.41,3.13) 0.95×0.72×0.74",
+              "chair@(-3.41,2.5) 0.38×0.38×0.48",
+              "chair@(-3.41,3.76) 0.38×0.38×0.48",
+              "shelf@(4.32,2.76) 0.64×0.42×1.35",
+              "chair@(3.41,2.95) 0.44×0.44×0.52",
+              "cabinet@(4.32,-3.13) 0.58×0.42×0.82",
+              "cabinet@(-4.32,3.13) 0.6×0.4×1.35",
+              "rug@(0,-1.29) 1.3×0.85×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.8,
+            "pieces": [
+              "bed@(4.63,-3.35) 1.7×2.2×0.75",
+              "rug@(1.62,0.15) 1.8×1.1×0.03",
+              "shelf@(-4.53,-4.35) 1.9×0.45×1.7",
+              "shelf@(-2.48,-4.35) 1.9×0.45×1.7"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.74,
+        "reachable": 1,
+        "walkCells": 1426,
+        "footCells": 1920
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-4",
+      "short": "building-4",
+      "variant": "observatory",
+      "type": "dome",
+      "sizeClass": "large",
+      "floors": 1,
+      "roofStyle": "dome",
+      "dims": {
+        "w": 7.14,
+        "d": 7.18,
+        "h": 3.2
+      },
+      "hostDims": null,
+      "rotationDeg": -3,
+      "position": [
+        -14.45,
+        12.26,
+        17.55
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.57,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 1,
+      "seats": {
+        "total": 2,
+        "byKind": {
+          "chair": 2
+        }
+      },
+      "furniture": {
+        "total": 6,
+        "kinds": 4,
+        "counts": {
+          "desk": 1,
+          "chair": 2,
+          "shelf": 2,
+          "star-chart": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "desk@(0,-2.26) 1.1×0.42×0.76",
+              "chair@(1.98,1.06) 0.4×0.4×0.48",
+              "chair@(-1.98,1.06) 0.4×0.4×0.48",
+              "shelf@(2.51,-2.39) 0.3×1.46×1.25",
+              "shelf@(-2.51,-2.39) 0.48×0.34×0.82",
+              "star-chart@(0,-2.79) 1×0.1×0.62"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.71,
+        "reachable": 1,
+        "walkCells": 599,
+        "footCells": 841
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-6",
+      "short": "building-6",
+      "variant": "house",
+      "type": "tower",
+      "sizeClass": "large",
+      "floors": 3,
+      "roofStyle": "hip",
+      "dims": {
+        "w": 5.82,
+        "d": 6.17,
+        "h": 10.2
+      },
+      "hostDims": {
+        "w": 12.06,
+        "d": 9.87
+      },
+      "rotationDeg": 117,
+      "position": [
+        -0.27,
+        12.38,
+        20.1
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 1.35,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": true,
+      "gallery": false,
+      "windows": 10,
+      "lamps": 2,
+      "seats": {
+        "total": 5,
+        "byKind": {
+          "sofa": 1,
+          "chair": 3,
+          "bed": 1
+        }
+      },
+      "furniture": {
+        "total": 15,
+        "kinds": 8,
+        "counts": {
+          "bed": 2,
+          "fireplace": 1,
+          "sofa": 1,
+          "table": 1,
+          "chair": 3,
+          "shelf": 4,
+          "cabinet": 1,
+          "rug": 2
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(3.46,-2.52) 1.05×2×0.78",
+              "fireplace@(-3.92,-3.36) 1.5×0.55×1.3",
+              "sofa@(-3.92,-2.31) 1.7×0.8×0.72",
+              "table@(-3.46,3.17) 0.95×0.72×0.74",
+              "chair@(-3.46,2.54) 0.38×0.38×0.48",
+              "chair@(-3.46,3.8) 0.38×0.38×0.48",
+              "shelf@(4.38,2.8) 0.64×0.42×1.35",
+              "chair@(3.46,2.99) 0.44×0.44×0.52",
+              "cabinet@(4.38,-3.17) 0.58×0.42×0.82",
+              "shelf@(-4.38,3.17) 0.6×0.4×1.35",
+              "rug@(0,-1.31) 1.34×0.88×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.8,
+            "pieces": [
+              "bed@(4.7,-3.4) 1.7×2.2×0.75",
+              "rug@(1.64,0.2) 1.8×1.1×0.03",
+              "shelf@(-4.6,-4.4) 1.9×0.45×1.7",
+              "shelf@(-2.55,-4.4) 1.9×0.45×1.7"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.77,
+        "reachable": 1,
+        "walkCells": 1502,
+        "footCells": 1960
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-7",
+      "short": "building-7",
+      "variant": "observatory",
+      "type": "tower",
+      "sizeClass": "large",
+      "floors": 3,
+      "roofStyle": "hip",
+      "dims": {
+        "w": 6.19,
+        "d": 6.37,
+        "h": 10.2
+      },
+      "hostDims": null,
+      "rotationDeg": -107,
+      "position": [
+        8.94,
+        11.51,
+        28.37
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.51,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 15,
+      "lamps": 1,
+      "seats": {
+        "total": 2,
+        "byKind": {
+          "chair": 2
+        }
+      },
+      "furniture": {
+        "total": 6,
+        "kinds": 5,
+        "counts": {
+          "desk": 1,
+          "chair": 2,
+          "shelf": 1,
+          "cabinet": 1,
+          "star-chart": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "desk@(0,-1.98) 1.1×0.42×0.76",
+              "chair@(-1.7,0.93) 0.4×0.4×0.48",
+              "chair@(1.7,0.93) 0.4×0.4×0.48",
+              "shelf@(2.15,-2.1) 0.3×1.28×1.25",
+              "cabinet@(-2.15,-2.1) 0.48×0.34×0.82",
+              "star-chart@(0,-2.45) 1×0.1×0.62"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.68,
+        "reachable": 1,
+        "walkCells": 444,
+        "footCells": 650
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-8",
+      "short": "building-8",
+      "variant": "shop",
+      "type": "flat",
+      "sizeClass": "small",
+      "floors": 1,
+      "roofStyle": "gable",
+      "dims": {
+        "w": 5.79,
+        "d": 4.3,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 14.62,
+        "d": 10.83
+      },
+      "rotationDeg": -69,
+      "position": [
+        8.35,
+        12.17,
+        19.93
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.87,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 0,
+        "byKind": {}
+      },
+      "furniture": {
+        "total": 10,
+        "kinds": 4,
+        "counts": {
+          "counter": 1,
+          "shelf": 4,
+          "crate": 4,
+          "goods": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "counter@(0,-3.09) 1.8×0.42×0.76",
+              "shelf@(-5.35,-3.91) 0.3×2.06×1.35",
+              "shelf@(5.35,-3.91) 0.3×2.06×1.35",
+              "crate@(-4.79,2.47) 0.4×0.4×0.42",
+              "crate@(4.79,2.47) 0.36×0.36×0.36",
+              "goods@(0,-3.09) 1.12×0.24×0.16",
+              "crate@(-5.91,3.5) 0.4×0.4×0.4",
+              "crate@(5.91,3.5) 0.4×0.4×0.4",
+              "shelf@(-5.91,-0.3) 0.3×2.06×1.35",
+              "shelf@(5.91,-0.3) 0.3×2.06×1.35"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.83,
+        "reachable": 1,
+        "walkCells": 2165,
+        "footCells": 2596
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-9",
+      "short": "building-9",
+      "variant": "workshop",
+      "type": "flat",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 4.73,
+        "d": 4.75,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 14.69,
+        "d": 11.43
+      },
+      "rotationDeg": -63,
+      "position": [
+        6.16,
+        12.56,
+        14.65
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.91,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 1,
+        "byKind": {
+          "chair": 1
+        }
+      },
+      "furniture": {
+        "total": 8,
+        "kinds": 8,
+        "counts": {
+          "workbench": 1,
+          "shelf": 1,
+          "crate": 1,
+          "chair": 1,
+          "tool-rack": 1,
+          "drill-press": 1,
+          "spinning-wheel": 1,
+          "tool-chest": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "workbench@(0,-3.48) 1.1×0.46×0.76",
+              "shelf@(-5.38,-3.92) 0.3×2.61×1.25",
+              "crate@(-4.53,2.72) 0.4×0.4×0.4",
+              "chair@(-4.25,1.25) 0.4×0.4×0.48",
+              "tool-rack@(5.09,3.27) 0.42×0.16×0.72",
+              "drill-press@(4.25,-3.27) 0.56×0.92×1.4",
+              "spinning-wheel@(4.25,1.96) 0.56×1.18×1.11",
+              "tool-chest@(5.66,3.27) 0.62×0.4×0.65"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.83,
+        "reachable": 1,
+        "walkCells": 2254,
+        "footCells": 2714
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-10",
+      "short": "building-10",
+      "variant": "villa",
+      "type": "flat",
+      "sizeClass": "large",
+      "floors": 1,
+      "roofStyle": "gable",
+      "dims": {
+        "w": 7.82,
+        "d": 6.6,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 14.21,
+        "d": 11.37
+      },
+      "rotationDeg": -103,
+      "position": [
+        3.16,
+        12.44,
+        -18.9
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.91,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 9,
+        "byKind": {
+          "armchair": 2,
+          "chair": 4,
+          "sofa": 1,
+          "bed": 1,
+          "bench": 1
+        }
+      },
+      "furniture": {
+        "total": 14,
+        "kinds": 10,
+        "counts": {
+          "bed": 1,
+          "bench": 1,
+          "fireplace": 1,
+          "sofa": 1,
+          "armchair": 2,
+          "desk": 1,
+          "chair": 4,
+          "table": 1,
+          "shelf": 1,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(4.65,-3.25) 1.25×2.1×0.72",
+              "bench@(4.65,-1.9) 1.1×0.3×0.44",
+              "fireplace@(-4.92,-4.12) 1.6×0.6×1.4",
+              "sofa@(-4.92,-2.97) 1.7×0.8×0.72",
+              "armchair@(-6.43,-3.17) 0.82×0.76×0.98",
+              "armchair@(-3.4,-3.17) 0.82×0.76×0.98",
+              "desk@(-4.92,3.25) 1.15×0.55×0.76",
+              "chair@(-4.92,2.63) 0.42×0.42×0.52",
+              "table@(4.38,2.38) 1.5×0.85×0.74",
+              "chair@(3.36,2.38) 0.4×0.4×0.5",
+              "chair@(5.4,2.38) 0.4×0.4×0.5",
+              "chair@(4.38,3.23) 0.4×0.4×0.5",
+              "shelf@(5.47,3.9) 0.6×0.4×1.35",
+              "rug@(0,3.05) 1.6×1×0.03"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.78,
+        "reachable": 1,
+        "walkCells": 2048,
+        "footCells": 2622
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-12",
+      "short": "building-12",
+      "variant": "house",
+      "type": "tower",
+      "sizeClass": "large",
+      "floors": 3,
+      "roofStyle": "hip",
+      "dims": {
+        "w": 6.85,
+        "d": 7.09,
+        "h": 10.2
+      },
+      "hostDims": {
+        "w": 10.59,
+        "d": 8.66
+      },
+      "rotationDeg": -78,
+      "position": [
+        8.12,
+        10.64,
+        -36
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.75,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": true,
+      "gallery": false,
+      "windows": 10,
+      "lamps": 2,
+      "seats": {
+        "total": 5,
+        "byKind": {
+          "sofa": 1,
+          "chair": 3,
+          "bed": 1
+        }
+      },
+      "furniture": {
+        "total": 13,
+        "kinds": 7,
+        "counts": {
+          "bed": 2,
+          "fireplace": 1,
+          "sofa": 1,
+          "table": 1,
+          "chair": 3,
+          "shelf": 3,
+          "rug": 2
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(3.01,-2.19) 1.05×2×0.78",
+              "fireplace@(-3.42,-2.92) 1.5×0.55×1.3",
+              "sofa@(-3.42,-1.87) 1.7×0.8×0.72",
+              "table@(-3.01,2.38) 0.95×0.72×0.74",
+              "chair@(-3.01,1.75) 0.38×0.38×0.48",
+              "chair@(-3.01,3.01) 0.38×0.38×0.48",
+              "shelf@(3.82,2.44) 0.64×0.42×1.35",
+              "chair@(3.01,2.6) 0.44×0.44×0.52",
+              "rug@(0,-1.14) 1.14×0.75×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.8,
+            "pieces": [
+              "bed@(3.96,-2.8) 1.7×2.2×0.75",
+              "rug@(1.43,-0.4) 1.8×1.1×0.03",
+              "shelf@(-3.86,-3.8) 1.9×0.45×1.7",
+              "shelf@(-1.81,-3.8) 1.9×0.45×1.7"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.73,
+        "reachable": 1,
+        "walkCells": 1105,
+        "footCells": 1505
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-13",
+      "short": "building-13",
+      "variant": "workshop",
+      "type": "flat",
+      "sizeClass": "large",
+      "floors": 1,
+      "roofStyle": "gable",
+      "dims": {
+        "w": 7.32,
+        "d": 7.24,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 14.81,
+        "d": 11.52
+      },
+      "rotationDeg": 94,
+      "position": [
+        -7.57,
+        12.78,
+        -12.21
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.92,
+        "hasDoor": true
+      },
+      "annex": "rear-annex",
+      "stair": false,
+      "gallery": false,
+      "windows": 4,
+      "lamps": 2,
+      "seats": {
+        "total": 1,
+        "byKind": {
+          "chair": 1
+        }
+      },
+      "furniture": {
+        "total": 10,
+        "kinds": 10,
+        "counts": {
+          "bed": 1,
+          "table": 1,
+          "workbench": 1,
+          "shelf": 1,
+          "crate": 1,
+          "chair": 1,
+          "tool-rack": 1,
+          "drill-press": 1,
+          "spinning-wheel": 1,
+          "tool-chest": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(-2.21,-7.75) 1.95×0.92×0.62",
+              "table@(5.73,-7.79) 0.85×0.85×0.74",
+              "workbench@(0,-3.51) 1.1×0.46×0.76",
+              "shelf@(-5.42,-3.95) 0.3×2.64×1.25",
+              "crate@(-4.57,2.75) 0.4×0.4×0.4",
+              "chair@(-4.28,1.26) 0.4×0.4×0.48",
+              "tool-rack@(5.14,3.29) 0.42×0.16×0.72",
+              "drill-press@(4.28,-3.29) 0.56×0.92×1.4",
+              "spinning-wheel@(4.28,1.98) 0.56×1.18×1.11",
+              "tool-chest@(5.71,3.29) 0.62×0.4×0.65"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.81,
+        "reachable": 1,
+        "walkCells": 2599,
+        "footCells": 3189
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-15",
+      "short": "building-15",
+      "variant": "observatory",
+      "type": "dome",
+      "sizeClass": "landmark",
+      "floors": 1,
+      "roofStyle": "dome",
+      "dims": {
+        "w": 8.67,
+        "d": 8.01,
+        "h": 3.2
+      },
+      "hostDims": null,
+      "rotationDeg": 119,
+      "position": [
+        -3.58,
+        10.97,
+        -35.22
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.64,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 1,
+      "seats": {
+        "total": 2,
+        "byKind": {
+          "chair": 2
+        }
+      },
+      "furniture": {
+        "total": 6,
+        "kinds": 5,
+        "counts": {
+          "desk": 1,
+          "chair": 2,
+          "shelf": 1,
+          "cabinet": 1,
+          "star-chart": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "desk@(0,-2.54) 1.1×0.42×0.76",
+              "chair@(2.44,1.19) 0.4×0.4×0.48",
+              "chair@(-2.44,1.19) 0.4×0.4×0.48",
+              "shelf@(3.09,-2.69) 0.3×1.64×1.25",
+              "cabinet@(-3.09,-2.69) 0.48×0.34×0.82",
+              "star-chart@(0,-3.14) 1×0.1×0.62"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.73,
+        "reachable": 1,
+        "walkCells": 838,
+        "footCells": 1155
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-17",
+      "short": "building-17",
+      "variant": "shop",
+      "type": "dome",
+      "sizeClass": "large",
+      "floors": 1,
+      "roofStyle": "dome",
+      "dims": {
+        "w": 7.47,
+        "d": 7.51,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 14.57,
+        "d": 10.79
+      },
+      "rotationDeg": -136,
+      "position": [
+        -18.3,
+        12.53,
+        5.04
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.86,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 0,
+        "byKind": {}
+      },
+      "furniture": {
+        "total": 10,
+        "kinds": 5,
+        "counts": {
+          "counter": 1,
+          "shelf": 2,
+          "cabinet": 2,
+          "crate": 4,
+          "goods": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "counter@(0,-3.08) 1.8×0.42×0.76",
+              "shelf@(-5.33,-3.9) 0.3×2.05×1.35",
+              "cabinet@(5.33,-3.9) 0.3×2.05×1.35",
+              "crate@(-4.77,2.46) 0.4×0.4×0.42",
+              "crate@(4.77,2.46) 0.36×0.36×0.36",
+              "goods@(0,-3.08) 1.12×0.24×0.16",
+              "crate@(-5.89,3.49) 0.4×0.4×0.4",
+              "crate@(5.89,3.49) 0.4×0.4×0.4",
+              "shelf@(-5.89,-0.3) 0.3×2.05×1.35",
+              "cabinet@(5.89,-0.3) 0.3×2.05×1.35"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.81,
+        "reachable": 1,
+        "walkCells": 2104,
+        "footCells": 2596
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-18",
+      "short": "building-18",
+      "variant": "workshop",
+      "type": "flat",
+      "sizeClass": "large",
+      "floors": 2,
+      "roofStyle": "hip",
+      "dims": {
+        "w": 7.27,
+        "d": 6.06,
+        "h": 6.4
+      },
+      "hostDims": {
+        "w": 13.38,
+        "d": 10.41
+      },
+      "rotationDeg": 156,
+      "position": [
+        -29.97,
+        11.46,
+        6.25
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 1.62,
+        "hasDoor": true
+      },
+      "annex": "side-annex",
+      "stair": true,
+      "gallery": false,
+      "windows": 9,
+      "lamps": 2,
+      "seats": {
+        "total": 1,
+        "byKind": {
+          "chair": 1
+        }
+      },
+      "furniture": {
+        "total": 13,
+        "kinds": 12,
+        "counts": {
+          "bed": 1,
+          "table": 1,
+          "workbench": 1,
+          "cabinet": 1,
+          "crate": 1,
+          "chair": 1,
+          "tool-rack": 1,
+          "drill-press": 1,
+          "spinning-wheel": 1,
+          "tool-chest": 1,
+          "bench": 1,
+          "shelf": 2
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(-8.94,-4.01) 0.92×1.95×0.62",
+              "table@(-8.98,-0.12) 0.85×0.85×0.74",
+              "workbench@(0,-3.16) 1.1×0.46×0.76",
+              "cabinet@(-4.88,-3.55) 0.3×2.37×1.25",
+              "crate@(-4.11,2.47) 0.4×0.4×0.4",
+              "chair@(-3.85,0.99) 0.4×0.4×0.48",
+              "tool-rack@(4.62,2.96) 0.42×0.16×0.72",
+              "drill-press@(3.85,-2.96) 0.56×0.92×1.4",
+              "spinning-wheel@(3.85,2.35) 0.56×1.18×1.11",
+              "tool-chest@(5.14,2.96) 0.62×0.4×0.65"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.8,
+            "pieces": [
+              "bench@(5.11,-4.17) 2.2×0.55×0.5",
+              "shelf@(-5.26,-4.67) 1.9×0.45×1.7",
+              "shelf@(-3.21,-4.67) 1.9×0.45×1.7"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.78,
+        "reachable": 1,
+        "walkCells": 1997,
+        "footCells": 2544
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-20",
+      "short": "building-20",
+      "variant": "house",
+      "type": "tower",
+      "sizeClass": "medium",
+      "floors": 2,
+      "roofStyle": "hip",
+      "dims": {
+        "w": 4.62,
+        "d": 5.16,
+        "h": 6.8
+      },
+      "hostDims": {
+        "w": 11.57,
+        "d": 9.47
+      },
+      "rotationDeg": 44,
+      "position": [
+        -23.77,
+        12.03,
+        -1.49
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 1.15,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": true,
+      "gallery": false,
+      "windows": 10,
+      "lamps": 2,
+      "seats": {
+        "total": 5,
+        "byKind": {
+          "sofa": 1,
+          "chair": 3,
+          "bed": 1
+        }
+      },
+      "furniture": {
+        "total": 15,
+        "kinds": 8,
+        "counts": {
+          "bed": 2,
+          "fireplace": 1,
+          "sofa": 1,
+          "table": 1,
+          "chair": 3,
+          "shelf": 4,
+          "cabinet": 1,
+          "rug": 2
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(3.31,-2.41) 1.05×2×0.78",
+              "fireplace@(-3.75,-3.21) 1.5×0.55×1.3",
+              "sofa@(-3.75,-2.16) 1.7×0.8×0.72",
+              "table@(-3.31,2.94) 0.95×0.72×0.74",
+              "chair@(-3.31,2.31) 0.38×0.38×0.48",
+              "chair@(-3.31,3.57) 0.38×0.38×0.48",
+              "shelf@(4.19,2.68) 0.64×0.42×1.35",
+              "chair@(3.31,2.86) 0.44×0.44×0.52",
+              "cabinet@(4.19,-3.04) 0.58×0.42×0.82",
+              "shelf@(-4.19,3.04) 0.6×0.4×1.35",
+              "rug@(0,-1.25) 1.3×0.85×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.8,
+            "pieces": [
+              "bed@(4.46,-3.2) 1.7×2.2×0.75",
+              "rug@(1.57,0) 1.8×1.1×0.03",
+              "shelf@(-4.36,-4.2) 1.9×0.45×1.7",
+              "shelf@(-2.31,-4.2) 1.9×0.45×1.7"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.75,
+        "reachable": 1,
+        "walkCells": 1340,
+        "footCells": 1786
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-21",
+      "short": "building-21",
+      "variant": "inn",
+      "type": "flat",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "gable",
+      "dims": {
+        "w": 5.78,
+        "d": 4.85,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 16.67,
+        "d": 12.51
+      },
+      "rotationDeg": -6,
+      "position": [
+        -31.96,
+        11.06,
+        -2.5
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 1,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 5,
+        "byKind": {
+          "armchair": 1,
+          "chair": 2,
+          "bed": 2
+        }
+      },
+      "furniture": {
+        "total": 12,
+        "kinds": 9,
+        "counts": {
+          "counter": 1,
+          "fireplace": 1,
+          "armchair": 1,
+          "bed": 2,
+          "table": 1,
+          "chair": 2,
+          "cabinet": 1,
+          "barrel": 1,
+          "rug": 2
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "counter@(0,-3.59) 1.1×0.42×0.76",
+              "fireplace@(-6.78,-4.55) 1.5×0.55×1.3",
+              "armchair@(-6.78,-3.57) 0.82×0.76×0.98",
+              "bed@(-4.84,-3.59) 1×1.9×0.68",
+              "bed@(4.84,-3.59) 1×1.9×0.68",
+              "table@(-4.84,2.39) 0.82×0.52×0.74",
+              "chair@(-4.84,1.86) 0.38×0.38×0.48",
+              "chair@(-4.84,2.92) 0.38×0.38×0.48",
+              "cabinet@(6.13,3.59) 0.52×0.38×0.88",
+              "barrel@(-6.13,3.83) 0.34×0.34×0.46",
+              "rug@(0,0.24) 1.1×0.72×0.03",
+              "rug@(0,-2.15) 1.3×0.85×0.03"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.83,
+        "reachable": 1,
+        "walkCells": 2820,
+        "footCells": 3417
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-22",
+      "short": "building-22",
+      "variant": "workshop",
+      "type": "flat",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "gable",
+      "dims": {
+        "w": 4.89,
+        "d": 5,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 14.07,
+        "d": 10.94
+      },
+      "rotationDeg": -136,
+      "position": [
+        18.63,
+        12.39,
+        5.27
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.88,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 1,
+        "byKind": {
+          "chair": 1
+        }
+      },
+      "furniture": {
+        "total": 8,
+        "kinds": 8,
+        "counts": {
+          "workbench": 1,
+          "cabinet": 1,
+          "crate": 1,
+          "chair": 1,
+          "tool-rack": 1,
+          "drill-press": 1,
+          "spinning-wheel": 1,
+          "tool-chest": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "workbench@(0,-3.33) 1.1×0.46×0.76",
+              "cabinet@(-5.14,-3.75) 0.3×2.5×1.25",
+              "crate@(-4.33,2.6) 0.4×0.4×0.4",
+              "chair@(-4.06,1.22) 0.4×0.4×0.48",
+              "tool-rack@(4.87,3.12) 0.42×0.16×0.72",
+              "drill-press@(4.06,-3.12) 0.56×0.92×1.4",
+              "spinning-wheel@(4.06,1.87) 0.56×1.18×1.11",
+              "tool-chest@(5.41,3.12) 0.62×0.4×0.65"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.8,
+        "reachable": 1,
+        "walkCells": 2014,
+        "footCells": 2508
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-23",
+      "short": "building-23",
+      "variant": "house",
+      "type": "flat",
+      "sizeClass": "small",
+      "floors": 1,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 4.82,
+        "d": 4.63,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 11.09,
+        "d": 9.07
+      },
+      "rotationDeg": 146,
+      "position": [
+        23.16,
+        12.07,
+        1.4
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.73,
+        "hasDoor": true
+      },
+      "annex": "side-annex",
+      "stair": false,
+      "gallery": false,
+      "windows": 4,
+      "lamps": 2,
+      "seats": {
+        "total": 6,
+        "byKind": {
+          "armchair": 2,
+          "chair": 3,
+          "bed": 1
+        }
+      },
+      "furniture": {
+        "total": 13,
+        "kinds": 8,
+        "counts": {
+          "bed": 2,
+          "table": 2,
+          "fireplace": 1,
+          "armchair": 2,
+          "chair": 3,
+          "shelf": 1,
+          "cabinet": 1,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(7.8,-3.34) 0.92×1.95×0.62",
+              "table@(7.83,-0.19) 0.85×0.85×0.74",
+              "bed@(3.17,-2.3) 1.05×2×0.78",
+              "fireplace@(-3.59,-3.07) 1.5×0.55×1.3",
+              "armchair@(-4.05,-2.02) 0.82×0.76×0.98",
+              "armchair@(-3.13,-2.02) 0.82×0.76×0.98",
+              "table@(-3.17,2.43) 0.95×0.72×0.74",
+              "chair@(-3.17,1.8) 0.38×0.38×0.48",
+              "chair@(-3.17,3.06) 0.38×0.38×0.48",
+              "shelf@(4.01,2.56) 0.64×0.42×1.35",
+              "chair@(3.17,2.73) 0.44×0.44×0.52",
+              "cabinet@(-4.01,2.9) 0.6×0.4×1.35",
+              "rug@(0,-1.19) 1.3×0.85×0.03"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.74,
+        "reachable": 1,
+        "walkCells": 1414,
+        "footCells": 1905
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-25",
+      "short": "building-25",
+      "variant": "watchtower",
+      "type": "tower",
+      "sizeClass": "medium",
+      "floors": 2,
+      "roofStyle": "hip",
+      "dims": {
+        "w": 4.16,
+        "d": 4.87,
+        "h": 6.8
+      },
+      "hostDims": {
+        "w": 11.68,
+        "d": 9.56
+      },
+      "rotationDeg": -149,
+      "position": [
+        36.18,
+        10.52,
+        3.56
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 1.2,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": true,
+      "gallery": false,
+      "windows": 10,
+      "lamps": 2,
+      "seats": {
+        "total": 3,
+        "byKind": {
+          "chair": 2,
+          "bench": 1
+        }
+      },
+      "furniture": {
+        "total": 14,
+        "kinds": 9,
+        "counts": {
+          "weapon-rack": 2,
+          "table": 1,
+          "chair": 2,
+          "barrel": 1,
+          "crate": 2,
+          "bench": 1,
+          "rug": 2,
+          "bed": 1,
+          "shelf": 2
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "weapon-rack@(4.01,-3.07) 0.52×0.18×0.92",
+              "weapon-rack@(-4.01,-3.07) 0.52×0.18×0.92",
+              "table@(0,-2.71) 1.3×0.62×0.74",
+              "chair@(-0.5,-2.03) 0.4×0.4×0.5",
+              "chair@(0.5,-2.03) 0.4×0.4×0.5",
+              "barrel@(-4.23,-2.53) 0.4×0.4×0.55",
+              "crate@(-3.79,2.53) 0.4×0.4×0.4",
+              "crate@(3.79,2.53) 0.36×0.36×0.36",
+              "bench@(3.34,1.48) 0.68×0.28×0.42",
+              "rug@(0,2.76) 1.17×0.78×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.8,
+            "pieces": [
+              "bed@(4.51,-3.25) 1.7×2.2×0.75",
+              "rug@(1.59,0.05) 1.8×1.1×0.03",
+              "shelf@(-4.41,-4.25) 1.9×0.45×1.7",
+              "shelf@(-2.36,-4.25) 1.9×0.45×1.7"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.8,
+        "reachable": 1,
+        "walkCells": 1469,
+        "footCells": 1833
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-27",
+      "short": "building-27",
+      "variant": "watchtower",
+      "type": "tower",
+      "sizeClass": "small",
+      "floors": 2,
+      "roofStyle": "hip",
+      "dims": {
+        "w": 4.88,
+        "d": 5.18,
+        "h": 6.8
+      },
+      "hostDims": {
+        "w": 11.35,
+        "d": 9.29
+      },
+      "rotationDeg": 24,
+      "position": [
+        20.45,
+        12.13,
+        -7.36
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 1.07,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": true,
+      "gallery": false,
+      "windows": 10,
+      "lamps": 2,
+      "seats": {
+        "total": 3,
+        "byKind": {
+          "chair": 2,
+          "bench": 1
+        }
+      },
+      "furniture": {
+        "total": 14,
+        "kinds": 9,
+        "counts": {
+          "weapon-rack": 2,
+          "table": 1,
+          "chair": 2,
+          "barrel": 1,
+          "crate": 2,
+          "bench": 1,
+          "rug": 2,
+          "bed": 1,
+          "shelf": 2
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "weapon-rack@(3.89,-2.98) 0.52×0.18×0.92",
+              "weapon-rack@(-3.89,-2.98) 0.52×0.18×0.92",
+              "table@(0,-2.63) 1.3×0.62×0.74",
+              "chair@(-0.5,-1.95) 0.4×0.4×0.5",
+              "chair@(0.5,-1.95) 0.4×0.4×0.5",
+              "barrel@(-4.11,-2.45) 0.4×0.4×0.55",
+              "crate@(-3.68,2.45) 0.4×0.4×0.4",
+              "crate@(3.68,2.45) 0.36×0.36×0.36",
+              "bench@(3.24,1.35) 0.68×0.28×0.42",
+              "rug@(0,2.63) 1.2×0.8×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.8,
+            "pieces": [
+              "bed@(4.35,-3.12) 1.7×2.2×0.75",
+              "rug@(1.54,-0.08) 1.8×1.1×0.03",
+              "shelf@(-4.25,-4.12) 1.9×0.45×1.7",
+              "shelf@(-2.2,-4.12) 1.9×0.45×1.7"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.79,
+        "reachable": 1,
+        "walkCells": 1388,
+        "footCells": 1748
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-28",
+      "short": "building-28",
+      "variant": "tavern",
+      "type": "flat",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "gable",
+      "dims": {
+        "w": 5.41,
+        "d": 5.29,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 14.21,
+        "d": 10.93
+      },
+      "rotationDeg": -37,
+      "position": [
+        29.11,
+        11.5,
+        -3.63
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.87,
+        "hasDoor": true
+      },
+      "annex": "side-annex",
+      "stair": false,
+      "gallery": false,
+      "windows": 4,
+      "lamps": 2,
+      "seats": {
+        "total": 3,
+        "byKind": {
+          "chair": 2,
+          "armchair": 1
+        }
+      },
+      "furniture": {
+        "total": 12,
+        "kinds": 8,
+        "counts": {
+          "bed": 1,
+          "table": 3,
+          "counter": 1,
+          "chair": 2,
+          "fireplace": 1,
+          "armchair": 1,
+          "barrel": 2,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(9.35,-4.27) 0.92×1.95×0.62",
+              "table@(9.39,-0.1) 0.85×0.85×0.74",
+              "counter@(0,-3.32) 2.4×0.42×0.76",
+              "table@(-4.1,1.66) 0.76×0.52×0.74",
+              "table@(4.1,-0.42) 0.72×0.5×0.74",
+              "chair@(4.1,0.08) 0.38×0.38×0.48",
+              "fireplace@(5.74,-3.74) 1.5×0.55×1.3",
+              "armchair@(5.74,-2.76) 0.82×0.76×0.98",
+              "barrel@(-5.47,-3.53) 0.38×0.38×0.5",
+              "rug@(0,2.93) 1.2×0.8×0.03",
+              "barrel@(-5.47,3.12) 0.38×0.38×0.5",
+              "chair@(4.1,1.66) 0.38×0.38×0.48"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.79,
+        "reachable": 1,
+        "walkCells": 2212,
+        "footCells": 2808
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-29",
+      "short": "building-29",
+      "variant": "factory",
+      "type": "flat",
+      "sizeClass": "large",
+      "floors": 1,
+      "roofStyle": "hip",
+      "dims": {
+        "w": 8.98,
+        "d": 6.21,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 18.47,
+        "d": 14.12
+      },
+      "rotationDeg": -140,
+      "position": [
+        -13.8,
+        11.65,
+        -24
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 1.13,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 0,
+        "byKind": {}
+      },
+      "furniture": {
+        "total": 9,
+        "kinds": 7,
+        "counts": {
+          "machine": 1,
+          "workbench": 2,
+          "crate": 2,
+          "shelf": 1,
+          "tool-rack": 1,
+          "drill-press": 1,
+          "tool-chest": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "machine@(0,-4.62) 1.25×0.42×0.96",
+              "workbench@(-5.38,2.44) 0.82×0.44×0.76",
+              "crate@(6.1,3.4) 0.4×0.4×0.4",
+              "crate@(-6.45,4.35) 0.36×0.36×0.36",
+              "shelf@(6.81,-4.89) 0.3×2.99×1.2",
+              "tool-rack@(6.45,-1.36) 0.46×0.16×0.78",
+              "drill-press@(5.74,-1.09) 0.56×0.92×1.4",
+              "workbench@(5.38,4.07) 0.82×0.44×0.76",
+              "tool-chest@(7.17,4.07) 0.62×0.4×0.65"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.86,
+        "reachable": 1,
+        "walkCells": 3635,
+        "footCells": 4218
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-30",
+      "short": "building-30",
+      "variant": "workshop",
+      "type": "flat",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "gable",
+      "dims": {
+        "w": 5.89,
+        "d": 4.95,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 13.81,
+        "d": 10.74
+      },
+      "rotationDeg": 149,
+      "position": [
+        -24.3,
+        11.01,
+        -22.2
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.86,
+        "hasDoor": true
+      },
+      "annex": "rear-annex",
+      "stair": false,
+      "gallery": false,
+      "windows": 4,
+      "lamps": 2,
+      "seats": {
+        "total": 1,
+        "byKind": {
+          "chair": 1
+        }
+      },
+      "furniture": {
+        "total": 10,
+        "kinds": 10,
+        "counts": {
+          "bed": 1,
+          "table": 1,
+          "workbench": 1,
+          "crate": 1,
+          "chair": 1,
+          "tool-rack": 1,
+          "drill-press": 1,
+          "cabinet": 1,
+          "spinning-wheel": 1,
+          "tool-chest": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(-4.74,-7.36) 1.95×0.92×0.62",
+              "table@(2.53,-7.39) 0.85×0.85×0.74",
+              "workbench@(0,-3.26) 1.1×0.46×0.76",
+              "crate@(-4.25,2.55) 0.4×0.4×0.4",
+              "chair@(-3.98,1.2) 0.4×0.4×0.48",
+              "tool-rack@(4.78,3.06) 0.42×0.16×0.72",
+              "drill-press@(3.98,-3.06) 0.56×0.92×1.4",
+              "cabinet@(-5.04,-3.47) 0.52×0.36×0.9",
+              "spinning-wheel@(3.98,1.84) 0.56×1.18×1.11",
+              "tool-chest@(5.31,3.06) 0.62×0.4×0.65"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.8,
+        "reachable": 1,
+        "walkCells": 2266,
+        "footCells": 2815
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-31",
+      "short": "building-31",
+      "variant": "villa",
+      "type": "flat",
+      "sizeClass": "small",
+      "floors": 1,
+      "roofStyle": "gable",
+      "dims": {
+        "w": 4.7,
+        "d": 5.02,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 14.45,
+        "d": 11.56
+      },
+      "rotationDeg": 31,
+      "position": [
+        -14.62,
+        10.6,
+        -32.21
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.92,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 9,
+        "byKind": {
+          "armchair": 2,
+          "chair": 4,
+          "sofa": 1,
+          "bed": 1,
+          "bench": 1
+        }
+      },
+      "furniture": {
+        "total": 14,
+        "kinds": 10,
+        "counts": {
+          "bed": 1,
+          "bench": 1,
+          "fireplace": 1,
+          "sofa": 1,
+          "armchair": 2,
+          "desk": 1,
+          "chair": 4,
+          "table": 1,
+          "shelf": 1,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(4.73,-3.3) 1.25×2.1×0.72",
+              "bench@(4.73,-1.95) 1.1×0.3×0.44",
+              "fireplace@(-5.01,-4.19) 1.6×0.6×1.4",
+              "sofa@(-5.01,-3.04) 1.7×0.8×0.72",
+              "armchair@(-6.53,-3.24) 0.82×0.76×0.98",
+              "armchair@(-3.49,-3.24) 0.82×0.76×0.98",
+              "desk@(-5.01,3.3) 1.15×0.55×0.76",
+              "chair@(-5.01,2.68) 0.42×0.42×0.52",
+              "table@(4.45,2.42) 1.5×0.85×0.74",
+              "chair@(3.43,2.42) 0.4×0.4×0.5",
+              "chair@(5.47,2.42) 0.4×0.4×0.5",
+              "chair@(4.45,3.27) 0.4×0.4×0.5",
+              "shelf@(5.56,3.97) 0.6×0.4×1.35",
+              "rug@(0,3.11) 1.43×0.89×0.03"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.79,
+        "reachable": 1,
+        "walkCells": 2158,
+        "footCells": 2726
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-34",
+      "short": "building-34",
+      "variant": "house",
+      "type": "dome",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "dome",
+      "dims": {
+        "w": 5.16,
+        "d": 4.81,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 11.93,
+        "d": 9.76
+      },
+      "rotationDeg": -158,
+      "position": [
+        36.69,
+        9.91,
+        -15.74
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.78,
+        "hasDoor": true
+      },
+      "annex": "side-annex",
+      "stair": false,
+      "gallery": false,
+      "windows": 4,
+      "lamps": 2,
+      "seats": {
+        "total": 5,
+        "byKind": {
+          "sofa": 1,
+          "chair": 3,
+          "bed": 1
+        }
+      },
+      "furniture": {
+        "total": 13,
+        "kinds": 8,
+        "counts": {
+          "bed": 2,
+          "table": 2,
+          "fireplace": 1,
+          "sofa": 1,
+          "chair": 3,
+          "shelf": 2,
+          "cabinet": 1,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(-8.22,-3.69) 0.92×1.95×0.62",
+              "table@(-8.25,-0.16) 0.85×0.85×0.74",
+              "bed@(3.42,-2.49) 1.05×2×0.78",
+              "fireplace@(-3.87,-3.32) 1.5×0.55×1.3",
+              "sofa@(-3.87,-2.27) 1.7×0.8×0.72",
+              "table@(-3.42,2.63) 0.95×0.72×0.74",
+              "chair@(-3.42,2) 0.38×0.38×0.48",
+              "chair@(-3.42,3.26) 0.38×0.38×0.48",
+              "shelf@(4.33,2.77) 0.64×0.42×1.35",
+              "chair@(3.42,2.95) 0.44×0.44×0.52",
+              "cabinet@(4.33,-3.14) 0.58×0.42×0.82",
+              "shelf@(-4.33,3.14) 0.6×0.4×1.35",
+              "rug@(0,-1.29) 1.3×0.85×0.03"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.72,
+        "reachable": 1,
+        "walkCells": 1583,
+        "footCells": 2184
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-35",
+      "short": "building-35",
+      "variant": "shop",
+      "type": "dome",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "dome",
+      "dims": {
+        "w": 6.01,
+        "d": 5.79,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 14.51,
+        "d": 10.74
+      },
+      "rotationDeg": 62,
+      "position": [
+        24.33,
+        11.61,
+        -15
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.86,
+        "hasDoor": true
+      },
+      "annex": "side-annex",
+      "stair": false,
+      "gallery": false,
+      "windows": 4,
+      "lamps": 2,
+      "seats": {
+        "total": 0,
+        "byKind": {}
+      },
+      "furniture": {
+        "total": 12,
+        "kinds": 6,
+        "counts": {
+          "bed": 1,
+          "table": 1,
+          "counter": 1,
+          "shelf": 4,
+          "crate": 4,
+          "goods": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(-9.18,-4.18) 0.92×1.95×0.62",
+              "table@(-9.22,-0.11) 0.85×0.85×0.74",
+              "counter@(0,-3.06) 1.8×0.42×0.76",
+              "shelf@(-5.31,-3.88) 0.3×2.04×1.35",
+              "shelf@(5.31,-3.88) 0.3×2.04×1.35",
+              "crate@(-4.75,2.45) 0.4×0.4×0.42",
+              "crate@(4.75,2.45) 0.36×0.36×0.36",
+              "goods@(0,-3.06) 1.12×0.24×0.16",
+              "crate@(-5.87,3.47) 0.4×0.4×0.4",
+              "crate@(5.87,3.47) 0.4×0.4×0.4",
+              "shelf@(-5.87,-0.3) 0.3×2.04×1.35",
+              "shelf@(5.87,-0.3) 0.3×2.04×1.35"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.82,
+        "reachable": 1,
+        "walkCells": 2258,
+        "footCells": 2758
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-37",
+      "short": "building-37",
+      "variant": "house",
+      "type": "dome",
+      "sizeClass": "small",
+      "floors": 1,
+      "roofStyle": "dome",
+      "dims": {
+        "w": 4.97,
+        "d": 5.15,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 10.36,
+        "d": 8.48
+      },
+      "rotationDeg": -27,
+      "position": [
+        40.76,
+        9.01,
+        -22.09
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.68,
+        "hasDoor": true
+      },
+      "annex": "side-annex",
+      "stair": false,
+      "gallery": false,
+      "windows": 4,
+      "lamps": 2,
+      "seats": {
+        "total": 5,
+        "byKind": {
+          "sofa": 1,
+          "chair": 3,
+          "bed": 1
+        }
+      },
+      "furniture": {
+        "total": 11,
+        "kinds": 7,
+        "counts": {
+          "bed": 2,
+          "table": 2,
+          "fireplace": 1,
+          "sofa": 1,
+          "chair": 3,
+          "shelf": 1,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(7.43,-3.04) 0.92×1.95×0.62",
+              "table@(7.47,-0.22) 0.85×0.85×0.74",
+              "bed@(2.95,-2.14) 1.05×2×0.78",
+              "fireplace@(-3.34,-2.86) 1.5×0.55×1.3",
+              "sofa@(-3.34,-1.81) 1.7×0.8×0.72",
+              "table@(-2.95,2.27) 0.95×0.72×0.74",
+              "chair@(-2.95,1.64) 0.38×0.38×0.48",
+              "chair@(-2.95,2.9) 0.38×0.38×0.48",
+              "shelf@(3.73,2.38) 0.64×0.42×1.35",
+              "chair@(2.95,2.54) 0.44×0.44×0.52",
+              "rug@(0,-1.11) 1.3×0.85×0.03"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.7,
+        "reachable": 1,
+        "walkCells": 1160,
+        "footCells": 1656
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-38",
+      "short": "building-38",
+      "variant": "boathouse",
+      "type": "flat",
+      "sizeClass": "large",
+      "floors": 1,
+      "roofStyle": "gable",
+      "dims": {
+        "w": 7.94,
+        "d": 7.29,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 12.09,
+        "d": 10.44
+      },
+      "rotationDeg": -137,
+      "position": [
+        -18.9,
+        10.42,
+        33.81
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.84,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 1,
+        "byKind": {
+          "bench": 1
+        }
+      },
+      "furniture": {
+        "total": 8,
+        "kinds": 6,
+        "counts": {
+          "boat": 1,
+          "crate": 3,
+          "rope": 1,
+          "oars": 1,
+          "bench": 1,
+          "lifebuoy": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "boat@(0,-2.18) 1.25×4.75×1.7",
+              "crate@(-3.93,2.48) 0.38×0.38×0.38",
+              "crate@(3.93,2.48) 0.34×0.34×0.34",
+              "rope@(-3.93,-0.99) 0.28×0.28×0.12",
+              "oars@(3.93,-1.19) 0.46×0.16×0.12",
+              "crate@(3.93,-3.37) 0.36×0.36×0.36",
+              "bench@(-3.93,-2.77) 0.62×0.3×0.42",
+              "lifebuoy@(4.39,-4.65) 0.55×0.12×1.15"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.78,
+        "reachable": 1,
+        "walkCells": 1604,
+        "footCells": 2058
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-39",
+      "short": "building-39",
+      "variant": "watchtower",
+      "type": "tower",
+      "sizeClass": "medium",
+      "floors": 2,
+      "roofStyle": "hip",
+      "dims": {
+        "w": 4.23,
+        "d": 4.33,
+        "h": 6.8
+      },
+      "hostDims": {
+        "w": 10.36,
+        "d": 8.48
+      },
+      "rotationDeg": -24,
+      "position": [
+        -6.33,
+        11.75,
+        24.86
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.66,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": true,
+      "gallery": false,
+      "windows": 10,
+      "lamps": 2,
+      "seats": {
+        "total": 3,
+        "byKind": {
+          "chair": 2,
+          "bench": 1
+        }
+      },
+      "furniture": {
+        "total": 14,
+        "kinds": 9,
+        "counts": {
+          "weapon-rack": 2,
+          "table": 1,
+          "chair": 2,
+          "barrel": 1,
+          "crate": 2,
+          "bench": 1,
+          "rug": 2,
+          "bed": 1,
+          "shelf": 2
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "weapon-rack@(3.54,-2.7) 0.52×0.18×0.92",
+              "weapon-rack@(-3.54,-2.7) 0.52×0.18×0.92",
+              "table@(0,-2.38) 1.3×0.62×0.74",
+              "chair@(-0.5,-1.7) 0.4×0.4×0.5",
+              "chair@(0.5,-1.7) 0.4×0.4×0.5",
+              "barrel@(-3.73,-2.22) 0.4×0.4×0.55",
+              "crate@(-3.34,2.22) 0.4×0.4×0.4",
+              "crate@(3.34,2.22) 0.36×0.36×0.36",
+              "bench@(2.95,1.11) 0.68×0.28×0.42",
+              "rug@(0,2.24) 1.35×0.9×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.8,
+            "pieces": [
+              "bed@(3.85,-2.71) 1.7×2.2×0.75",
+              "rug@(1.4,-0.49) 1.8×1.1×0.03",
+              "shelf@(-3.75,-3.71) 1.9×0.45×1.7",
+              "shelf@(-1.7,-3.71) 1.9×0.45×1.7"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.77,
+        "reachable": 1,
+        "walkCells": 1102,
+        "footCells": 1428
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-40",
+      "short": "building-40",
+      "variant": "granary",
+      "type": "flat",
+      "sizeClass": "large",
+      "floors": 1,
+      "roofStyle": "hip",
+      "dims": {
+        "w": 7.14,
+        "d": 5.97,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 11.22,
+        "d": 9.82
+      },
+      "rotationDeg": 44,
+      "position": [
+        -23.33,
+        10.74,
+        26.51
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.79,
+        "hasDoor": true
+      },
+      "annex": "side-annex",
+      "stair": false,
+      "gallery": false,
+      "windows": 4,
+      "lamps": 2,
+      "seats": {
+        "total": 0,
+        "byKind": {}
+      },
+      "furniture": {
+        "total": 11,
+        "kinds": 6,
+        "counts": {
+          "bed": 1,
+          "table": 1,
+          "grain-bin": 3,
+          "sack": 4,
+          "cabinet": 1,
+          "crate": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(7.86,-3.72) 0.92×1.95×0.62",
+              "table@(7.9,-0.15) 0.85×0.85×0.74",
+              "grain-bin@(-2.67,-1.48) 0.88×0.68×0.88",
+              "grain-bin@(2.67,-1.48) 0.88×0.68×0.88",
+              "sack@(-3.63,1.86) 0.36×0.36×0.4",
+              "sack@(3.63,1.86) 0.36×0.36×0.4",
+              "cabinet@(0,-3.81) 4.49×1.67×1.2",
+              "crate@(-3.85,-0.19) 0.38×0.38×0.38",
+              "sack@(-3.21,-3.34) 0.36×0.36×0.4",
+              "sack@(3.21,-3.34) 0.36×0.36×0.4",
+              "grain-bin@(0,-0.74) 0.8×0.6×0.88"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.72,
+        "reachable": 1,
+        "walkCells": 1478,
+        "footCells": 2064
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-42",
+      "short": "building-42",
+      "variant": "shop",
+      "type": "dome",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "dome",
+      "dims": {
+        "w": 5.48,
+        "d": 5.23,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 13.93,
+        "d": 10.32
+      },
+      "rotationDeg": -133,
+      "position": [
+        21.75,
+        9.83,
+        34.84
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.83,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 0,
+        "byKind": {}
+      },
+      "furniture": {
+        "total": 10,
+        "kinds": 5,
+        "counts": {
+          "counter": 1,
+          "cabinet": 2,
+          "shelf": 2,
+          "crate": 4,
+          "goods": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "counter@(0,-2.93) 1.8×0.42×0.76",
+              "cabinet@(-5.09,-3.72) 0.3×1.96×1.35",
+              "shelf@(5.09,-3.72) 0.3×1.96×1.35",
+              "crate@(-4.55,2.35) 0.4×0.4×0.42",
+              "crate@(4.55,2.35) 0.36×0.36×0.36",
+              "goods@(0,-2.93) 1.12×0.24×0.16",
+              "crate@(-5.63,3.33) 0.4×0.4×0.4",
+              "crate@(5.63,3.33) 0.4×0.4×0.4",
+              "cabinet@(-5.63,-0.29) 0.3×1.96×1.35",
+              "shelf@(5.63,-0.29) 0.3×1.96×1.35"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.82,
+        "reachable": 1,
+        "walkCells": 1939,
+        "footCells": 2352
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-43",
+      "short": "building-43",
+      "variant": "shop",
+      "type": "dome",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "dome",
+      "dims": {
+        "w": 5.13,
+        "d": 4.65,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 14.83,
+        "d": 10.99
+      },
+      "rotationDeg": 45,
+      "position": [
+        17.36,
+        10.76,
+        29.65
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.88,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 0,
+        "byKind": {}
+      },
+      "furniture": {
+        "total": 10,
+        "kinds": 5,
+        "counts": {
+          "counter": 1,
+          "shelf": 2,
+          "cabinet": 2,
+          "crate": 4,
+          "goods": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "counter@(0,-3.13) 1.8×0.42×0.76",
+              "shelf@(-5.43,-3.97) 0.3×2.09×1.35",
+              "cabinet@(5.43,-3.97) 0.3×2.09×1.35",
+              "crate@(-4.86,2.51) 0.4×0.4×0.42",
+              "crate@(4.86,2.51) 0.36×0.36×0.36",
+              "goods@(0,-3.13) 1.12×0.24×0.16",
+              "crate@(-6,3.55) 0.4×0.4×0.4",
+              "crate@(6,3.55) 0.4×0.4×0.4",
+              "cabinet@(-6,-0.31) 0.3×2.09×1.35",
+              "shelf@(6,-0.31) 0.3×2.09×1.35"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.81,
+        "reachable": 1,
+        "walkCells": 2144,
+        "footCells": 2640
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-44",
+      "short": "building-44",
+      "variant": "house",
+      "type": "flat",
+      "sizeClass": "medium",
+      "floors": 2,
+      "roofStyle": "hip",
+      "dims": {
+        "w": 5.69,
+        "d": 4.98,
+        "h": 6.4
+      },
+      "hostDims": {
+        "w": 10.13,
+        "d": 8.29
+      },
+      "rotationDeg": -34,
+      "position": [
+        26.21,
+        10.24,
+        28.2
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.57,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": true,
+      "gallery": false,
+      "windows": 10,
+      "lamps": 2,
+      "seats": {
+        "total": 5,
+        "byKind": {
+          "sofa": 1,
+          "chair": 3,
+          "bed": 1
+        }
+      },
+      "furniture": {
+        "total": 13,
+        "kinds": 7,
+        "counts": {
+          "bed": 2,
+          "fireplace": 1,
+          "sofa": 1,
+          "table": 1,
+          "chair": 3,
+          "shelf": 3,
+          "rug": 2
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(2.88,-2.09) 1.05×2×0.78",
+              "fireplace@(-3.26,-2.79) 1.5×0.55×1.3",
+              "sofa@(-3.26,-1.74) 1.7×0.8×0.72",
+              "table@(-2.88,2.12) 0.95×0.72×0.74",
+              "chair@(-2.88,1.49) 0.38×0.38×0.48",
+              "chair@(-2.88,2.75) 0.38×0.38×0.48",
+              "shelf@(3.65,2.33) 0.64×0.42×1.35",
+              "chair@(2.88,2.48) 0.44×0.44×0.52",
+              "rug@(0,-1.09) 1.3×0.85×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.8,
+            "pieces": [
+              "bed@(3.74,-2.62) 1.7×2.2×0.75",
+              "rug@(1.37,-0.58) 1.8×1.1×0.03",
+              "shelf@(-3.64,-3.62) 1.9×0.45×1.7",
+              "shelf@(-1.59,-3.62) 1.9×0.45×1.7"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.72,
+        "reachable": 1,
+        "walkCells": 1001,
+        "footCells": 1394
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-45",
+      "short": "building-45",
+      "variant": "house",
+      "type": "flat",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 5.19,
+        "d": 5.78,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 10.81,
+        "d": 8.84
+      },
+      "rotationDeg": 83,
+      "position": [
+        -30.66,
+        11,
+        13.38
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.71,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 5,
+        "byKind": {
+          "sofa": 1,
+          "chair": 3,
+          "bed": 1
+        }
+      },
+      "furniture": {
+        "total": 9,
+        "kinds": 7,
+        "counts": {
+          "bed": 1,
+          "fireplace": 1,
+          "sofa": 1,
+          "table": 1,
+          "chair": 3,
+          "shelf": 1,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(3.08,-2.24) 1.05×2×0.78",
+              "fireplace@(-3.49,-2.99) 1.5×0.55×1.3",
+              "sofa@(-3.49,-1.94) 1.7×0.8×0.72",
+              "table@(-3.08,2.37) 0.95×0.72×0.74",
+              "chair@(-3.08,1.74) 0.38×0.38×0.48",
+              "chair@(-3.08,3) 0.38×0.38×0.48",
+              "shelf@(3.9,2.49) 0.64×0.42×1.35",
+              "chair@(3.08,2.66) 0.44×0.44×0.52",
+              "rug@(0,-1.16) 1.3×0.85×0.03"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.72,
+        "reachable": 1,
+        "walkCells": 1144,
+        "footCells": 1584
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-46",
+      "short": "building-46",
+      "variant": "tavern",
+      "type": "flat",
+      "sizeClass": "large",
+      "floors": 1,
+      "roofStyle": "gable",
+      "dims": {
+        "w": 8.27,
+        "d": 6.64,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 12.68,
+        "d": 9.75
+      },
+      "rotationDeg": 105,
+      "position": [
+        14.01,
+        12.4,
+        15.78
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.78,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 3,
+        "byKind": {
+          "chair": 2,
+          "armchair": 1
+        }
+      },
+      "furniture": {
+        "total": 10,
+        "kinds": 7,
+        "counts": {
+          "counter": 1,
+          "table": 2,
+          "chair": 2,
+          "fireplace": 1,
+          "armchair": 1,
+          "barrel": 2,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "counter@(0,-2.95) 2.4×0.42×0.76",
+              "table@(-3.64,1.47) 0.76×0.52×0.74",
+              "table@(3.64,-0.37) 0.72×0.5×0.74",
+              "chair@(3.64,0.13) 0.38×0.38×0.48",
+              "fireplace@(5.1,-3.32) 1.5×0.55×1.3",
+              "armchair@(5.1,-2.34) 0.82×0.76×0.98",
+              "barrel@(-4.86,-3.13) 0.38×0.38×0.5",
+              "rug@(0,2.6) 1.12×0.75×0.03",
+              "barrel@(-4.86,2.76) 0.38×0.38×0.5",
+              "chair@(3.64,1.47) 0.38×0.38×0.48"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.77,
+        "reachable": 1,
+        "walkCells": 1571,
+        "footCells": 2040
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-47",
+      "short": "building-47",
+      "variant": "shop",
+      "type": "dome",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "dome",
+      "dims": {
+        "w": 6.19,
+        "d": 5.77,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 14.67,
+        "d": 10.87
+      },
+      "rotationDeg": -70,
+      "position": [
+        20.97,
+        12.08,
+        11.66
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.87,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 0,
+        "byKind": {}
+      },
+      "furniture": {
+        "total": 10,
+        "kinds": 5,
+        "counts": {
+          "counter": 1,
+          "shelf": 3,
+          "crate": 4,
+          "goods": 1,
+          "cabinet": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "counter@(0,-3.1) 1.8×0.42×0.76",
+              "shelf@(-5.37,-3.92) 0.3×2.07×1.35",
+              "shelf@(5.37,-3.92) 0.3×2.07×1.35",
+              "crate@(-4.8,2.48) 0.4×0.4×0.42",
+              "crate@(4.8,2.48) 0.36×0.36×0.36",
+              "goods@(0,-3.1) 1.12×0.24×0.16",
+              "crate@(-5.93,3.51) 0.4×0.4×0.4",
+              "crate@(5.93,3.51) 0.4×0.4×0.4",
+              "cabinet@(-5.93,-0.3) 0.3×2.07×1.35",
+              "shelf@(5.93,-0.3) 0.3×2.07×1.35"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.82,
+        "reachable": 1,
+        "walkCells": 2117,
+        "footCells": 2596
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-48",
+      "short": "building-48",
+      "variant": "house",
+      "type": "flat",
+      "sizeClass": "small",
+      "floors": 1,
+      "roofStyle": "hip",
+      "dims": {
+        "w": 4.54,
+        "d": 4.36,
+        "h": 3.2
+      },
+      "hostDims": {
+        "w": 11.69,
+        "d": 9.57
+      },
+      "rotationDeg": -77,
+      "position": [
+        21.94,
+        11.57,
+        17.44
+      ],
+      "interior": "GTA منفصلة",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": false
+      },
+      "partition": {
+        "openingWidth": 0.92,
+        "z": 0.77,
+        "hasDoor": true
+      },
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 5,
+      "lamps": 2,
+      "seats": {
+        "total": 6,
+        "byKind": {
+          "armchair": 2,
+          "chair": 3,
+          "bed": 1
+        }
+      },
+      "furniture": {
+        "total": 12,
+        "kinds": 8,
+        "counts": {
+          "bed": 1,
+          "fireplace": 1,
+          "armchair": 2,
+          "table": 1,
+          "chair": 3,
+          "shelf": 2,
+          "cabinet": 1,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "bed@(3.35,-2.44) 1.05×2×0.78",
+              "fireplace@(-3.79,-3.25) 1.5×0.55×1.3",
+              "armchair@(-4.25,-2.2) 0.82×0.76×0.98",
+              "armchair@(-3.33,-2.2) 0.82×0.76×0.98",
+              "table@(-3.35,2.57) 0.95×0.72×0.74",
+              "chair@(-3.35,1.94) 0.38×0.38×0.48",
+              "chair@(-3.35,3.2) 0.38×0.38×0.48",
+              "shelf@(4.24,2.71) 0.64×0.42×1.35",
+              "chair@(3.35,2.89) 0.44×0.44×0.52",
+              "cabinet@(4.24,-3.07) 0.58×0.42×0.82",
+              "shelf@(-4.24,3.07) 0.6×0.4×1.35",
+              "rug@(0,-1.26) 1.3×0.85×0.03"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.75,
+        "reachable": 1,
+        "walkCells": 1377,
+        "footCells": 1833
+      },
+      "defects": [],
+      "score": 10,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-19",
+      "short": "building-19",
+      "variant": "castle",
+      "type": "courtyard",
+      "sizeClass": "landmark",
+      "floors": 1,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 10.1,
+        "d": 9.53,
+        "h": 3.2
+      },
+      "hostDims": null,
+      "rotationDeg": 37,
+      "position": [
+        -19.04,
+        12.51,
+        -8.32
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": null,
+      "annex": null,
+      "stair": false,
+      "gallery": true,
+      "windows": 0,
+      "lamps": 1,
+      "seats": {
+        "total": 1,
+        "byKind": {
+          "bench": 1
+        }
+      },
+      "furniture": {
+        "total": 5,
+        "kinds": 4,
+        "counts": {
+          "table": 1,
+          "bench": 2,
+          "weapon-rack": 1,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "table@(-1.46,-1.97) 0.72×0.52×0.74",
+              "bench@(1.46,-1.97) 0.68×0.52×0.44",
+              "weapon-rack@(0,-2.3) 0.7×0.1×0.92",
+              "rug@(0,0.55) 0.9×0.6×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.77,
+            "pieces": [
+              "bench@(2.38,-2.66) 0.9×0.4×0.45"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.29,
+        "reachable": 1,
+        "walkCells": 471,
+        "footCells": 1599
+      },
+      "defects": [],
+      "score": 9,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-36",
+      "short": "building-36",
+      "variant": "bathhouse",
+      "type": "courtyard",
+      "sizeClass": "large",
+      "floors": 1,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 8.35,
+        "d": 7.8,
+        "h": 3.2
+      },
+      "hostDims": null,
+      "rotationDeg": 29,
+      "position": [
+        30.78,
+        10.5,
+        -21.95
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": null,
+      "annex": null,
+      "stair": false,
+      "gallery": true,
+      "windows": 0,
+      "lamps": 1,
+      "seats": {
+        "total": 0,
+        "byKind": {}
+      },
+      "furniture": {
+        "total": 5,
+        "kinds": 4,
+        "counts": {
+          "pool": 1,
+          "planter": 2,
+          "towel": 1,
+          "bench": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "pool@(0,-1.33) 2.21×1.33×0.18",
+              "planter@(-1.84,-1.6) 0.28×0.52×0.42",
+              "planter@(1.84,-1.6) 0.28×0.52×0.42",
+              "towel@(1.2,1.33) 0.36×0.22×0.08"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.77,
+            "pieces": [
+              "bench@(1.87,-2.14) 0.9×0.4×0.45"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.26,
+        "reachable": 1,
+        "walkCells": 285,
+        "footCells": 1088
+      },
+      "defects": [],
+      "score": 9,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-32",
+      "short": "building-32",
+      "variant": "tavern",
+      "type": "courtyard",
+      "sizeClass": "small",
+      "floors": 1,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 5.21,
+        "d": 5.44,
+        "h": 3.2
+      },
+      "hostDims": null,
+      "rotationDeg": 40,
+      "position": [
+        -19.18,
+        10.7,
+        -29.09
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": null,
+      "annex": null,
+      "stair": false,
+      "gallery": true,
+      "windows": 0,
+      "lamps": 1,
+      "seats": {
+        "total": 0,
+        "byKind": {}
+      },
+      "furniture": {
+        "total": 5,
+        "kinds": 5,
+        "counts": {
+          "counter": 1,
+          "table": 1,
+          "goods": 1,
+          "rug": 1,
+          "bench": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "counter@(0.02,-0.54) 0.94×0.52×0.76",
+              "table@(0.72,-1.09) 0.72×0.52×0.74",
+              "goods@(0.02,-0.54) 0.56×0.2×0.16",
+              "rug@(0,0.3) 0.86×0.57×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.21,
+            "pieces": [
+              "bench@(0.96,-1.43) 0.9×0.4×0.45"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.29,
+        "reachable": 1,
+        "walkCells": 133,
+        "footCells": 462
+      },
+      "defects": [],
+      "score": 8.5,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-41",
+      "short": "building-41",
+      "variant": "tavern",
+      "type": "courtyard",
+      "sizeClass": "large",
+      "floors": 2,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 9.32,
+        "d": 7.47,
+        "h": 6.4
+      },
+      "hostDims": null,
+      "rotationDeg": 175,
+      "position": [
+        13.02,
+        9.78,
+        41.31
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": null,
+      "annex": null,
+      "stair": false,
+      "gallery": true,
+      "windows": 0,
+      "lamps": 1,
+      "seats": {
+        "total": 0,
+        "byKind": {}
+      },
+      "furniture": {
+        "total": 5,
+        "kinds": 5,
+        "counts": {
+          "counter": 1,
+          "table": 1,
+          "goods": 1,
+          "rug": 1,
+          "bench": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "counter@(-1.09,-0.98) 1.1×0.52×0.76",
+              "table@(1.34,-1.53) 0.72×0.52×0.74",
+              "goods@(-1.09,-0.98) 0.6×0.2×0.16",
+              "rug@(0,0.42) 0.79×0.53×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.77,
+            "pieces": [
+              "bench@(2.15,-2.04) 0.9×0.4×0.45"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.29,
+        "reachable": 1,
+        "walkCells": 334,
+        "footCells": 1140
+      },
+      "defects": [],
+      "score": 8.5,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-14",
+      "short": "building-14",
+      "variant": "shop",
+      "type": "courtyard",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 5.45,
+        "d": 4.73,
+        "h": 3.2
+      },
+      "hostDims": null,
+      "rotationDeg": 78,
+      "position": [
+        -5.63,
+        12.31,
+        -19.75
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": null,
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 0,
+      "lamps": 1,
+      "seats": {
+        "total": 0,
+        "byKind": {}
+      },
+      "furniture": {
+        "total": 4,
+        "kinds": 4,
+        "counts": {
+          "counter": 1,
+          "table": 1,
+          "goods": 1,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "counter@(-0.76,-0.94) 0.99×0.52×0.76",
+              "table@(0.76,-0.94) 0.72×0.52×0.74",
+              "goods@(-0.76,-0.94) 0.58×0.2×0.16",
+              "rug@(0,0.26) 0.9×0.6×0.03"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.25,
+        "reachable": 1,
+        "walkCells": 106,
+        "footCells": 418
+      },
+      "defects": [],
+      "score": 8,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-16",
+      "short": "building-16",
+      "variant": "shop",
+      "type": "courtyard",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 5.46,
+        "d": 4.82,
+        "h": 3.2
+      },
+      "hostDims": null,
+      "rotationDeg": 142,
+      "position": [
+        -12.64,
+        12.8,
+        0.34
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": null,
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 0,
+      "lamps": 1,
+      "seats": {
+        "total": 0,
+        "byKind": {}
+      },
+      "furniture": {
+        "total": 4,
+        "kinds": 4,
+        "counts": {
+          "counter": 1,
+          "table": 1,
+          "goods": 1,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "counter@(-0.76,-0.95) 0.99×0.52×0.76",
+              "table@(0.76,-0.95) 0.72×0.52×0.74",
+              "goods@(-0.76,-0.95) 0.59×0.2×0.16",
+              "rug@(0,0.26) 0.9×0.6×0.03"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.23,
+        "reachable": 1,
+        "walkCells": 101,
+        "footCells": 440
+      },
+      "defects": [],
+      "score": 8,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-5",
+      "short": "building-5",
+      "variant": "villa",
+      "type": "courtyard",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 6.39,
+        "d": 5.47,
+        "h": 3.2
+      },
+      "hostDims": null,
+      "rotationDeg": 108,
+      "position": [
+        0.44,
+        10.45,
+        37.56
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": null,
+      "annex": null,
+      "stair": false,
+      "gallery": true,
+      "windows": 0,
+      "lamps": 1,
+      "seats": {
+        "total": 1,
+        "byKind": {
+          "bench": 1
+        }
+      },
+      "furniture": {
+        "total": 4,
+        "kinds": 3,
+        "counts": {
+          "table": 1,
+          "bench": 2,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "table@(-0.43,-1.09) 0.72×0.52×0.74",
+              "bench@(0.9,-1.09) 0.68×0.52×0.44",
+              "rug@(0,0.06) 0.9×0.6×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.21,
+            "pieces": [
+              "bench@(1.3,-1.44) 0.9×0.4×0.45"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.3,
+        "reachable": 1,
+        "walkCells": 171,
+        "footCells": 572
+      },
+      "defects": [],
+      "score": 7.5,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-11",
+      "short": "building-11",
+      "variant": "villa",
+      "type": "courtyard",
+      "sizeClass": "medium",
+      "floors": 2,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 5.96,
+        "d": 5.58,
+        "h": 6.4
+      },
+      "hostDims": null,
+      "rotationDeg": -115,
+      "position": [
+        5.42,
+        11.65,
+        -27.12
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": null,
+      "annex": null,
+      "stair": false,
+      "gallery": true,
+      "windows": 0,
+      "lamps": 1,
+      "seats": {
+        "total": 1,
+        "byKind": {
+          "bench": 1
+        }
+      },
+      "furniture": {
+        "total": 4,
+        "kinds": 3,
+        "counts": {
+          "table": 1,
+          "bench": 2,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "table@(-0.31,-1.12) 0.72×0.52×0.74",
+              "bench@(0.84,-1.12) 0.68×0.52×0.44",
+              "rug@(0,0.06) 0.9×0.6×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.49,
+            "pieces": [
+              "bench@(1.18,-1.47) 0.9×0.4×0.45"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.29,
+        "reachable": 1,
+        "walkCells": 159,
+        "footCells": 552
+      },
+      "defects": [],
+      "score": 7.5,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-24",
+      "short": "building-24",
+      "variant": "villa",
+      "type": "courtyard",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 5.81,
+        "d": 5.72,
+        "h": 3.2
+      },
+      "hostDims": null,
+      "rotationDeg": 149,
+      "position": [
+        27.85,
+        11.61,
+        4.45
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": null,
+      "annex": null,
+      "stair": false,
+      "gallery": true,
+      "windows": 0,
+      "lamps": 1,
+      "seats": {
+        "total": 1,
+        "byKind": {
+          "bench": 1
+        }
+      },
+      "furniture": {
+        "total": 4,
+        "kinds": 3,
+        "counts": {
+          "table": 1,
+          "bench": 2,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "table@(-0.26,-1.15) 0.72×0.52×0.74",
+              "bench@(0.81,-1.15) 0.68×0.52×0.44",
+              "rug@(0,0.06) 1.03×0.69×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.49,
+            "pieces": [
+              "bench@(1.13,-1.52) 0.9×0.4×0.45"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.25,
+        "reachable": 1,
+        "walkCells": 138,
+        "footCells": 552
+      },
+      "defects": [],
+      "score": 7.5,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-26",
+      "short": "building-26",
+      "variant": "bathhouse",
+      "type": "courtyard",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 5.69,
+        "d": 4.73,
+        "h": 3.2
+      },
+      "hostDims": null,
+      "rotationDeg": -38,
+      "position": [
+        12.29,
+        12.82,
+        -0.55
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": null,
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 0,
+      "lamps": 1,
+      "seats": {
+        "total": 0,
+        "byKind": {}
+      },
+      "furniture": {
+        "total": 4,
+        "kinds": 3,
+        "counts": {
+          "pool": 1,
+          "planter": 2,
+          "towel": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "pool@(0,-0.78) 1.47×0.78×0.18",
+              "planter@(-1.22,-0.93) 0.28×0.52×0.42",
+              "planter@(1.22,-0.93) 0.28×0.52×0.42",
+              "towel@(0.8,0.78) 0.36×0.22×0.08"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.23,
+        "reachable": 1,
+        "walkCells": 102,
+        "footCells": 437
+      },
+      "defects": [],
+      "score": 7.5,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-33",
+      "short": "building-33",
+      "variant": "house",
+      "type": "courtyard",
+      "sizeClass": "medium",
+      "floors": 1,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 5.94,
+        "d": 5.49,
+        "h": 3.2
+      },
+      "hostDims": null,
+      "rotationDeg": -124,
+      "position": [
+        31.36,
+        11.04,
+        -11.37
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": null,
+      "annex": null,
+      "stair": false,
+      "gallery": true,
+      "windows": 0,
+      "lamps": 1,
+      "seats": {
+        "total": 1,
+        "byKind": {
+          "bench": 1
+        }
+      },
+      "furniture": {
+        "total": 4,
+        "kinds": 3,
+        "counts": {
+          "table": 1,
+          "bench": 2,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "table@(-0.3,-1.1) 0.72×0.52×0.74",
+              "bench@(0.83,-1.1) 0.68×0.52×0.44",
+              "rug@(0,0.06) 0.9×0.6×0.03"
+            ]
+          },
+          {
+            "floor": 2,
+            "baseY": 2.21,
+            "pieces": [
+              "bench@(1.17,-1.45) 0.9×0.4×0.45"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.3,
+        "reachable": 1,
+        "walkCells": 159,
+        "footCells": 528
+      },
+      "defects": [],
+      "score": 7.5,
+      "notes": []
+    },
+    {
+      "id": "spawn-village-building-49",
+      "short": "building-49",
+      "variant": "villa",
+      "type": "courtyard",
+      "sizeClass": "small",
+      "floors": 1,
+      "roofStyle": "flat",
+      "dims": {
+        "w": 5.14,
+        "d": 4.58,
+        "h": 3.2
+      },
+      "hostDims": null,
+      "rotationDeg": -77,
+      "position": [
+        23.21,
+        11.12,
+        22.22
+      ],
+      "interior": "مدموجة قابلة للدخول",
+      "door": {
+        "w": 1.05,
+        "h": 2.15,
+        "radius": 0,
+        "defaultOpen": true
+      },
+      "partition": null,
+      "annex": null,
+      "stair": false,
+      "gallery": false,
+      "windows": 0,
+      "lamps": 1,
+      "seats": {
+        "total": 1,
+        "byKind": {
+          "bench": 1
+        }
+      },
+      "furniture": {
+        "total": 3,
+        "kinds": 3,
+        "counts": {
+          "table": 1,
+          "bench": 1,
+          "rug": 1
+        },
+        "byFloor": [
+          {
+            "floor": 1,
+            "baseY": 0,
+            "pieces": [
+              "table@(-0.71,-0.9) 0.72×0.5×0.74",
+              "bench@(0.71,-0.9) 0.68×0.5×0.44",
+              "rug@(0,0.05) 0.9×0.6×0.03"
+            ]
+          }
+        ]
+      },
+      "overlaps": {
+        "total": 0,
+        "intentional": 0,
+        "bad": []
+      },
+      "outOfBounds": [],
+      "ceilingClips": [],
+      "walk": {
+        "coverage": 0.27,
+        "reachable": 1,
+        "walkCells": 108,
+        "footCells": 399
+      },
+      "defects": [],
+      "score": 7.5,
+      "notes": []
+    }
+  ]
+}
