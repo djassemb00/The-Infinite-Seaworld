@@ -10,6 +10,7 @@ import {
   roadPath,
 } from './building-geometry.js';
 import { sampleHeight, sampleTerrain } from './terrain.js';
+import { advanceWalker, buildRoadGraph, createWalkers } from './villagers.js';
 import { createBuildingTextureLibrary, disposeBuildingTextureLibrary } from './textures.js';
 import { createBuildingMaterialPalette, resolveBuildingPalette } from './building-materials.js';
 import { BuildingPartKit } from './building-kit.js';
@@ -688,6 +689,7 @@ export class SettlementField {
       roadMesh.renderOrder = 1;
       this.group.add(roadMesh);
     }
+    this._buildVillagers(materials);
     for (const plaza of this.blueprint.settlement.plazas || []) {
       const plazaMesh = new THREE.Mesh(createPlazaGeometry(plaza, this.worldSeed), materials.plaza);
       plazaMesh.name = plaza.id;
@@ -836,6 +838,80 @@ export class SettlementField {
     return Boolean(nearWormhole) || insideBuilding || this.isRoad(x, z, 0.35);
   }
 
+  // Robed villagers walking the road graph (see villagers.js). Figures
+  // are simple articulated groups; the pure walker state drives them.
+  _buildVillagers() {
+    this.roadGraph = buildRoadGraph(this.roadPaths);
+    this.walkers = [];
+    this.villagerFigures = [];
+    this._lastVillagerTime = null;
+    const buildingCount = this.blueprint.settlement.buildings.length;
+    const count = Math.min(10, Math.max(3, Math.round(buildingCount / 6)));
+    const walkers = createWalkers(this.roadGraph, count, this.worldSeed);
+    if (!walkers.length) return;
+    const robeTones = [0x7a5c42, 0x5d6b5a, 0x6b4a5a, 0x54606e].map((color) => (
+      this.material({ color, roughness: 0.95 })
+    ));
+    const skin = this.material({ color: 0xc79b78, roughness: 0.85 });
+    const dark = this.material({ color: 0x3d2f24, roughness: 0.9 });
+    walkers.forEach((walker, index) => {
+      const group = new THREE.Group();
+      group.name = `villager-${index}`;
+      const robe = robeTones[index % robeTones.length];
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.31, 1.18, 9), robe);
+      body.position.y = 0.62;
+      body.castShadow = true;
+      group.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), skin);
+      head.position.y = 1.42;
+      head.castShadow = true;
+      group.add(head);
+      const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.18, 0.12, 9), robe);
+      wrap.position.y = 1.55;
+      wrap.rotation.z = 0.12;
+      group.add(wrap);
+      const armGeo = new THREE.CylinderGeometry(0.045, 0.055, 0.55, 7);
+      armGeo.translate(0, -0.26, 0);
+      const arms = [];
+      for (const side of [-1, 1]) {
+        const arm = new THREE.Mesh(armGeo.clone(), robe);
+        arm.position.set(side * 0.27, 1.18, 0);
+        group.add(arm);
+        arms.push(arm);
+      }
+      if (index % 3 === 0) {
+        const basket = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.3, 0.3), dark);
+        basket.position.set(0.4, 0.92, 0);
+        basket.castShadow = true;
+        group.add(basket);
+      }
+      this.group.add(group);
+      this.villagerFigures.push({ walker, group, arms });
+    });
+    this.walkers = walkers;
+  }
+
+  _updateVillagers(time) {
+    if (!this.walkers?.length) return;
+    const now = Number.isFinite(time) ? time : 0;
+    const dt = this._lastVillagerTime === null
+      ? 0
+      : Math.max(0, Math.min(0.1, now - this._lastVillagerTime));
+    this._lastVillagerTime = now;
+    for (const figure of this.villagerFigures) {
+      const { walker, group, arms } = figure;
+      advanceWalker(walker, this.roadGraph, dt);
+      const groundY = sampleHeight(walker.x, walker.z, this.worldSeed);
+      const moving = walker.pause <= 0;
+      const bob = moving ? Math.abs(Math.sin(walker.phase)) * 0.045 : 0;
+      group.position.set(walker.x, groundY + 0.2 + bob, walker.z);
+      group.rotation.y = walker.heading;
+      const swing = moving ? Math.sin(walker.phase) * 0.45 : 0;
+      arms[0].rotation.x = swing;
+      arms[1].rotation.x = -swing;
+    }
+  }
+
   update(time, position = null) {
     if (this.wormholeMaterial) {
       this.wormholeMaterial.uniforms.uTime.value = Number.isFinite(time) ? time : 0;
@@ -850,6 +926,7 @@ export class SettlementField {
       this.highQuality,
     );
     this._updateEmbeddedLights();
+    this._updateVillagers(time);
   }
 
   setViewPosition(position) {
@@ -889,6 +966,7 @@ export class SettlementField {
       roads: this.blueprint.settlement.roads.length,
       plazas: (this.blueprint.settlement.plazas || []).length,
       rooms: this.blueprint.dungeon.rooms.length,
+      villagers: this.walkers?.length || 0,
     };
   }
 
