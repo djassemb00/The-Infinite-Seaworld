@@ -25,6 +25,8 @@ import {
   getBuildingFloor,
   EMBEDDED_INTERIOR_LIGHT_RADIUS,
   getCourtyardWallRects,
+  getCourtyardWingSpec,
+  getBaySpec,
   getEmbeddedInteriorLightSpecs,
   getGtaRoomLampSpecs,
   lampKeyFor,
@@ -241,22 +243,33 @@ function addCourtyardWalls(group, building, wallMaterial, roofMaterial, material
   const { openingWidth, openingDepth, sideWidth, endDepth } = courtyardDimensions(building);
   const sideOffset = building.width / 2 - sideWidth / 2;
   const endOffset = building.depth / 2 - endDepth / 2;
-  for (const side of [-1, 1]) {
-    addBox(group, wallMaterial, [sideWidth, building.height, building.depth], [side * sideOffset, building.height / 2, 0]);
-    addBox(group, roofMaterial, [sideWidth + 0.18, 0.14, building.depth + 0.26], [side * sideOffset, building.height + 0.07, 0]);
-    if (side === 1) {
-      for (const wall of getCourtyardWallRects(building).filter((rect) => rect.z > 0)) {
-        addBox(
-          group,
-          wallMaterial,
-          [wall.w, wall.maxY - wall.minY, wall.d],
-          [wall.x, (wall.minY + wall.maxY) / 2, wall.z],
-          `${building.id}-courtyard-front`,
-        );
-      }
-    } else {
-      addBox(group, wallMaterial, [openingWidth, building.height, endDepth], [0, building.height / 2, side * endOffset]);
+  // Shell walls mirror getCourtyardWallRects exactly: hollow enterable
+  // wing rooms (court doorways + outer windows) or solid blocks for
+  // undersized wings; wing window glass sits in the exterior scope.
+  for (const wall of getCourtyardWallRects(building)) {
+    addBox(
+      group,
+      wallMaterial,
+      [wall.w, wall.maxY - wall.minY, wall.d],
+      [wall.x, (wall.minY + wall.maxY) / 2, wall.z],
+      `${building.id}-courtyard-wall`,
+    );
+  }
+  const wingSpec = getCourtyardWingSpec(building);
+  if (wingSpec) {
+    const glassMaterial = materials.interiorGlass || materials.window || materials.glass || roofMaterial;
+    for (const win of wingSpec.windows) {
+      addBox(
+        group,
+        glassMaterial,
+        [win.w, win.maxY - win.minY, win.d],
+        [win.x, (win.minY + win.maxY) / 2, win.z],
+        `${building.id}-courtyard-wing-glass`,
+      );
     }
+  }
+  for (const side of [-1, 1]) {
+    addBox(group, roofMaterial, [sideWidth + 0.18, 0.14, building.depth + 0.26], [side * sideOffset, building.height + 0.07, 0]);
     addBox(group, roofMaterial, [openingWidth + 0.1, 0.14, endDepth + 0.18], [0, building.height + 0.07, side * endOffset]);
     // Low inner parapets make the open courtyard legible from above.
     addBox(group, wallMaterial, [0.12, 0.34, openingDepth], [side * openingWidth / 2, building.height + 0.27, 0]);
@@ -618,6 +631,11 @@ export class SettlementField {
         for (const rect of getAnnexWallRects(pseudo)) shellBox(rect, `${pseudo.id}-annex-wall`);
         for (const win of annexSpec.windows) glassBox(win);
         if (annexSpec.junction.windowRect) glassBox(annexSpec.junction.windowRect);
+      }
+      const baySpec = getBaySpec(pseudo);
+      if (baySpec) {
+        for (const rect of baySpec.walls) shellBox(rect, `${pseudo.id}-bay-wall`);
+        for (const win of baySpec.windows) glassBox(win);
       }
       for (const spec of getWindowSpecs(pseudo)) glassBox(spec);
       addBuildingInterior(this.buildingKit, interiorGroup, pseudo, detailMaterials, { entranceSteps: false });

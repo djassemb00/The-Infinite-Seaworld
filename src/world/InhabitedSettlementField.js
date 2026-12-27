@@ -20,6 +20,8 @@ import {
   EMBEDDED_INTERIOR_LIGHT_RADIUS,
   getBuildingFloor,
   getCourtyardWallRects,
+  getCourtyardWingSpec,
+  getBaySpec,
   getEmbeddedInteriorLightSpecs,
   getGtaRoomLampSpecs,
   lampKeyFor,
@@ -251,21 +253,15 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
   box(buckets.foundation, [building.width + 0.3, foundationHeight, building.depth + 0.3], [0, (foundationTop + foundationBottom) / 2, 0], matrix);
 
   if (building.type === 'courtyard') {
-    const { openingWidth, openingDepth, sideWidth, endDepth } = courtyardDimensions(building);
-    for (const side of [-1, 1]) {
-      box(wall, [sideWidth, building.height, building.depth], [side * (building.width / 2 - sideWidth / 2), building.height / 2, 0], matrix);
-      if (side === 1) {
-        for (const wallRect of getCourtyardWallRects(building).filter((rect) => rect.z > 0)) {
-          box(
-            wall,
-            [wallRect.w, wallRect.maxY - wallRect.minY, wallRect.d],
-            [wallRect.x, (wallRect.minY + wallRect.maxY) / 2, wallRect.z],
-            matrix,
-          );
-        }
-      } else {
-        box(wall, [openingWidth, building.height, endDepth], [0, building.height / 2, side * (building.depth / 2 - endDepth / 2)], matrix);
-      }
+    // Shell walls mirror getCourtyardWallRects: hollow enterable wing
+    // rooms or solid blocks for undersized wings (glass added below).
+    for (const wallRect of getCourtyardWallRects(building)) {
+      box(
+        wall,
+        [wallRect.w, wallRect.maxY - wallRect.minY, wallRect.d],
+        [wallRect.x, (wallRect.minY + wallRect.maxY) / 2, wallRect.z],
+        matrix,
+      );
     }
   } else if (building.variant === 'lighthouse') {
     for (const inner of [false, true]) {
@@ -363,6 +359,23 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
     const variantGroup = new THREE.Group();
     buildingKit.addDetails(variantGroup, building, detailMaterials);
     mergeKitGroup(variantGroup, building, matrix);
+    if (building.type === 'courtyard') {
+      // Wing window glass in the exterior scope, from the shared spec.
+      const wingSpec = getCourtyardWingSpec(building);
+      if (wingSpec?.windows.length) {
+        const glassGroup = new THREE.Group();
+        const glassMat = detailMaterials.window || detailMaterials.interiorGlass
+          || detailMaterials.glass || detailMaterials.roof;
+        for (const win of wingSpec.windows) {
+          const mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(win.w, win.maxY - win.minY, win.d), glassMat);
+          mesh.position.set(win.x, (win.minY + win.maxY) / 2, win.z);
+          mesh.name = `${building.id}-courtyard-wing-glass`;
+          glassGroup.add(mesh);
+        }
+        mergeKitGroup(glassGroup, building, matrix);
+      }
+    }
     if (building.gtaInterior) {
       // GTA-style separate room merged at the pseudo-building anchor far
       // below the facade, under the facade's interior scope. Shell walls
@@ -391,6 +404,11 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
         for (const rect of getAnnexWallRects(pseudo)) rectMesh(interiorWallMat, rect, `${pseudo.id}-annex-wall`);
         for (const win of annexSpec.windows) rectMesh(glassMaterial, win, `${pseudo.id}-glass`);
         if (annexSpec.junction.windowRect) rectMesh(glassMaterial, annexSpec.junction.windowRect, `${pseudo.id}-glass`);
+      }
+      const baySpec = getBaySpec(pseudo);
+      if (baySpec) {
+        for (const rect of baySpec.walls) rectMesh(interiorWallMat, rect, `${pseudo.id}-bay-wall`);
+        for (const win of baySpec.windows) rectMesh(glassMaterial, win, `${pseudo.id}-glass`);
       }
       for (const spec of getWindowSpecs(pseudo)) rectMesh(glassMaterial, spec, `${pseudo.id}-glass`);
       addBuildingInterior(buildingKit, interiorGroup, pseudo, detailMaterials, { entranceSteps: false });

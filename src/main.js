@@ -36,6 +36,7 @@ import {
   getInteriorStairSpec,
   getLampStatesSnapshot,
   getPartitionSpec,
+  getServiceDoorSpec,
   getPlayerFurnitureSnapshot,
   isAtBuildingDoor,
   isDoorPassable,
@@ -43,6 +44,7 @@ import {
   lampKeyFor,
   makePlayerFurnitureSpec,
   partitionDoorKeyFor,
+  serviceDoorKeyFor,
   refreshAllPlayerFurnitureLayers,
   removePlayerFurnitureAt,
   resetDoorStates,
@@ -944,6 +946,20 @@ function updateInteraction() {
       const distance = Math.hypot(local.x - partition.openingX, local.z - partition.z);
       if (distance <= 2.2 && distance < bestDistance) {
         best = { type: 'door', building, key: pkey, dist: distance };
+        bestDistance = distance;
+      }
+    }
+  }
+  // Rear service door (walk-in buildings, ground floor; own registry key).
+  const serviceDoor = getServiceDoorSpec(building);
+  if (serviceDoor) {
+    const skey = serviceDoorKeyFor(building);
+    const srecord = skey ? getDoorRecordFor(skey) : null;
+    if (srecord && relativeY > INTERIOR_FLOOR_HEIGHT - 0.6
+      && relativeY < INTERIOR_FLOOR_HEIGHT + serviceDoor.height + 0.6) {
+      const distance = Math.hypot(local.x - serviceDoor.x, local.z - serviceDoor.z);
+      if (distance <= 2.2 && distance < bestDistance) {
+        best = { type: 'door', building, key: skey, dist: distance };
         bestDistance = distance;
       }
     }

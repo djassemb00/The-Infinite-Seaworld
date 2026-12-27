@@ -10,11 +10,14 @@ import {
   createLighthouseWallGeometry,
   findPlayerFurnitureAt,
   findSeatSpec,
+  getBaySpec,
   getBuildingFloor,
+  getCourtyardWingSpec,
   getDoorSpec,
   getFurnitureSpecs,
   getGtaRoomLampSpecs,
   getInteriorCeilingHeight,
+  getInteriorStairSpec,
   getLampRecordFor,
   getLampStatesSnapshot,
   getPartitionRects,
@@ -23,6 +26,7 @@ import {
   getRoomDividerSpec,
   getPlayerFurnitureSnapshot,
   getPlayerFurnitureSpecs,
+  getServiceDoorSpec,
   getWindowSpecs,
   getWallRects,
   isBuildingBlocked,
@@ -39,7 +43,9 @@ import {
   resetPlayerFurniture,
   restoreLampStates,
   restorePlayerFurniture,
+  maxStairFloorsForDepth,
   seatEyeHeight,
+  serviceDoorKeyFor,
   setDoorOpen,
   toggleDoor,
   toggleLamp,
@@ -451,4 +457,124 @@ test('commercial roles get shopfront glazing on the facade', () => {
   const house = makeBuilding({ id: 'test-house-front', variant: 'house', width: 7, depth: 5.5, height: 3.2 });
   const houseFronts = getWindowSpecs(house).filter((s) => s.side === 'front');
   assert.ok(houseFronts.every((s) => s.alongWidth < 1.6), 'houses keep domestic window sizes');
+});
+
+test('courtyard wings are enterable rooms reached from the court', () => {
+  const court = makeBuilding({
+    id: 'test-court-wings', type: 'courtyard', variant: 'inn',
+    position: { x: 0, y: 0, z: 0 }, rotation: 0,
+    width: 8.5, depth: 7.5, height: 3.4, floors: 1, doorOffset: 0,
+  });
+  const spec = getCourtyardWingSpec(court);
+  assert.ok(spec.left.active && spec.right.active && spec.rear.active, 'wings hollow at this size');
+  assert.ok(spec.windows.length >= 6, 'every wing has window glass rects');
+  const eye = INTERIOR_FLOOR_HEIGHT + 1.4;
+  const door = getDoorSpec(court);
+  const key = (x, z) => `${Math.round(x * 2.5)},${Math.round(z * 2.5)}`;
+  const seen = new Set([key(door.x, door.z - 0.6)]);
+  const queue = [[door.x, door.z - 0.6]];
+  const inBounds = (x, z) => Math.abs(x) <= court.width / 2 + 0.4 && Math.abs(z) <= court.depth / 2 + 0.4;
+  while (queue.length) {
+    const [x, z] = queue.pop();
+    for (const [dx, dz] of [[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]]) {
+      const nx = x + dx; const nz = z + dz; const k = key(nx, nz);
+      if (seen.has(k) || !inBounds(nx, nz) || isBuildingBlocked(court, nx, nz, eye)) continue;
+      seen.add(k); queue.push([nx, nz]);
+    }
+  }
+  const reach = (x, z) => seen.has(key(x, z));
+  const centre = (inner) => [(inner.minX + inner.maxX) / 2, (inner.minZ + inner.maxZ) / 2];
+  assert.ok(reach(...centre(spec.left.inner)), 'left wing reachable from the court');
+  assert.ok(reach(...centre(spec.right.inner)) || reach(spec.right.inner.minX + 0.3, spec.right.door.along),
+    'right wing reachable');
+  assert.ok(reach(0, (spec.rear.inner.minZ + spec.rear.inner.maxZ) / 2), 'rear wing reachable');
+  const furniture = getFurnitureSpecs(court);
+  const inRightWing = (s) => s.x > spec.ow / 2 + 0.05 && s.x < court.width / 2;
+  assert.ok(furniture.some((s) => inRightWing(s) && s.kind === 'bed'), 'inn guest bed sits in the right wing');
+  assert.ok(furniture.some((s) => Math.abs(s.x) <= spec.ow / 2 + 0.3 && s.z < -spec.od / 2 - 0.05),
+    'rear wing is furnished');
+  // Undersized courtyards keep solid wings (no phantom rooms).
+  const small = makeBuilding({
+    id: 'test-court-small', type: 'courtyard', variant: 'house',
+    position: { x: 0, y: 0, z: 0 }, rotation: 0,
+    width: 4.2, depth: 3.8, height: 3.0, floors: 1, doorOffset: 0,
+  });
+  const smallSpec = getCourtyardWingSpec(small);
+  assert.equal(smallSpec.left.active, false, 'tiny side wings stay solid');
+  assert.equal(smallSpec.left.door, null, 'no doorway into a solid wing');
+});
+
+test('front bay is an enterable alcove with a window seat', () => {
+  const house = makeBuilding({
+    id: 'test-bay', position: { x: 0, y: 0, z: 0 }, rotation: 0,
+    width: 6, depth: 5, height: 3.2, doorOffset: -0.8,
+    massing: { kind: 'bay-front', side: 1, extension: 0.9 },
+  });
+  const bay = getBaySpec(house);
+  assert.ok(bay, 'bay spec exists for an embedded host');
+  const eye = INTERIOR_FLOOR_HEIGHT + 1.4;
+  assert.equal(isBuildingBlocked(house, bay.cx, bay.inner.minZ + 0.3, eye), false, 'bay standing room open');
+  assert.equal(isBuildingBlocked(house, bay.cx, house.depth / 2, eye), false, 'main-wall opening open');
+  assert.equal(
+    isBuildingBlocked(house, bay.cx, house.depth / 2, INTERIOR_FLOOR_HEIGHT + bay.bayH), true,
+    'lintel above the bay opening stays solid',
+  );
+  assert.equal(
+    getBuildingFloor(house, bay.cx, bay.inner.maxZ - 0.3),
+    house.position.y + INTERIOR_FLOOR_HEIGHT, 'bay floor resolves beyond the main footprint',
+  );
+  const seat = getFurnitureSpecs(house).find((s) => s.kind === 'bench' && s.z > house.depth / 2);
+  assert.ok(seat, 'window seat furnished inside the bay');
+  const frontWindows = getWindowSpecs(house).filter((s) => s.side === 'front');
+  assert.ok(
+    frontWindows.every((s) => Math.abs(s.along - bay.cx) > bay.bayW / 2),
+    'no facade window remains inside the bay span',
+  );
+  const clash = makeBuilding({
+    id: 'test-bay-clash', position: { x: 0, y: 0, z: 0 }, rotation: 0,
+    width: 6, depth: 5, height: 3.2, doorOffset: 1.65,
+    massing: { kind: 'bay-front', side: 1, extension: 0.9 },
+  });
+  assert.equal(getBaySpec(clash), null, 'door-axis clash falls back to the solid bay');
+});
+
+test('rear service door opens, closes and keeps its lane clear', () => {
+  const house = makeBuilding({
+    id: 'test-service-door', position: { x: 0, y: 0, z: 0 }, rotation: 0,
+    width: 9, depth: 7, height: 3.2, doorOffset: 1.2,
+  });
+  const sd = getServiceDoorSpec(house);
+  assert.ok(sd, 'service door spec exists for a walk-in house');
+  assert.ok(sd.x < 0, 'service door sits opposite the entrance side');
+  const eye = INTERIOR_FLOOR_HEIGHT + 1.4;
+  assert.equal(isBuildingBlocked(house, sd.x, sd.z, eye), false, 'open by default');
+  assert.equal(isBuildingBlocked(house, sd.x + 1.3, sd.z, eye), true, 'back wall beside the door is solid');
+  const pivot = new THREE.Group();
+  registerDoorPivot(serviceDoorKeyFor(house), pivot, -Math.PI * 0.46, true);
+  setDoorOpen(serviceDoorKeyFor(house), false);
+  updateDoorPivots(1);
+  assert.equal(isBuildingBlocked(house, sd.x, sd.z, eye), true, 'shut service door blocks');
+  setDoorOpen(serviceDoorKeyFor(house), true);
+  updateDoorPivots(1);
+  assert.equal(isBuildingBlocked(house, sd.x, sd.z, eye), false, 'reopened service door passes');
+  const inLane = makePlayerFurnitureSpec('crate', sd.x, -house.depth / 2 + 0.65);
+  assert.equal(validatePlayerFurniturePlacement(house, inLane).ok, false, 'service lane kept clear');
+  const castle = makeBuilding({
+    id: 'test-service-castle', variant: 'castle', width: 9, depth: 7, height: 4,
+  });
+  assert.equal(getServiceDoorSpec(castle), null, 'landmark variants get no service door');
+});
+
+test('stair spec caps levels to the room depth instead of vanishing', () => {
+  const tall = makeBuilding({
+    id: 'test-stair-cap', type: 'rect', gtaInterior: null,
+    width: 7, depth: 7, height: 12, floors: 4,
+    position: { x: 0, y: 0, z: 0 }, rotation: 0,
+  });
+  const spec = getInteriorStairSpec(tall);
+  assert.ok(spec, 'stair survives on a shallow tall building');
+  assert.equal(spec.levels, maxStairFloorsForDepth(7), 'levels capped by depth');
+  assert.ok(spec.levels >= 2 && spec.levels < 4, 'capped below the facade count');
+  const deep = makeBuilding({ ...tall, id: 'test-stair-deep', depth: 12 });
+  assert.equal(getInteriorStairSpec(deep).levels, 4, 'deep rooms keep all four levels');
 });

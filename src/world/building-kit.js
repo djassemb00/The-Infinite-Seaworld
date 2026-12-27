@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { hash32 } from './random.js';
 import { addBuildingVariantDetails } from './building-variants.js';
-import { addExteriorDoorDress, courtyardDimensions, getAnnexSpec, getAnnexWallRects, getDoorSpec, getWindowSpecs, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
+import { addExteriorDoorDress, courtyardDimensions, getAnnexSpec, getAnnexWallRects, getBaySpec, getDoorSpec, getWindowSpecs, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
 
 export const BUILDING_KIT_VERSION = 16;
 
@@ -901,6 +901,23 @@ export class BuildingPartKit {
     }
 
     if (massing.kind === 'bay-front') {
+      const baySpec = getBaySpec(building);
+      if (baySpec) {
+        // Enterable bay alcove: shell walls + glass from the shared spec
+        // (the interior pass floors it and adds the window seat); the
+        // wide opening in the main front wall connects it to the room.
+        for (const wall of baySpec.walls) {
+          box(wallMat, [wall.w, wall.maxY - wall.minY, wall.d],
+            [wall.x, (wall.minY + wall.maxY) / 2, wall.z], 'bay-wall');
+        }
+        box(trimMat, [baySpec.bayW + 0.1, 0.34, baySpec.bayD + 0.1],
+          [baySpec.cx, 0.02, D / 2 - 0.06 + (baySpec.bayD + 0.1) / 2], 'bay-plinth');
+        capFor(baySpec.cx, baySpec.cz, baySpec.bayW, baySpec.bayD, baySpec.bayH);
+        for (const win of baySpec.windows) {
+          addWindow([win.w, win.maxY - win.minY, win.d], [win.x, (win.minY + win.maxY) / 2, win.z]);
+        }
+        return;
+      }
       const side = massing.side || 1;
       const bayW = Math.min(Math.max(W * 0.36, 1.6), 2.7);
       const bayD = massing.extension || 0.85;

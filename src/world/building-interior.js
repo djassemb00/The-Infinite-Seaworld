@@ -293,6 +293,18 @@ export function getWindowSpecs(building) {
       spec.centerY = (spec.minY + spec.maxY) / 2;
     }
   }
+  // A front bay replaces the main-wall section it stands on: the bay's
+  // own glass serves that span, so facade windows inside it are dropped.
+  const baySpec = getBaySpec(building);
+  if (baySpec) {
+    for (let i = specs.length - 1; i >= 0; i -= 1) {
+      const win = specs[i];
+      if (win.side === 'front'
+        && Math.abs(win.along - baySpec.cx) < baySpec.bayW / 2 + win.alongWidth / 2 - 0.02) {
+        specs.splice(i, 1);
+      }
+    }
+  }
   const footprints = massingWallFootprints(building);
   if (!footprints.length) return specs;
   return specs.filter((spec) => !footprints.some((footprint) => footprint.side === spec.side
@@ -367,7 +379,21 @@ export function getWallRects(building) {
   };
   const walls = [];
   const frontOpenings = [doorOpening, ...windows.filter((spec) => spec.side === 'front')];
+  // Front bay alcove: wide opening into the bay volume (facades with
+  // separate GTA rooms keep the solid street bay instead).
+  const baySpec = getBaySpec(building);
+  if (baySpec) frontOpenings.push(baySpec.opening);
   const backOpenings = windows.filter((spec) => spec.side === 'back');
+  // Rear service door (walk-in buildings only; see getServiceDoorSpec).
+  const serviceDoor = getServiceDoorSpec(building);
+  if (serviceDoor) {
+    backOpenings.push({
+      along: serviceDoor.x,
+      alongWidth: serviceDoor.width,
+      minY: 0,
+      maxY: INTERIOR_FLOOR_HEIGHT + serviceDoor.height,
+    });
+  }
   const leftOpenings = windows.filter((spec) => spec.side === 'left');
   const rightOpenings = windows.filter((spec) => spec.side === 'right');
   // Annex junction: carve the connecting doorway (and its side window)
@@ -402,12 +428,21 @@ export function getCollisionRects(building) {
   // Foundations extend below the blueprint base. Keep structural walls solid
   // below that base too, while leaving the door opening itself traversable.
   const structuralWalls = walls.map((wall) => wall.minY <= 0 ? { ...wall, minY: -20 } : wall);
-  if (building.type === 'courtyard') return structuralWalls;
+  if (building.type === 'courtyard') {
+    // Wing window glass stays solid; the court doorways stay open.
+    const wing = getCourtyardWingSpec(building);
+    return wing ? [...structuralWalls, ...wing.windows] : structuralWalls;
+  }
   const annex = getAnnexSpec(building);
   const annexRects = annex ? [
     ...getAnnexWallRects(building).map((wall) => (wall.minY <= 0 ? { ...wall, minY: -20 } : wall)),
     ...annex.windows,
     ...(annex.junction.windowRect ? [annex.junction.windowRect] : []),
+  ] : [];
+  const bay = getBaySpec(building);
+  const bayRects = bay ? [
+    ...bay.walls.map((wall) => (wall.minY <= 0 ? { ...wall, minY: -20 } : wall)),
+    ...bay.windows,
   ] : [];
   const rects = [
     ...structuralWalls,
@@ -415,6 +450,7 @@ export function getCollisionRects(building) {
     ...getPartitionRects(building),
     ...getRoomDividerRects(building),
     ...annexRects,
+    ...bayRects,
   ];
   if (building.gtaInterior) {
     // GTA-style separate interior: the facade doorway is dressed with a
@@ -483,7 +519,14 @@ export function getInteriorStairSpec(building) {
   const steps = STAIR_STEPS;
   const tread = STAIR_TREAD;
   const run = STAIR_RUN;
-  const levels = Math.max(2, Math.floor(building.floors));
+  // Cap levels to what fits this depth instead of dropping the stair
+  // entirely on shallow tall buildings (the GTA assignment caps too, but
+  // embedded/test buildings rely on this).
+  const levels = Math.min(
+    Math.max(2, Math.floor(building.floors)),
+    maxStairFloorsForDepth(building.depth),
+  );
+  if (levels < 2) return null;
   const zBottom = floorD / 2 - 0.45;
   const flights = [];
   for (let i = 0; i < levels - 1; i += 1) {
@@ -501,7 +544,6 @@ export function getInteriorStairSpec(building) {
     });
   }
   const slabEdgeZ = flights[0].slabEdgeZ;
-  if (flights[flights.length - 1].slabEdgeZ < -floorD / 2 + 2.2) return null;
   const edgeX = side * floorW / 2;
   const innerX = edgeX - side * stairWidth;
   return {
@@ -886,6 +928,114 @@ export function getAnnexWallRects(building) {
   return walls;
 }
 
+/**
+ * Geometry of a front bay (massing `bay-front`) as an enterable alcove:
+ * shell walls with window openings matching the kit bay formulas, a wide
+ * opening carved into the main front wall, and the bay's clear interior
+ * bounds. The kit renders the shell + glass from this spec (solid
+ * fallback when the door axis would collide), the interior pass floors
+ * it and adds a window seat, and collision uses the same rects. Facades
+ * with separate GTA rooms keep the solid street bay — the spec applies
+ * to embedded hosts and pseudo rooms only.
+ */
+const baySpecCache = new WeakMap();
+
+export function getBaySpec(building) {
+  if (!building || building.gtaInterior) return null;
+  let spec = baySpecCache.get(building);
+  if (spec === undefined) {
+    spec = computeBaySpec(building) || false;
+    baySpecCache.set(building, spec);
+  }
+  return spec || null;
+}
+
+function computeBaySpec(building) {
+  const massing = building.massing;
+  if (!massing || massing.kind !== 'bay-front') return null;
+  if (building.type === 'courtyard' || building.variant === 'lighthouse') return null;
+  const W = building.width;
+  const D = building.depth;
+  const H = building.height;
+  if (!Number.isFinite(W) || !Number.isFinite(D) || !Number.isFinite(H)) return null;
+  const t = wallThickness(building);
+  const side = massing.side || 1;
+  // Mirror the kit bay-front formulas exactly (single source here).
+  const bayW = Math.min(Math.max(W * 0.36, 1.6), 2.7);
+  const bayD = massing.extension || 0.85;
+  const bayH = Math.min(Math.max(H * 0.58, 2.2), Math.max(2.2, H - 0.5));
+  const cx = side * (W / 2 - bayW / 2 - 0.3);
+  const cz = D / 2 + bayD / 2 - 0.06;
+  const door = getDoorSpec(building);
+  if (Math.abs(cx - door.x) < bayW / 2 + door.width / 2 + 0.2) return null;
+  const winW = bayW * 0.6;
+  const winH = 0.8;
+  const winMinY = bayH * 0.55 - winH / 2;
+  const winMaxY = winMinY + winH;
+  const frontZ = cz + bayD / 2 - t / 2;
+  const outerX = cx + side * (bayW / 2 - t / 2);
+  const innerX = cx - side * (bayW / 2 - t / 2);
+  const spanLo = D / 2 - 0.06;
+  const spanHi = cz + bayD / 2;
+  const windows = [
+    rect(cx, frontZ, winW, t, winMinY, winMaxY, 'window'),
+    rect(outerX, cz, t, 0.5, winMinY, winMaxY, 'window'),
+  ];
+  const walls = [];
+  walls.push(...subtractWallOpenings(cx - bayW / 2, cx + bayW / 2,
+    [{ along: cx, alongWidth: winW, minY: winMinY, maxY: winMaxY }], bayH,
+    (from, to, minY, maxY) => rect((from + to) / 2, frontZ, to - from, t, minY, maxY)));
+  walls.push(...subtractWallOpenings(spanLo, spanHi,
+    [{ along: cz, alongWidth: 0.5, minY: winMinY, maxY: winMaxY }], bayH,
+    (from, to, minY, maxY) => rect(outerX, (from + to) / 2, t, to - from, minY, maxY)));
+  walls.push(...subtractWallOpenings(spanLo, spanHi, [], bayH,
+    (from, to, minY, maxY) => rect(innerX, (from + to) / 2, t, to - from, minY, maxY)));
+  return {
+    side, bayW, bayD, bayH, cx, cz, thickness: t,
+    walls, windows,
+    opening: {
+      along: cx,
+      alongWidth: bayW - 2 * t + 0.1,
+      minY: 0,
+      maxY: INTERIOR_FLOOR_HEIGHT + bayH - 0.35,
+    },
+    inner: {
+      minX: cx - bayW / 2 + t,
+      maxX: cx + bayW / 2 - t,
+      minZ: D / 2 - t,
+      maxZ: cz + bayD / 2 - t,
+    },
+    bounds: {
+      minX: cx - bayW / 2, maxX: cx + bayW / 2,
+      minZ: D / 2 - 0.06, maxZ: cz + bayD / 2,
+    },
+  };
+}
+
+export function getBayWallRects(building) {
+  const spec = getBaySpec(building);
+  return spec ? spec.walls : [];
+}
+
+function bayFurnitureSpecs(building, spec) {
+  const { inner } = spec;
+  const iw = inner.maxX - inner.minX;
+  const id = inner.maxZ - inner.minZ;
+  if (iw < 0.9 || id < 0.62) return [];
+  // Window seat stretched along the bay front glass, facing the room;
+  // shallow enough to leave standing room between seat and opening.
+  return [{
+    kind: 'bench',
+    x: spec.cx,
+    z: inner.maxZ - 0.21,
+    w: Math.min(iw - 0.2, 1.7),
+    d: 0.38,
+    h: 0.46,
+    material: 'fabric',
+    baseY: 0,
+  }];
+}
+
 function annexFurnitureSpecs(building, spec) {
   const { inner } = spec;
   const innerW = inner.maxX - inner.minX;
@@ -1089,31 +1239,170 @@ export function getRoomDividerRects(building) {
 }
 
 /**
- * Courtyards keep their thick side wings but gain a real front opening. These
- * rectangles deliberately mirror addCourtyardWalls in the renderer.
+ * Enterable courtyard wing rooms: the side and rear wings become hollow
+ * shell rooms reached by doorways in the court-facing walls, with real
+ * windows in the outer walls (glass rendered by the shell builders from
+ * `windows`, solid in collision). Undersized wings stay solid blocks,
+ * matching the previous silhouette. Side-wing doorways sit toward the
+ * front of the court (clear of the gallery stair climb along the left
+ * wall); the rear-wing doorway sits right of centre, clear of the
+ * gallery stair strip and passing under its deck.
+ */
+const wingSpecCache = new WeakMap();
+
+export function getCourtyardWingSpec(building) {
+  if (!building || building.type !== 'courtyard' || building.gtaInterior) return null;
+  let spec = wingSpecCache.get(building);
+  if (spec !== undefined) return spec || null;
+  spec = computeCourtyardWingSpec(building);
+  wingSpecCache.set(building, spec || false);
+  return spec;
+}
+
+function computeCourtyardWingSpec(building) {
+  const { openingWidth: ow, openingDepth: od, sideWidth, endDepth } = courtyardDimensions(building);
+  const t = wallThickness(building);
+  const W = building.width;
+  const D = building.depth;
+  const H = building.height;
+  if (!Number.isFinite(W) || !Number.isFinite(D) || !Number.isFinite(H)) return null;
+  const winMinY = INTERIOR_FLOOR_HEIGHT + 0.95;
+  const winH = 0.95;
+  const leftActive = sideWidth >= 1.05;
+  const rightActive = leftActive;
+  const rearActive = endDepth >= 1.0;
+  const doorW = 0.8;
+  const doorTop = INTERIOR_FLOOR_HEIGHT + 2.0;
+  const sideDoorAlong = od / 2 - 0.85;
+  const gallery = getCourtyardGallerySpec(building);
+  const rearDoorAlong = gallery ? ow * 0.25 : 0;
+  const windows = [];
+  const addWindow = (x, z, w, d) => {
+    const r = rect(x, z, w, d, winMinY, winMinY + winH, 'window');
+    windows.push(r);
+    return r;
+  };
+  const frontWinW = Math.min(0.8, sideWidth - 0.3);
+  const backWinW = Math.min(0.9, D * 0.24);
+  const sideWinW = Math.min(0.9, D * 0.26);
+  const rearWinW = Math.min(1.1, ow * 0.42);
+  const sideWinAlong = -D * 0.08;
+  const frontOpenings = [];
+  const backOpenings = [];
+  if (leftActive) {
+    const x = -(ow / 2 + sideWidth / 2);
+    frontOpenings.push({ along: x, alongWidth: frontWinW, minY: winMinY, maxY: winMinY + winH });
+    backOpenings.push({ along: x, alongWidth: backWinW, minY: winMinY, maxY: winMinY + winH });
+    addWindow(x, D / 2 - t / 2, frontWinW, t);
+    addWindow(x, -D / 2 + t / 2, backWinW, t);
+    addWindow(-(W / 2 - t / 2), sideWinAlong, t, sideWinW);
+  }
+  if (rightActive) {
+    const x = ow / 2 + sideWidth / 2;
+    frontOpenings.push({ along: x, alongWidth: frontWinW, minY: winMinY, maxY: winMinY + winH });
+    backOpenings.push({ along: x, alongWidth: backWinW, minY: winMinY, maxY: winMinY + winH });
+    addWindow(x, D / 2 - t / 2, frontWinW, t);
+    addWindow(x, -D / 2 + t / 2, backWinW, t);
+    addWindow(W / 2 - t / 2, sideWinAlong, t, sideWinW);
+  }
+  if (rearActive) {
+    backOpenings.push({ along: rearDoorAlong, alongWidth: rearWinW, minY: winMinY, maxY: winMinY + winH });
+    addWindow(rearDoorAlong, -D / 2 + t / 2, rearWinW, t);
+  }
+  const sideDoor = { along: sideDoorAlong, width: doorW, top: doorTop };
+  const rearDoor = { along: rearDoorAlong, width: doorW, top: doorTop };
+  return {
+    thickness: t, ow, od, sideWidth, endDepth, windows,
+    left: {
+      active: leftActive,
+      inner: { minX: -W / 2 + t, maxX: -ow / 2 - t, minZ: -D / 2 + t, maxZ: D / 2 - t },
+      door: leftActive ? sideDoor : null,
+    },
+    right: {
+      active: rightActive,
+      inner: { minX: ow / 2 + t, maxX: W / 2 - t, minZ: -D / 2 + t, maxZ: D / 2 - t },
+      door: rightActive ? sideDoor : null,
+    },
+    rear: {
+      active: rearActive,
+      inner: { minX: -ow / 2 - t, maxX: ow / 2 + t, minZ: -D / 2 + t, maxZ: -od / 2 - t },
+      door: rearActive ? rearDoor : null,
+    },
+    frontOpenings, backOpenings,
+    sideWinAlong, sideWinW, winMinY, winH,
+  };
+}
+
+/**
+ * Courtyard shell walls with real openings: front wall with the entrance
+ * door (and wing windows), back wall with wing windows, hollow wing
+ * shells with court doorways, or solid blocks for undersized wings.
+ * These rectangles deliberately mirror the shell builders' rendering.
  */
 export function getCourtyardWallRects(building) {
-  const { openingWidth, openingDepth, sideWidth, endDepth } = courtyardDimensions(building);
-  const sideOffset = building.width / 2 - sideWidth / 2;
-  const endOffset = building.depth / 2 - endDepth / 2;
-  const door = getDoorSpec(building);
-  const walls = [
-    rect(-sideOffset, 0, sideWidth, building.depth, 0, building.height),
-    rect(sideOffset, 0, sideWidth, building.depth, 0, building.height),
-    rect(0, -endOffset, openingWidth, endDepth, 0, building.height),
-  ];
-  const frontZ = endOffset;
-  const leftWidth = Math.max(0, door.x - door.width / 2 + openingWidth / 2);
-  const rightWidth = Math.max(0, openingWidth / 2 - (door.x + door.width / 2));
-  if (leftWidth > 0.01) walls.push(rect(-openingWidth / 2 + leftWidth / 2, frontZ, leftWidth, endDepth, 0, building.height));
-  if (rightWidth > 0.01) walls.push(rect(openingWidth / 2 - rightWidth / 2, frontZ, rightWidth, endDepth, 0, building.height));
-  const doorTop = INTERIOR_FLOOR_HEIGHT + door.height;
-  if (doorTop < building.height - 0.02) {
-    walls.push(rect(door.x, frontZ, door.width, endDepth, doorTop, building.height, 'lintel'));
+  const spec = getCourtyardWingSpec(building);
+  const { openingWidth, sideWidth, endDepth } = courtyardDimensions(building);
+  const t = wallThickness(building);
+  const W = building.width;
+  const D = building.depth;
+  const H = building.height;
+  const walls = [];
+  if (!spec) {
+    // Fallback (non-finite dims): previous solid-block shell.
+    const sideOffset = W / 2 - sideWidth / 2;
+    walls.push(rect(-sideOffset, 0, sideWidth, D, 0, H));
+    walls.push(rect(sideOffset, 0, sideWidth, D, 0, H));
+    walls.push(rect(0, -(D / 2 - endDepth / 2), openingWidth, endDepth, 0, H));
+    return walls;
   }
-  // The low inner parapets are above head height and do not affect ground
-  // collision. openingDepth is retained here to document the open court size.
-  void openingDepth;
+  const door = getDoorSpec(building);
+  const frontSpan = [
+    spec.left.active ? -W / 2 : -openingWidth / 2,
+    spec.right.active ? W / 2 : openingWidth / 2,
+  ];
+  const frontOpenings = [
+    { along: door.x, alongWidth: door.width, minY: 0, maxY: INTERIOR_FLOOR_HEIGHT + door.height },
+    ...spec.frontOpenings,
+  ];
+  walls.push(...subtractWallOpenings(frontSpan[0], frontSpan[1], frontOpenings, H, (from, to, minY, maxY) => (
+    rect((from + to) / 2, D / 2 - t / 2, to - from, t, minY, maxY)
+  )));
+  const backSpans = spec.rear.active
+    ? [[frontSpan[0], frontSpan[1]]]
+    : [[frontSpan[0], -openingWidth / 2], [openingWidth / 2, frontSpan[1]]];
+  for (const [from, to] of backSpans) {
+    if (to - from < 0.01) continue;
+    const spanOpenings = spec.backOpenings.filter((o) => o.along > from && o.along < to);
+    walls.push(...subtractWallOpenings(from, to, spanOpenings, H, (f2, t2, minY, maxY) => (
+      rect((f2 + t2) / 2, -D / 2 + t / 2, t2 - f2, t, minY, maxY)
+    )));
+  }
+  const innerDoorOpening = (doorSpec) => ({
+    along: doorSpec.along, alongWidth: doorSpec.width, minY: 0, maxY: doorSpec.top,
+  });
+  for (const [wing, sign] of [[spec.left, -1], [spec.right, 1]]) {
+    if (wing.active) {
+      const outerX = sign * (W / 2 - t / 2);
+      const outerOpenings = [{ along: spec.sideWinAlong, alongWidth: spec.sideWinW, minY: spec.winMinY, maxY: spec.winMinY + spec.winH }];
+      walls.push(...subtractWallOpenings(-D / 2, D / 2, outerOpenings, H, (from, to, minY, maxY) => (
+        rect(outerX, (from + to) / 2, t, to - from, minY, maxY)
+      )));
+      const innerX = sign * (spec.ow / 2 + t / 2);
+      walls.push(...subtractWallOpenings(-spec.od / 2 - t, D / 2 - t, [innerDoorOpening(wing.door)], H, (from, to, minY, maxY) => (
+        rect(innerX, (from + to) / 2, t, to - from, minY, maxY)
+      )));
+    } else {
+      walls.push(rect(sign * (W / 2 - sideWidth / 2), 0, sideWidth, D, 0, H));
+    }
+  }
+  if (spec.rear.active) {
+    const rearZ = -(spec.od / 2 + t / 2);
+    walls.push(...subtractWallOpenings(-(spec.ow / 2 + t), spec.ow / 2 + t, [innerDoorOpening(spec.rear.door)], H, (from, to, minY, maxY) => (
+      rect((from + to) / 2, rearZ, to - from, t, minY, maxY)
+    )));
+  } else {
+    walls.push(rect(0, -(D / 2 - endDepth / 2), openingWidth, endDepth, 0, H));
+  }
   return walls;
 }
 
@@ -1155,6 +1444,67 @@ export function doorKeyFor(building) {
 export function partitionDoorKeyFor(building) {
   const key = doorKeyFor(building);
   return key ? `${key}#partition` : null;
+}
+
+/** Registry key for a host's rear service door (independent toggle). */
+export function serviceDoorKeyFor(building) {
+  const key = doorKeyFor(building);
+  return key ? `${key}#service` : null;
+}
+
+const SERVICE_DOOR_VARIANTS = new Set([
+  'house', 'shop', 'tavern', 'inn', 'workshop', 'factory', 'villa', 'granary',
+]);
+const serviceDoorSpecCache = new WeakMap();
+
+/**
+ * Rear service door for walk-in (embedded) buildings: a second closable
+ * door in the back wall, on the opposite side from the entrance, leading
+ * from the rear room to the yard/alley behind. GTA facades and their
+ * pseudo rooms never get one (it would open into the void); courtyards,
+ * towers and landmarks keep their single entrance. Returns null when the
+ * preferred spot collides with a back window or the rear annex junction
+ * (the mirror spot is tried before giving up).
+ */
+export function getServiceDoorSpec(building) {
+  if (!building) return null;
+  let spec = serviceDoorSpecCache.get(building);
+  if (spec !== undefined) return spec || null;
+  spec = computeServiceDoorSpec(building);
+  serviceDoorSpecCache.set(building, spec || false);
+  return spec;
+}
+
+function computeServiceDoorSpec(building) {
+  if (building.gtaInterior || building.facadeId) return null;
+  if (building.type === 'courtyard' || building.variant === 'lighthouse'
+    || building.variant === 'observatory' || building.variant === 'tower') return null;
+  if (!SERVICE_DOOR_VARIANTS.has(building.variant)) return null;
+  const W = building.width;
+  const D = building.depth;
+  if (!Number.isFinite(W) || !Number.isFinite(D) || W < 4.2 || D < 3.6 || building.height < 2.6) return null;
+  const door = getDoorSpec(building);
+  const width = Math.min(0.9, Math.max(0.62, door.width));
+  const height = Math.min(2.05, door.height);
+  if (height < 1.2) return null;
+  const backWindows = getWindowSpecs(building).filter((s) => s.side === 'back');
+  const annex = getAnnexSpec(building);
+  const blockedAt = (x) => backWindows.some(
+    (s) => Math.abs(s.along - x) < (s.alongWidth + width) / 2 + 0.18,
+  ) || (annex && annex.junction.wall === 'back'
+    && Math.abs(annex.junction.door.along - x) < (annex.junction.door.alongWidth + width) / 2 + 0.25);
+  const preferred = (door.x >= 0 ? -1 : 1) * (W / 2 - width / 2 - 0.45);
+  let x = preferred;
+  if (blockedAt(x)) {
+    if (blockedAt(-preferred)) return null;
+    x = -preferred;
+  }
+  return {
+    x,
+    z: -D / 2 + wallThickness(building) / 2,
+    width,
+    height,
+  };
 }
 
 function doorRecord(key, defaultOpen) {
@@ -1623,7 +1973,8 @@ export function validatePlayerFurniturePlacement(host, spec) {
   let zone = Math.abs(spec.x) + spec.w / 2 <= halfW + 0.02 && Math.abs(spec.z) + spec.d / 2 <= halfD + 0.02;
   if (!zone) {
     const annex = getAnnexSpec(host);
-    const bounds = annex?.inner || annex?.bounds;
+    const bay = getBaySpec(host);
+    const bounds = annex?.inner || annex?.bounds || bay?.inner || bay?.bounds;
     if (bounds) {
       zone = spec.x - spec.w / 2 >= bounds.minX - 0.02 && spec.x + spec.w / 2 <= bounds.maxX + 0.02
         && spec.z - spec.d / 2 >= bounds.minZ - 0.02 && spec.z + spec.d / 2 <= bounds.maxZ + 0.02;
@@ -1656,6 +2007,13 @@ export function validatePlayerFurniturePlacement(host, spec) {
     if (door) {
       const entryZ = Math.min(door.z - 0.45, host.depth / 2 - 0.3);
       if (playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, door.x, entryZ, 1.25, 1.05)) return reject('entry');
+    }
+    const service = getServiceDoorSpec(host);
+    if (service) {
+      const laneZ = -host.depth / 2 + 0.65;
+      if (playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, service.x, laneZ, service.width + 0.5, 1.3)) {
+        return reject('service');
+      }
     }
     const gallery = getCourtyardGallerySpec(host);
     if (gallery) {
@@ -1991,6 +2349,8 @@ function getFurnitureSpecsBase(building) {
   const specs = [];
   const annexSpec = getAnnexSpec(building);
   if (annexSpec) specs.push(...annexFurnitureSpecs(building, annexSpec));
+  const baySpec = getBaySpec(building);
+  if (baySpec) specs.push(...bayFurnitureSpecs(building, baySpec));
   const partition = getPartitionSpec(building);
   const divider = getRoomDividerSpec(building);
   const add = (kind, x, z, w, d, h, material = 'wood', avoidOverlap = true) => {
@@ -2111,8 +2471,9 @@ function getFurnitureSpecsBase(building) {
   }
 
   if (building.type === 'courtyard') {
-    // Courtyard furniture belongs in the open court, not inside the solid side
-    // wings. Keep the back strip furnished and the entrance-to-court lane clear.
+    // Courtyard furniture belongs in the open court and in the hollow
+    // wing rooms. Keep the entrance-to-court lane and every wing doorway
+    // lane clear.
     const court = courtyardDimensions(building);
     const courtW = Math.max(0.60, court.openingWidth - 0.24);
     const courtD = Math.max(0.60, court.openingDepth - 0.24);
@@ -2120,6 +2481,65 @@ function getFurnitureSpecsBase(building) {
     const rightX = courtW * 0.26;
     const backZ = -courtD * 0.36;
     const backD = Math.min(0.52, courtD * 0.20);
+    const wingSpec = getCourtyardWingSpec(building);
+    if (wingSpec) {
+      for (const sideWing of [wingSpec.left, wingSpec.right]) {
+        if (!sideWing.active) continue;
+        const inner = sideWing.inner;
+        const iw = inner.maxX - inner.minX;
+        const id = inner.maxZ - inner.minZ;
+        const doorZ = sideWing.door.along;
+        const outerSign = inner.minX + inner.maxX >= 0 ? 1 : -1;
+        const shelfX = outerSign > 0 ? inner.maxX - 0.17 : inner.minX + 0.17;
+        const wingCX = (inner.minX + inner.maxX) / 2;
+        // Guest bed in the rear of the right wing (lodging roles); it takes
+        // the wing's rear run, so no shelf there in that case.
+        let bedPlaced = false;
+        if (sideWing === wingSpec.right && iw >= 1.0
+          && ['inn', 'house', 'villa', 'castle'].includes(variant)) {
+          const bedD = Math.min(1.9, id * 0.42);
+          const bedZ = inner.minZ + 0.2 + bedD / 2;
+          if (bedZ + bedD / 2 < doorZ - 0.6) {
+            add('bed', wingCX, bedZ, 0.92, bedD, 0.62, 'fabric');
+            bedPlaced = true;
+          }
+        }
+        const benchPlanned = sideWing === wingSpec.left && variant === 'bathhouse'
+          && iw >= 0.95 && inner.minZ + 0.65 + 0.6 < doorZ - 0.55;
+        // Storage shelf run along the outer wall in the rear half of the
+        // wing, stopping well before the doorway lane. Tight wings stay
+        // empty store rooms so the lane past the shelf stays walkable.
+        const shelfLen = Math.min(1.9, Math.max(0.5, id * 0.34));
+        const shelfZ = inner.minZ + 0.35 + shelfLen / 2;
+        if (!bedPlaced && !benchPlanned && iw >= 0.95 && shelfZ + shelfLen / 2 < doorZ - 0.62) {
+          add('shelf', shelfX, shelfZ, 0.28, shelfLen, 1.3);
+          const crateZ = shelfZ + shelfLen / 2 + 0.34;
+          if (iw >= 1.05 && crateZ + 0.2 < doorZ - 0.55) add('crate', shelfX, crateZ, 0.4, 0.4, 0.4);
+        }
+        if (benchPlanned) add('bench', shelfX, inner.minZ + 0.65, 0.36, 1.2, 0.44);
+      }
+      if (wingSpec.rear.active) {
+        const inner = wingSpec.rear.inner;
+        const idD = inner.maxZ - inner.minZ;
+        const doorX = wingSpec.rear.door.along;
+        const tubX = -wingSpec.ow * 0.18;
+        if (variant === 'bathhouse' && idD >= 0.95 && wingSpec.ow >= 3.0
+          && tubX + 0.85 < doorX - 0.5) {
+          add('bathtub', tubX, inner.minZ + 0.4, 1.7, 0.75, 0.62, 'stone');
+        } else {
+          const shelfW = Math.min(1.5, wingSpec.ow * 0.46);
+          const shelfCX = -wingSpec.ow * 0.17;
+          const shelfRight = shelfCX + shelfW / 2;
+          if (shelfRight < doorX - 0.55 && idD >= 0.9) {
+            const kind = (variant === 'workshop' || variant === 'factory') ? 'workbench' : 'shelf';
+            add(kind, shelfCX, inner.minZ + 0.16, shelfW, 0.28, kind === 'shelf' ? 1.35 : 0.76);
+            if (shelfRight + 0.53 < doorX - 0.5) {
+              add('crate', shelfRight + 0.32, inner.minZ + 0.22, 0.42, 0.42, 0.42);
+            }
+          }
+        }
+      }
+    }
     if (variant === 'inn') {
       add('bed', leftX, -courtD * 0.30, Math.min(0.82, courtW * 0.28), courtD * 0.36, 0.68, 'fabric');
       add('counter', rightX, -courtD * 0.30, Math.min(0.90, courtW * 0.30), backD, 0.76);
@@ -2539,6 +2959,18 @@ export function isBuildingBlocked(building, x, z, y = 0) {
         && Math.abs(point.z - partition.z) <= partition.thickness / 2 + 0.05) return true;
     }
   }
+  // Closable rear service doors leave their opening open in the static
+  // rects, so a shut service panel adds its doorway rectangle on the fly.
+  if (!building.gtaInterior && building.variant !== 'lighthouse') {
+    const service = getServiceDoorSpec(building);
+    if (service) {
+      const skey = serviceDoorKeyFor(building);
+      if (skey && isDoorClosedForCollision(skey)
+        && relativeY > -1 && relativeY < INTERIOR_FLOOR_HEIGHT + service.height + 0.15
+        && Math.abs(point.x - service.x) <= service.width / 2 + 0.03
+        && Math.abs(point.z - service.z) <= wallThickness(building) / 2 + 0.05) return true;
+    }
+  }
   if (building.gtaInterior) {
     // The separate interior room lives at its own anchor far below the
     // facade; only test it when the player is actually down there (the
@@ -2571,6 +3003,13 @@ export function getBuildingFloor(building, x, z, eyeY = null) {
     const annex = getAnnexSpec(building);
     if (annex && point.x >= annex.inner.minX - 0.05 && point.x <= annex.inner.maxX + 0.05
       && point.z >= annex.inner.minZ - 0.05 && point.z <= annex.inner.maxZ + 0.05) {
+      base = building.position.y + INTERIOR_FLOOR_HEIGHT;
+    }
+  }
+  if (base === null) {
+    const bay = getBaySpec(building);
+    if (bay && point.x >= bay.inner.minX - 0.05 && point.x <= bay.inner.maxX + 0.05
+      && point.z >= bay.inner.minZ - 0.05 && point.z <= bay.inner.maxZ + 0.05) {
       base = building.position.y + INTERIOR_FLOOR_HEIGHT;
     }
   }
@@ -3798,6 +4237,44 @@ export function addBuildingInterior(kit, group, building, materials, options = {
   });
   const isGtaDoorSide = Boolean(building.facadeId || building.gtaInterior);
   registerDoorPivot(doorKeyFor(building), doorPivot, doorAngle, !isGtaDoorSide);
+  // Rear service door panel (walk-in buildings): hinges on the back wall
+  // and registers independently (#service), resting swung into the rear
+  // room. The mirror swing sign sends the panel toward +z (room side).
+  const serviceDoor = getServiceDoorSpec(building);
+  const serviceKey = serviceDoor ? serviceDoorKeyFor(building) : null;
+  if (serviceDoor && serviceKey) {
+    const servicePanelW = serviceDoor.width * 0.94;
+    const servicePanelH = Math.max(0.4, serviceDoor.height - 0.06);
+    const servicePivot = new THREE.Group();
+    servicePivot.name = `${id}-service-door-pivot`;
+    servicePivot.position.set(
+      serviceDoor.x - serviceDoor.width / 2 + 0.04,
+      INTERIOR_FLOOR_HEIGHT + 0.03,
+      serviceDoor.z,
+    );
+    group.add(servicePivot);
+    const servicePlaced = kit.asset?.(servicePivot, 'door', {
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [servicePanelW, servicePanelH / 2, 1],
+      name: `${id}-service-door-asset`,
+      detail: 'base',
+      part: 'door',
+    });
+    if (!servicePlaced) {
+      addBox(kit, servicePivot, materials.door || wood, [servicePanelW, servicePanelH, 0.06],
+        [servicePanelW / 2, servicePanelH / 2, 0], `${id}-service-door`, 'base', 'door');
+      addBox(kit, servicePivot, materials.metal || trim, [0.05, 0.05, 0.09],
+        [servicePanelW * 0.78, Math.min(1.0, servicePanelH * 0.52), 0.07], `${id}-service-door-handle`, 'high', 'door-trim');
+    }
+    servicePivot.traverse((object) => {
+      if (object.isMesh) {
+        object.receiveShadow = true;
+        object.castShadow = false;
+      }
+    });
+    registerDoorPivot(serviceKey, servicePivot, -Math.PI * 0.46, true);
+  }
   if (options.entranceSteps !== false && building.variant !== 'lighthouse' && building.variant !== 'boathouse') {
     for (let step = 0; step < 3; step += 1) {
       const stepHeight = 0.08 * (step + 1);
@@ -3888,6 +4365,14 @@ export function addBuildingInterior(kit, group, building, materials, options = {
     kit.cylinder(group, (building.variant === 'factory' || building.variant === 'workshop') ? (materials.metal || trim) : trim, [0.20, 0.12], 0.16, 12,
       [annexCX, lampY + 0.12, annexCZ], `${id}-annex-lamp-shade`, 'high', 'lamp-fixture');
     kit.sphere(group, materials.light || trim, 0.10, [annexCX, lampY, annexCZ], `${id}-annex-lamp`, 'high', 'lamp', [1, 1, 1]);
+  }
+
+  const baySpec = getBaySpec(building);
+  if (baySpec && !courtyard && !lighthouse) {
+    const bayFloorD = Math.max(0.2, baySpec.inner.maxZ - baySpec.inner.minZ + 0.3);
+    addBox(kit, group, floorMaterial, [baySpec.bayW - baySpec.thickness * 2, 0.08, bayFloorD],
+      [baySpec.cx, INTERIOR_FLOOR_HEIGHT + 0.04, (baySpec.inner.minZ - 0.3 + baySpec.inner.maxZ) / 2],
+      `${id}-bay-floor`, 'base', 'interior-floor');
   }
 
   const partition = getPartitionSpec(building);

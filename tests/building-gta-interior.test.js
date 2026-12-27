@@ -14,7 +14,10 @@ import {
   getDoorSpec,
   getEmbeddedInteriorLightSpecs,
   getGtaInteriorBounds,
+  getBaySpec,
   getCourtyardGallerySpec,
+  getCourtyardWingSpec,
+  getServiceDoorSpec,
   getFurnitureSpecs,
   getInteriorFloorSurfaceAt,
   getLighthouseStairSpec,
@@ -427,4 +430,21 @@ test('shallow tall facades cap interior levels to what the stair fits', () => {
     assert.ok(spec.flights[spec.flights.length - 1].slabEdgeZ > -p.depth / 2 + 2.2 - 0.01,
       'top slab keeps a usable back room');
   }
+});
+
+test('GTA pseudo rooms get an enterable bay; facades and pseudo rooms get no service door', () => {
+  const facade = makeFacade({
+    id: 'gta-bay', variant: 'house', width: 5.5, depth: 4.6, floors: 2, height: 6.4, doorOffset: 0.6,
+    massing: { kind: 'bay-front', side: -1, extension: 0.95 },
+  });
+  assignGtaInteriors([facade], { x: 0, y: 0, z: 0 });
+  assert.equal(getBaySpec(facade), null, 'facade keeps the solid street bay');
+  const pseudo = facade.gtaInterior;
+  const bay = getBaySpec(pseudo);
+  assert.ok(bay, 'pseudo room gets the enterable bay alcove');
+  const eye = pseudo.position.y + INTERIOR_FLOOR_HEIGHT + 1.4;
+  const stand = localToWorld(pseudo, bay.cx, bay.inner.minZ + 0.3);
+  assert.equal(isBuildingBlocked(pseudo, stand.x, stand.z, eye), false, 'pseudo bay standing room open');
+  assert.equal(getServiceDoorSpec(pseudo), null, 'pseudo rooms get no service door');
+  assert.equal(getServiceDoorSpec(facade), null, 'facades get no service door');
 });
