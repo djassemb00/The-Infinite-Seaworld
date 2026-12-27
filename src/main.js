@@ -33,6 +33,7 @@ import {
   getGtaInteriorBounds,
   getGtaRoomLampSpecs,
   getGtaTransition,
+  getBalconySpec,
   getInteriorStairSpec,
   getLampStatesSnapshot,
   getPartitionSpec,
@@ -774,6 +775,10 @@ function computePlacementCandidate() {
   const floors = [...new Set(getFurnitureSpecs(host).map((s) => s.baseY ?? 0))].sort((a, b) => a - b);
   if (host.floors >= 2 && !floors.some((fy) => fy > 0.1) && getInteriorStairSpec(host)) {
     floors.push(INTERIOR_STAIR_RISE);
+  }
+  const balconySpec = getBalconySpec(host);
+  if (balconySpec && !floors.some((fy) => Math.abs(fy - balconySpec.y) < 0.3)) {
+    floors.push(balconySpec.y);
   }
   let baseY = floors[0] ?? 0;
   let bestDiff = Infinity;

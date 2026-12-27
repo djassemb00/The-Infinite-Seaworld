@@ -2369,22 +2369,53 @@ export function validatePlayerFurniturePlacement(host, spec) {
   const partition = getPartitionSpec(host);
   const halfW = (partition ? partition.innerW : Math.max(0.4, host.width - 0.5)) / 2;
   const halfD = (partition ? partition.innerD : Math.max(0.4, host.depth - 0.5)) / 2;
-  let zone = Math.abs(spec.x) + spec.w / 2 <= halfW + 0.02 && Math.abs(spec.z) + spec.d / 2 <= halfD + 0.02;
+  const inside = (b) => b
+    && spec.x - spec.w / 2 >= b.minX - 0.02 && spec.x + spec.w / 2 <= b.maxX + 0.02
+    && spec.z - spec.d / 2 >= b.minZ - 0.02 && spec.z + spec.d / 2 <= b.maxZ + 0.02;
+  // Every standable plate is a zone: main room, annex wing, bay alcove,
+  // courtyard wings, gallery strip, penthouse floor, balcony slab.
+  const mainZone = { minX: -halfW, maxX: halfW, minZ: -halfD, maxZ: halfD };
+  const annexSpec = getAnnexSpec(host);
+  const baySpec = getBaySpec(host);
+  const wingSpec = getCourtyardWingSpec(host);
+  const gallery = getCourtyardGallerySpec(host);
+  const galleryZone = gallery
+    ? { minX: -gallery.ow / 2, maxX: gallery.ow / 2, minZ: gallery.stripMinZ, maxZ: gallery.stripMaxZ }
+    : null;
+  const balcony = getBalconySpec(host);
+  const balconyZone = balcony
+    ? {
+      minX: balcony.x - balcony.width / 2, maxX: balcony.x + balcony.width / 2,
+      minZ: host.depth / 2 - 0.05, maxZ: host.depth / 2 + balcony.depth,
+    }
+    : null;
   const penthouse = getPenthouseSpec(host);
-  if (!zone) {
-    const annex = getAnnexSpec(host);
-    const bay = getBaySpec(host);
-    const bounds = annex?.inner || annex?.bounds || bay?.inner || bay?.bounds || penthouse?.inner;
-    if (bounds) {
-      zone = spec.x - spec.w / 2 >= bounds.minX - 0.02 && spec.x + spec.w / 2 <= bounds.maxX + 0.02
-        && spec.z - spec.d / 2 >= bounds.minZ - 0.02 && spec.z + spec.d / 2 <= bounds.maxZ + 0.02;
+  const zones = [mainZone, annexSpec?.inner || annexSpec?.bounds, baySpec?.inner || baySpec?.bounds];
+  if (wingSpec) {
+    for (const side of ['left', 'right', 'rear']) {
+      if (wingSpec[side]?.active) zones.push(wingSpec[side].inner);
     }
   }
+  if (galleryZone) zones.push(galleryZone);
+  if (balconyZone) zones.push(balconyZone);
+  if (penthouse) zones.push(penthouse.inner);
+  let zone = zones.some(inside);
+  // Level-matched plates: at penthouse/gallery heights the piece must sit
+  // on that plate itself, not float inside the main plan rect. The
+  // balcony slab (outside the main rect) instead rejects wrong heights.
+  if (penthouse && Math.abs(baseY - penthouse.floorY) < 0.45) {
+    zone = inside(penthouse.inner);
+  } else if (gallery
+    && (Math.abs(baseY - gallery.galleryY) < 0.45
+      || Math.abs(baseY - (gallery.galleryY - INTERIOR_FLOOR_HEIGHT)) < 0.45)) {
+    zone = inside(galleryZone);
+  } else if (balcony && inside(balconyZone) && Math.abs(baseY - balcony.y) >= 0.6) {
+    zone = false;
+  }
   if (!zone) return reject('bounds');
-  // The penthouse stairwell stays clear at flight/penthouse levels.
+  // The penthouse stairwell stays clear through the whole flight band.
   if (penthouse
-    && (Math.abs(baseY - penthouse.floorY) < 0.6
-      || Math.abs(baseY - (penthouse.floorY - INTERIOR_FLOOR_HEIGHT)) < 0.6)
+    && baseY >= penthouse.lowerY - 0.6 && baseY <= penthouse.floorY + 0.6
     && spec.x + spec.w / 2 > penthouse.stripMinX && spec.x - spec.w / 2 < penthouse.stripMaxX
     && spec.z + spec.d / 2 > penthouse.zTop && spec.z - spec.d / 2 < penthouse.zBottom) {
     return reject('penthouse');
@@ -2423,13 +2454,34 @@ export function validatePlayerFurniturePlacement(host, spec) {
         return reject('service');
       }
     }
-    const gallery = getCourtyardGallerySpec(host);
     if (gallery) {
       const cz = (gallery.stripMinZ + gallery.stairFrontZ) / 2;
       const cd = gallery.stairFrontZ - gallery.stripMinZ;
       const cx = (gallery.stairMinX + gallery.stairMaxX) / 2;
       const cw = gallery.stairMaxX - gallery.stairMinX;
       if (playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, cx, cz, cw, cd)) return reject('stair');
+    }
+  }
+  // Gallery flight stays clear at every level it passes through.
+  if (gallery && baseY > 0.1 && baseY < gallery.galleryY + 0.6) {
+    const cz = (gallery.stripMinZ + gallery.stairFrontZ) / 2;
+    const cd = gallery.stairFrontZ - gallery.stripMinZ;
+    const cx = (gallery.stairMinX + gallery.stairMaxX) / 2;
+    const cw = gallery.stairMaxX - gallery.stairMinX;
+    if (playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, cx, cz, cw, cd)) return reject('stair');
+  }
+  // Balcony door lanes stay clear on both sides of the front wall.
+  if (balcony) {
+    const doorWindow = getWindowSpecs(host).find((s) => s.balconyDoor);
+    if (doorWindow && Math.abs(baseY - doorWindow.minY) < 0.6
+      && playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, balcony.x, host.depth / 2 - 0.55, 1.05, 1.1)) {
+      return reject('balcony');
+    }
+    // Narrow lane: the slab is only ~0.72 m deep, so the clear path is
+    // just the doorway frontage — a chair can still fit beside it.
+    if (Math.abs(baseY - balcony.y) < 0.6
+      && playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, balcony.x, host.depth / 2 + 0.3, 0.7, 0.6)) {
+      return reject('balcony');
     }
   }
   if (isSolidFurniture(spec)) {

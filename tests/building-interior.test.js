@@ -15,6 +15,7 @@ import {
   getBaySpec,
   getBuildingFloor,
   getChimneySpec,
+  getCourtyardGallerySpec,
   getCourtyardWingSpec,
   getDoorSpec,
   getFurnitureSpecs,
@@ -813,4 +814,60 @@ test('facade alignment: pseudo windows map proportionally; chimney sits over the
   assert.equal(embeddedChimney.x, embeddedFp.x, 'embedded chimney x = fireplace x');
   const workshop = makeBuilding({ ...embedded, id: 'test-align-workshop', variant: 'workshop' });
   assert.equal(getChimneySpec(workshop), null, 'workshops vent industrially, no hearth chimney');
+});
+
+test('placement zones: penthouse plate, balcony slab, courtyard wings and gallery', () => {
+  const place = (kind, x, z, baseY) => makePlayerFurnitureSpec(kind, x, z, 0, baseY);
+  const ok = (host, spec) => validatePlayerFurniturePlacement(host, spec).ok;
+
+  // Penthouse floor is its own plate: furniture at roof level must sit
+  // inside the penthouse inner, and the flight strip stays clear.
+  const pentHouse = makeBuilding({
+    id: 'test-place-penthouse', type: 'rect', variant: 'house',
+    position: { x: 0, y: 0, z: 0 }, rotation: 0,
+    width: 9, depth: 10, height: 3.2, floors: 1, gtaInterior: null,
+    massing: { kind: 'penthouse', side: 1 },
+  });
+  const pent = getPenthouseSpec(pentHouse);
+  assert.ok(pent, 'penthouse spec exists');
+  const innerCx = (pent.inner.minX + pent.inner.maxX) / 2;
+  assert.equal(ok(pentHouse, place('chair', Math.min(innerCx, pent.stripMinX - 0.6), (pent.inner.minZ + pent.inner.maxZ) / 2, pent.floorY)), true, 'chair on the penthouse floor');
+  assert.equal(ok(pentHouse, place('chair', 0, 2, pent.floorY)), false, 'no floating furniture over the main room at roof level');
+  assert.equal(ok(pentHouse, place('chair', (pent.stripMinX + pent.stripMaxX) / 2, (pent.zTop + pent.zBottom) / 2, pent.floorY)), false, 'flight strip stays clear');
+  assert.equal(ok(pentHouse, place('chair', (pent.stripMinX + pent.stripMaxX) / 2, pent.zBottom - 0.3, 0)), false, 'flight foot stays clear on the ground floor');
+
+  // Balcony slab is a placement plate beside the door lane; the lane and
+  // the inside doorway stay clear, ordinary upper rooms unaffected.
+  const balBase = {
+    type: 'rect', variant: 'house', position: { x: 0, y: 10, z: 0 }, rotation: 0,
+    width: 7, depth: 9, height: 6.4, floors: 2, roofStyle: 'gable',
+    doorOffset: 0.5, wallTone: 0, gtaInterior: null,
+  };
+  let balHouse = null;
+  let balSpec = null;
+  for (let i = 0; i < 40 && !balSpec; i++) {
+    balHouse = makeBuilding({ ...balBase, id: `test-place-balcony-${i}` });
+    balSpec = getBalconySpec(balHouse);
+  }
+  assert.ok(balSpec, 'a balcony plot exists among the hashed ids');
+  const slabZ = balHouse.depth / 2 + balSpec.depth / 2;
+  assert.equal(ok(balHouse, place('chair', balSpec.x + balSpec.width / 2 - 0.3, slabZ, balSpec.y)), true, 'chair fits beside the lane on the slab');
+  assert.equal(ok(balHouse, place('chair', balSpec.x, slabZ, balSpec.y)), false, 'door lane on the slab stays clear');
+  assert.equal(ok(balHouse, place('chair', balSpec.x, balHouse.depth / 2 - 0.55, 2.8)), false, 'inside doorway stays clear');
+  assert.equal(ok(balHouse, place('chair', -2.2, 0, 2.8)), true, 'upper room placement unaffected');
+
+  // Courtyard wings and the rear gallery are their own plates.
+  const court = makeBuilding({
+    id: 'test-place-court', type: 'courtyard', variant: 'house',
+    position: { x: 0, y: 0, z: 0 }, rotation: 0,
+    width: 11, depth: 10, height: 4.4, floors: 1, gtaInterior: null,
+  });
+  const wing = getCourtyardWingSpec(court);
+  assert.ok(wing?.left.active, 'left wing active');
+  const wi = wing.left.inner;
+  assert.equal(ok(court, place('chair', (wi.minX + wi.maxX) / 2, 0, 0)), true, 'chair inside the wing');
+  const gallery = getCourtyardGallerySpec(court);
+  assert.ok(gallery, 'gallery spec exists');
+  assert.equal(ok(court, place('chair', 1.5, gallery.stripCenterZ, gallery.galleryY)), true, 'chair on the gallery strip');
+  assert.equal(ok(court, place('chair', 0, 0, gallery.galleryY)), false, 'no floating furniture over the court at gallery level');
 });
