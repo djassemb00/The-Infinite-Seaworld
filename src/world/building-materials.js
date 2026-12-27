@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hashUnit } from './random.js';
 
 /**
  * Shared physically based building palette.
@@ -74,10 +75,26 @@ export function createBuildingMaterialPalette(textureLibrary = null, {
     brightness: stonePhoto ? 2.4 : 1,
     side: THREE.DoubleSide,
   }, 'roof');
+  // Alternate flat-roof tone (pale limewashed slab) so neighbouring flat
+  // roofs do not all share one cast. Chosen per building in
+  // resolveBuildingPalette; shared instance, no clones.
+  const flatRoofAlt = textured('stone', {
+    color: stonePhoto ? 0xe2dbc9 : 0xcabfae,
+    roughness: 1,
+    brightness: stonePhoto ? 2.5 : 1,
+    side: THREE.DoubleSide,
+  }, 'roof');
   const tileRoof = textured('roofTile', {
     color: roofPhoto ? 0xd8c2ae : 0xb9a18e,
     roughness: 0.92,
     brightness: roofPhoto ? 1.25 : 1,
+    side: THREE.DoubleSide,
+  }, 'roof');
+  // Warmer terracotta alternate for the clay tile tone.
+  const tileRoofAlt = textured('roofTile', {
+    color: roofPhoto ? 0xdcb49a : 0xc08a68,
+    roughness: 0.94,
+    brightness: roofPhoto ? 1.3 : 1,
     side: THREE.DoubleSide,
   }, 'roof');
   const cityRoof = textured('roofTile', {
@@ -183,7 +200,7 @@ export function createBuildingMaterialPalette(textureLibrary = null, {
   const materials = {
     walls: wallVariants.plaster,
     wallVariants,
-    roofVariants: { flat: flatRoof, tile: tileRoof, stone: stoneRoof },
+    roofVariants: { flat: flatRoof, flatAlt: flatRoofAlt, tile: tileRoof, tileAlt: tileRoofAlt, stone: stoneRoof },
     domeVariants: { ceramic: ceramicDome, stone: stoneDome },
     foundation,
     plinth,
@@ -232,6 +249,9 @@ export function createBuildingMaterialPalette(textureLibrary = null, {
     alleyRoad,
     plaza,
     stone,
+    // Stone coursing used as the trim hierarchy level on masonry and
+    // landmark buildings (cornices, plinths, caps read as dressed stone).
+    trimStone: stone,
     interiorFloor: textured('wood', {
       ...woodOptions,
       color: woodPhoto ? 0xd8c7b4 : 0x9a6f48,
@@ -264,4 +284,79 @@ export function createBuildingMaterialPalette(textureLibrary = null, {
     cityRoof,
   };
   return materials;
+}
+
+/**
+ * Hierarchical per-building palette shared by both settlement renderers.
+ *
+ * Hierarchy, from the ground up: stone foundation or plaster plinth ->
+ * plaster/masonry wall tone (with the next tone reserved for annex and
+ * penthouse sub-volumes) -> trim coursing (pale plaster, or dressed stone
+ * on masonry/landmark buildings) -> roof tone (flat/tile alternate casts
+ * rolled per building) -> dome and shutters. Every entry is a shared
+ * palette instance; nothing is cloned per building.
+ *
+ * `hints` carries the environment the caller sampled: `biome` and `slope`
+ * (Settlements passes exact terrain data; the streamed field estimates
+ * slope from its height sampler) and the settlement `style` when the
+ * building object itself does not carry one.
+ */
+export function resolveBuildingPalette(materials, building, hints = {}) {
+  const biome = hints.biome;
+  const slope = Number.isFinite(hints.slope) ? hints.slope : 0;
+  const style = building?.style || hints.style;
+  const island = style === 'island';
+  // Island villages use light lime plaster and clay roofs; exposed mountain
+  // stone is reserved for genuinely steep sites and foundation details.
+  const stoneEnvironment = biome === 'mountain'
+    || slope > 0.45
+    || (biome === 'dryland' && slope > 0.20);
+  const useMasonry = island
+    ? stoneEnvironment
+    : building?.type === 'tower' || style === 'stone' || stoneEnvironment;
+  const wallKind = useMasonry ? 'masonry' : 'plaster';
+  const variants = materials?.wallVariants?.[wallKind] || materials?.walls || [];
+  const toneCount = Math.max(1, variants.length);
+  const seed = building?.id || 'building';
+  const tone = Number.isFinite(building?.wallTone)
+    ? Math.abs(Math.floor(building.wallTone)) % toneCount
+    : Math.floor(hashUnit(seed, 'mat-tone-v1') * toneCount);
+  const domeKind = biome === 'mountain' ? 'stone' : 'ceramic';
+  const roofStyle = building?.roofStyle || (building?.type === 'dome' ? 'dome' : 'flat');
+  const roofVariants = materials?.roofVariants || {};
+  const altRoof = hashUnit(seed, 'mat-roof-v1') < 0.4;
+  let roof;
+  if (roofStyle === 'hip' || roofStyle === 'gable' || (island && roofStyle === 'dome')) {
+    roof = (altRoof && roofVariants.tileAlt) || roofVariants.tile || materials?.roof;
+  } else if (roofStyle === 'dome') {
+    roof = materials?.domeVariants?.[domeKind] || materials?.dome;
+  } else if (useMasonry) {
+    roof = roofVariants.stone || materials?.roof;
+  } else {
+    roof = (altRoof && roofVariants.flatAlt) || roofVariants.flat || materials?.roof;
+  }
+  const stoneTrim = useMasonry
+    || building?.type === 'tower'
+    || building?.variant === 'castle'
+    || building?.variant === 'lighthouse';
+  return {
+    wallKind,
+    wall: variants[tone] || variants[0],
+    // Next tone in the same family dresses annex/penthouse sub-volumes so
+    // added massing reads as a second, slightly weathered layer.
+    wallSecondary: variants[(tone + 1) % toneCount] || variants[tone],
+    roof,
+    roofStyle,
+    foundation: materials?.foundation,
+    plinth: stoneTrim && materials?.stone ? materials.stone : (materials?.plinth || materials?.foundation),
+    trim: stoneTrim
+      ? (materials?.trimStone || materials?.stone || materials?.trim)
+      : (materials?.trim || materials?.plinth || materials?.foundation),
+    door: materials?.door,
+    window: materials?.window,
+    shutter: hashUnit(seed, 'mat-shutter-v1') < 0.35 && materials?.shutterPainted
+      ? materials.shutterPainted
+      : materials?.shutter,
+    dome: materials?.domeVariants?.[domeKind] || materials?.dome,
+  };
 }

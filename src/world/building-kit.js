@@ -811,6 +811,9 @@ export class BuildingPartKit {
     const H = building.height;
     const roofStyle = materials.roofStyle || building.roofStyle || 'flat';
     const wallMat = materials.wall || materials.walls?.[0] || materials.plinth || materials.foundation;
+    // Annex/bay/turret/penthouse sub-volumes wear the next wall tone so
+    // added massing reads as a second layer over the main volume.
+    const secondaryMat = materials.wallSecondary || wallMat;
     const trimMat = materials.trim || materials.plinth || materials.foundation;
     const roofMat = materials.roof || materials.roofVariants?.tile || materials.door;
     const windowMat = materials.window;
@@ -871,7 +874,7 @@ export class BuildingPartKit {
       }
     };
     const wingWalls = (cx, cz, w, d, h) => {
-      box(wallMat, [w, h + 0.4, d], [cx, (h - 0.4) / 2, cz], 'wing');
+      box(secondaryMat, [w, h + 0.4, d], [cx, (h - 0.4) / 2, cz], 'wing');
       box(trimMat, [w + 0.1, 0.34, d + 0.1], [cx, 0.02, cz], 'wing-plinth');
     };
 
@@ -884,7 +887,7 @@ export class BuildingPartKit {
       const spec = getAnnexSpec(building);
       if (!spec) return;
       for (const wall of getAnnexWallRects(building)) {
-        box(wallMat, [wall.w, wall.maxY - wall.minY, wall.d],
+        box(secondaryMat, [wall.w, wall.maxY - wall.minY, wall.d],
           [wall.x, (wall.minY + wall.maxY) / 2, wall.z], 'wing-wall');
       }
       box(trimMat, [spec.w + 0.1, 0.34, spec.d + 0.1], [spec.cx, 0.02, spec.cz], 'wing-plinth');
@@ -907,7 +910,7 @@ export class BuildingPartKit {
         // (the interior pass floors it and adds the window seat); the
         // wide opening in the main front wall connects it to the room.
         for (const wall of baySpec.walls) {
-          box(wallMat, [wall.w, wall.maxY - wall.minY, wall.d],
+          box(secondaryMat, [wall.w, wall.maxY - wall.minY, wall.d],
             [wall.x, (wall.minY + wall.maxY) / 2, wall.z], 'bay-wall');
         }
         box(trimMat, [baySpec.bayW + 0.1, 0.34, baySpec.bayD + 0.1],
@@ -936,8 +939,8 @@ export class BuildingPartKit {
       for (const side of massing.corners || []) {
         const cx = side * (W / 2 - tr * 0.38);
         const cz = D / 2 - tr * 0.38;
-        cyl(wallMat, [tr, tr * 1.08], H + 0.5, 14, [cx, (H + 0.5) / 2 - 0.3, cz], 'turret');
-        cyl(wallMat, [tr * 0.8, tr * 0.86], 1.1, 14, [cx, H + 0.55, cz], 'turret-top');
+        cyl(secondaryMat, [tr, tr * 1.08], H + 0.5, 14, [cx, (H + 0.5) / 2 - 0.3, cz], 'turret');
+        cyl(secondaryMat, [tr * 0.8, tr * 0.86], 1.1, 14, [cx, H + 0.55, cz], 'turret-top');
         cyl(roofMat, [0.04, tr * 1.02], tr * 1.25, 12, [cx, H + 1.1 + tr * 0.625, cz], 'turret-cap');
         addWindow([0.18, 0.5, 0.05], [cx, H + 0.55, cz + tr * 0.8 + 0.02]);
       }
@@ -957,7 +960,7 @@ export class BuildingPartKit {
         // Enterable penthouse: shell walls + glass from the shared spec;
         // the interior pass adds the flight, floor and ceiling hatch.
         for (const wall of penthouseSpec.walls) {
-          box(wallMat, [wall.w, wall.maxY - wall.minY, wall.d],
+          box(secondaryMat, [wall.w, wall.maxY - wall.minY, wall.d],
             [wall.x, (wall.minY + wall.maxY) / 2, wall.z], 'penthouse-wall');
         }
         box(trimMat, [pw + 0.24, 0.1, pd + 0.24], [cx, topY + 0.05, cz], 'penthouse-roof');
@@ -966,7 +969,7 @@ export class BuildingPartKit {
         }
         return;
       }
-      box(wallMat, [pw, topY - baseY + 0.4, pd], [cx, (topY + baseY - 0.4) / 2, cz], 'penthouse');
+      box(secondaryMat, [pw, topY - baseY + 0.4, pd], [cx, (topY + baseY - 0.4) / 2, cz], 'penthouse');
       box(trimMat, [pw + 0.24, 0.1, pd + 0.24], [cx, topY + 0.05, cz], 'penthouse-roof');
       if (doorMat) {
         this.box(group, doorMat, [0.5, ph * 0.62, 0.06],

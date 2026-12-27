@@ -11,7 +11,7 @@ import {
 } from './building-geometry.js';
 import { sampleHeight, sampleTerrain } from './terrain.js';
 import { createBuildingTextureLibrary, disposeBuildingTextureLibrary } from './textures.js';
-import { createBuildingMaterialPalette } from './building-materials.js';
+import { createBuildingMaterialPalette, resolveBuildingPalette } from './building-materials.js';
 import { BuildingPartKit } from './building-kit.js';
 import { updateBuildingDetailVisibility } from './building-lod.js';
 import {
@@ -404,41 +404,11 @@ function disposeGroup(group, materials) {
 
 function selectBuildingMaterials(materials, building, worldSeed) {
   const terrain = sampleTerrain(building.position.x, building.position.z, worldSeed);
-  const island = building.style === 'island';
-  // Island villages use light lime plaster and clay roofs; exposed mountain
-  // stone is reserved for genuinely steep sites and foundation details.
-  const stoneEnvironment = terrain.biome === 'mountain'
-    || terrain.slope > 0.45
-    || (terrain.biome === 'dryland' && terrain.slope > 0.20);
-  const useMasonry = island
-    ? stoneEnvironment
-    : building.type === 'tower' || building.style === 'stone' || stoneEnvironment;
-  const wallKind = useMasonry ? 'masonry' : 'plaster';
-  const variants = materials.wallVariants[wallKind];
-  const tone = Number.isFinite(building.wallTone)
-    ? Math.abs(Math.floor(building.wallTone)) % variants.length
-    : 0;
-  const domeKind = terrain.biome === 'mountain' ? 'stone' : 'ceramic';
-  const roofStyle = building.roofStyle || (building.type === 'dome' ? 'dome' : 'flat');
-  const roof = roofStyle === 'hip' || roofStyle === 'gable' || (island && roofStyle === 'dome')
-    ? materials.roofVariants.tile
-    : roofStyle === 'dome'
-      ? materials.domeVariants[domeKind]
-      : useMasonry
-        ? materials.roofVariants.stone
-        : materials.roofVariants.flat;
-
-  return {
-    wall: variants[tone],
-    roof,
-    roofStyle,
-    foundation: materials.foundation,
-    plinth: materials.plinth,
-    door: materials.door,
-    window: materials.window,
-    shutter: materials.shutter,
-    dome: materials.domeVariants[domeKind],
-  };
+  return resolveBuildingPalette(materials, building, {
+    biome: terrain.biome,
+    slope: terrain.slope,
+    style: building.style,
+  });
 }
 
 /** Visual adapter for the generator-neutral vertical-slice blueprints. */

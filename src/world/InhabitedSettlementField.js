@@ -41,7 +41,7 @@ import {
 } from './building-geometry.js';
 import { clampToWorld } from './terrain.js';
 import { createBuildingTextureLibrary, disposeBuildingTextureLibrary } from './textures.js';
-import { createBuildingMaterialPalette } from './building-materials.js';
+import { createBuildingMaterialPalette, resolveBuildingPalette } from './building-materials.js';
 
 const DEFAULT_RENDER_RADIUS = 8_000;
 
@@ -233,13 +233,26 @@ function createPlazaGeometry(plaza, heightSampler, origin = { x: 0, y: 0, z: 0 }
 }
 
 function addBuilding(buckets, building, heightSampler, city, origin, materials, buildingKit, bucketMap, interiorLights, embeddedLights) {
-  const wallBucketSet = city ? buckets.cityWalls : buckets.villageWalls;
+  // Shared hierarchical palette: estimate slope from the height sampler
+  // (the streamed field has no biome sampler) and resolve the same way
+  // the spawn renderer does, so a building reads identically in both.
+  const probe = building.position;
+  const probeStep = 2;
+  const slope = Math.hypot(
+    heightSampler(probe.x + probeStep, probe.z) - heightSampler(probe.x - probeStep, probe.z),
+    heightSampler(probe.x, probe.z + probeStep) - heightSampler(probe.x, probe.z - probeStep),
+  ) / (2 * probeStep);
+  const palette = resolveBuildingPalette(materials, building, {
+    style: city ? 'city' : 'island',
+    slope,
+    biome: slope > 0.9 ? 'mountain' : undefined,
+  });
+  const wallBucketSet = palette.wallKind === 'masonry' ? buckets.cityWalls : buckets.villageWalls;
   const wallTone = Number.isFinite(building.wallTone)
     ? Math.abs(Math.floor(building.wallTone)) % Math.max(1, wallBucketSet?.length || 1)
     : 0;
   const wall = wallBucketSet?.[wallTone] || (city ? buckets.cityWall : buckets.villageWall);
-  const wallMaterial = materials.wallVariants?.[city ? 'masonry' : 'plaster']?.[wallTone]
-    || (city ? materials.cityWall : materials.villageWall);
+  const wallMaterial = palette.wall || (city ? materials.cityWall : materials.villageWall);
   const roof = city ? buckets.cityRoof : buckets.villageRoof;
   const matrix = localMatrix([
     building.position.x - origin.x,
@@ -319,14 +332,9 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
   if (buildingKit) {
     const detailMaterials = {
       ...materials,
-      wall: city ? materials.cityWall : materials.villageWall,
-      roof: city ? materials.cityRoof : materials.villageRoof,
-      dome: materials.dome,
-      walls: [city ? materials.cityWall : materials.villageWall],
-      plinth: materials.plinth || materials.foundation,
-      roofStyle: building.variant === 'lighthouse'
-        ? 'flat'
-        : building.roofStyle || (building.type === 'dome' ? 'dome' : 'flat'),
+      ...palette,
+      walls: [palette.wall],
+      roofStyle: building.variant === 'lighthouse' ? 'flat' : palette.roofStyle,
       lotHeightSampler: heightSampler,
     };
     if (!building.gtaInterior) {
