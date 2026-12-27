@@ -5,6 +5,7 @@ import { PlayerController } from '../src/world/PlayerController.js';
 import { localToWorld } from '../src/world/building-geometry.js';
 import {
   INTERIOR_FLOOR_HEIGHT,
+  INTERIOR_PLAYER_HEIGHT,
   PLAYER_FURNITURE_CATALOG,
   addPlayerFurniture,
   createLighthouseWallGeometry,
@@ -22,6 +23,7 @@ import {
   getLampStatesSnapshot,
   getPartitionRects,
   getPartitionSpec,
+  getPenthouseSpec,
   getRoomDividerRects,
   getRoomDividerSpec,
   getPlayerFurnitureSnapshot,
@@ -577,4 +579,48 @@ test('stair spec caps levels to the room depth instead of vanishing', () => {
   assert.ok(spec.levels >= 2 && spec.levels < 4, 'capped below the facade count');
   const deep = makeBuilding({ ...tall, id: 'test-stair-deep', depth: 12 });
   assert.equal(getInteriorStairSpec(deep).levels, 4, 'deep rooms keep all four levels');
+});
+
+test('penthouse is reachable by its flight in a walk-in building', () => {
+  const house = makeBuilding({
+    id: 'test-penthouse-emb', type: 'rect', variant: 'house',
+    position: { x: 0, y: 0, z: 0 }, rotation: 0,
+    width: 9, depth: 10, height: 3.2, floors: 1, doorOffset: 0.4,
+    massing: { kind: 'penthouse', side: -1 },
+  });
+  const spec = getPenthouseSpec(house);
+  assert.ok(spec, 'penthouse spec exists when the flight fits');
+  const stripCx = (spec.stripMinX + spec.stripMaxX) / 2;
+  let surf = getBuildingFloor(house, stripCx, spec.zBottom + 0.45, spec.lowerY + INTERIOR_PLAYER_HEIGHT);
+  assert.ok(Math.abs(surf - spec.lowerY) < 0.05, 'flight foot starts at the lower floor');
+  let z = spec.zBottom + 0.45;
+  while (z > spec.zTop - 0.05) {
+    z -= 0.22;
+    const next = getBuildingFloor(house, stripCx, z, surf + INTERIOR_PLAYER_HEIGHT);
+    assert.ok(next !== null, `surface resolves mid-flight at z=${z.toFixed(2)}`);
+    assert.equal(
+      isBuildingBlocked(house, stripCx, z, next + INTERIOR_PLAYER_HEIGHT), false,
+      `flight path open at z=${z.toFixed(2)} (hatch cut)`,
+    );
+    surf = next;
+  }
+  assert.ok(Math.abs(surf - spec.floorY) < 0.05, 'climb arrives at the penthouse floor');
+  const furn = getFurnitureSpecs(house).filter((s) => Math.abs((s.baseY ?? 0) - spec.floorY) < 0.1);
+  assert.ok(furn.length >= 1, 'penthouse is furnished');
+  // Shallow penthouses keep the solid roof volume (flight cannot fit).
+  const shallow = makeBuilding({
+    id: 'test-penthouse-shallow', type: 'rect', variant: 'house',
+    position: { x: 0, y: 0, z: 0 }, rotation: 0,
+    width: 5, depth: 4.5, height: 3.2, floors: 1,
+    massing: { kind: 'penthouse', side: 1 },
+  });
+  assert.equal(getPenthouseSpec(shallow), null, 'flight that cannot fit falls back to solid');
+  // Embedded multi-story rooms have no stair to reach the penthouse.
+  const embeddedTall = makeBuilding({
+    id: 'test-penthouse-embedded-tall', type: 'rect', variant: 'house',
+    position: { x: 0, y: 0, z: 0 }, rotation: 0,
+    width: 9, depth: 10, height: 6.4, floors: 2,
+    massing: { kind: 'penthouse', side: 1 },
+  });
+  assert.equal(getPenthouseSpec(embeddedTall), null, 'no stair, no enterable penthouse');
 });

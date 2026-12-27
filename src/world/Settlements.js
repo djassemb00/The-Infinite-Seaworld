@@ -27,6 +27,7 @@ import {
   getCourtyardWallRects,
   getCourtyardWingSpec,
   getBaySpec,
+  getPenthouseSpec,
   getEmbeddedInteriorLightSpecs,
   getGtaRoomLampSpecs,
   lampKeyFor,
@@ -636,6 +637,11 @@ export class SettlementField {
       if (baySpec) {
         for (const rect of baySpec.walls) shellBox(rect, `${pseudo.id}-bay-wall`);
         for (const win of baySpec.windows) glassBox(win);
+      }
+      const penthouseSpec = getPenthouseSpec(pseudo);
+      if (penthouseSpec) {
+        for (const rect of penthouseSpec.walls) shellBox(rect, `${pseudo.id}-penthouse-wall`);
+        for (const win of penthouseSpec.windows) glassBox(win);
       }
       for (const spec of getWindowSpecs(pseudo)) glassBox(spec);
       addBuildingInterior(this.buildingKit, interiorGroup, pseudo, detailMaterials, { entranceSteps: false });

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { hash32, hashUnit } from './random.js';
 import { addBuildingInterior, getDoorSpec, INTERIOR_FLOOR_HEIGHT, maxStairFloorsForDepth } from './building-interior.js';
 import { isLargeBuilding, normalizeSizeClass } from './building-sizes.js';
@@ -326,6 +327,37 @@ function materialSet(materials, building) {
  * The streamed settlement renderer absorbs these same parts into its material
  * batches, so the spawn village and streamed islands use identical variants.
  */
+const signTextMaterialCache = new Map();
+
+/** Painted Arabic role signs: one cached canvas texture per word, drawn
+ * once and shared by every board of that role. Falls back to null (plain
+ * materials) outside a browser (tests/showcase generation). */
+function signTextMaterial(text) {
+  let material = signTextMaterialCache.get(text);
+  if (material) return material;
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 80;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#4b3520';
+  ctx.fillRect(0, 0, 256, 80);
+  ctx.strokeStyle = '#c9a45c';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(6, 6, 244, 68);
+  ctx.fillStyle = '#f3e2b8';
+  ctx.font = 'bold 38px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 44);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  material = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.85, metalness: 0 });
+  signTextMaterialCache.set(text, material);
+  return material;
+}
+
 export function addBuildingVariantDetails(kit, group, building, materials) {
   const variant = VARIANT_IDS.has(building.variant) ? building.variant : 'house';
   const palette = materialSet(materials, building);
@@ -402,7 +434,7 @@ export function addBuildingVariantDetails(kit, group, building, materials) {
     }
     const signY = Math.min(height - 0.22, awningY + 0.18);
     box(palette.wood, [0.92, 0.28, 0.09], [doorX, signY, frontZ + 0.04], 'shop-sign', 'base');
-    box(palette.shutter, [0.42, 0.16, 0.035], [doorX, signY, frontZ + 0.10], 'shop-sign-emblem');
+    box(signTextMaterial('دكان') || palette.shutter, [0.42, 0.16, 0.035], [doorX, signY, frontZ + 0.10], 'shop-sign-emblem');
     box(palette.wood, [0.38, 0.32, 0.32], [width * 0.32, 0.22, frontZ + 0.18], 'shop-crate');
     box(palette.wood, [0.30, 0.26, 0.30], [width * 0.32 - 0.42, 0.18, frontZ + 0.18], 'shop-crate-small');
   }
@@ -478,6 +510,10 @@ export function addBuildingVariantDetails(kit, group, building, materials) {
       cylinder(palette.trim, [0.10], 1.55, 10, [doorX + side * 0.78, 0.98, frontZ + 0.18], 'bath-column', 'base');
       box(palette.trim, [0.28, 0.12, 0.28], [doorX + side * 0.78, 1.78, frontZ + 0.18], 'bath-capital');
     }
+    const bathDoor = getDoorSpec(building);
+    const bathSignY = Math.min(height - 0.25, INTERIOR_FLOOR_HEIGHT + bathDoor.height + 0.28);
+    box(palette.wood, [0.86, 0.28, 0.08], [doorX, bathSignY, frontZ - 0.07], 'bath-sign', 'base');
+    box(signTextMaterial('حمّام') || palette.shutter, [0.6, 0.17, 0.035], [doorX, bathSignY, frontZ - 0.012], 'bath-sign-emblem');
     const basinX = width * 0.32;
     const basinZ = frontZ + 0.25;
     cylinder(palette.trim, [0.42, 0.46], 0.20, 16, [basinX, 0.18, basinZ], 'bath-basin', 'base');
@@ -596,6 +632,7 @@ export function addBuildingVariantDetails(kit, group, building, materials) {
     }
     const signY = Math.min(height - 0.24, awningY + 0.24);
     box(palette.wood, [1.0, 0.30, 0.09], [doorX, signY, frontZ + 0.05], 'tavern-sign', 'base');
+    box(signTextMaterial('حانة') || palette.shutter, [0.72, 0.18, 0.035], [doorX, signY, frontZ + 0.11], 'tavern-sign-emblem');
     sphere(palette.light, 0.12, [doorX - width * 0.28, signY - 0.36, frontZ + 0.16], 'tavern-lantern', 'high', [1, 1.25, 1]);
     for (const side of [-1, 1]) {
       const x = side * width * 0.34;
@@ -635,7 +672,7 @@ export function addBuildingVariantDetails(kit, group, building, materials) {
       sphere(palette.leaf, 0.24, [side * width * 0.38, 0.34, frontZ + 0.18], 'inn-planter', 'high', [1, 0.8, 1]);
     }
     box(palette.wood, [0.86, 0.28, 0.09], [doorX, Math.min(height - 0.22, porchY + 0.22), frontZ + 0.06], 'inn-sign', 'base');
-    box(palette.shutter, [0.38, 0.15, 0.035], [doorX, Math.min(height - 0.22, porchY + 0.22), frontZ + 0.12], 'inn-sign-emblem');
+    box(signTextMaterial('نزل') || palette.shutter, [0.38, 0.15, 0.035], [doorX, Math.min(height - 0.22, porchY + 0.22), frontZ + 0.12], 'inn-sign-emblem');
   }
 
   if (variant === 'factory') {

@@ -22,6 +22,7 @@ import {
   getCourtyardWallRects,
   getCourtyardWingSpec,
   getBaySpec,
+  getPenthouseSpec,
   getEmbeddedInteriorLightSpecs,
   getGtaRoomLampSpecs,
   lampKeyFor,
@@ -409,6 +410,11 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
       if (baySpec) {
         for (const rect of baySpec.walls) rectMesh(interiorWallMat, rect, `${pseudo.id}-bay-wall`);
         for (const win of baySpec.windows) rectMesh(glassMaterial, win, `${pseudo.id}-glass`);
+      }
+      const penthouseSpec = getPenthouseSpec(pseudo);
+      if (penthouseSpec) {
+        for (const rect of penthouseSpec.walls) rectMesh(interiorWallMat, rect, `${pseudo.id}-penthouse-wall`);
+        for (const win of penthouseSpec.windows) rectMesh(glassMaterial, win, `${pseudo.id}-glass`);
       }
       for (const spec of getWindowSpecs(pseudo)) rectMesh(glassMaterial, spec, `${pseudo.id}-glass`);
       addBuildingInterior(buildingKit, interiorGroup, pseudo, detailMaterials, { entranceSteps: false });

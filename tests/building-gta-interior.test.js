@@ -20,6 +20,7 @@ import {
   getServiceDoorSpec,
   getFurnitureSpecs,
   getInteriorFloorSurfaceAt,
+  getPenthouseSpec,
   getLighthouseStairSpec,
   getObservatoryDeckSpec,
   getInteriorStairSpec,
@@ -447,4 +448,33 @@ test('GTA pseudo rooms get an enterable bay; facades and pseudo rooms get no ser
   assert.equal(isBuildingBlocked(pseudo, stand.x, stand.z, eye), false, 'pseudo bay standing room open');
   assert.equal(getServiceDoorSpec(pseudo), null, 'pseudo rooms get no service door');
   assert.equal(getServiceDoorSpec(facade), null, 'facades get no service door');
+});
+
+test('GTA pseudo penthouse is climbed from the top floor; facade stays solid', () => {
+  const facade = makeFacade({
+    id: 'gta-penthouse', variant: 'villa', width: 6.5, depth: 5.5, floors: 2, height: 6.4, doorOffset: 0.5,
+    massing: { kind: 'penthouse', side: 1 },
+  });
+  assignGtaInteriors([facade], { x: 0, y: 0, z: 0 });
+  assert.equal(getPenthouseSpec(facade), null, 'facade keeps the solid roof penthouse');
+  const pseudo = facade.gtaInterior;
+  const spec = getPenthouseSpec(pseudo);
+  assert.ok(spec, 'pseudo penthouse spec exists');
+  const stripCx = (spec.stripMinX + spec.stripMaxX) / 2;
+  const surfaceAt = (x, z, eye) => getInteriorFloorSurfaceAt(pseudo, { x, z }, eye);
+  let surf = surfaceAt(stripCx, spec.zBottom + 0.45, spec.lowerY + 1.4);
+  assert.ok(Math.abs(surf - spec.lowerY) < 0.05, 'flight foot stands on the top slab');
+  let z = spec.zBottom + 0.45;
+  while (z > spec.zTop - 0.05) {
+    z -= 0.22;
+    surf = surfaceAt(stripCx, z, surf + 1.4);
+    const point = localToWorld(pseudo, stripCx, z);
+    assert.equal(
+      isBuildingBlocked(pseudo, point.x, point.z, pseudo.position.y + surf + 1.4), false,
+      `pseudo flight open at z=${z.toFixed(2)}`,
+    );
+  }
+  assert.ok(Math.abs(surf - spec.floorY) < 0.05, 'climb arrives at the penthouse floor');
+  const furn = getFurnitureSpecs(pseudo).filter((s) => Math.abs((s.baseY ?? 0) - spec.floorY) < 0.1);
+  assert.ok(furn.some((s) => s.kind === 'bed'), 'penthouse bed furnished at roof level');
 });

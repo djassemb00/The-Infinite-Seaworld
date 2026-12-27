@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { hash32 } from './random.js';
 import { addBuildingVariantDetails } from './building-variants.js';
-import { addExteriorDoorDress, courtyardDimensions, getAnnexSpec, getAnnexWallRects, getBaySpec, getDoorSpec, getWindowSpecs, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
+import { addExteriorDoorDress, courtyardDimensions, getAnnexSpec, getAnnexWallRects, getBaySpec, getDoorSpec, getPenthouseSpec, getWindowSpecs, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
 
 export const BUILDING_KIT_VERSION = 16;
 
@@ -952,6 +952,20 @@ export class BuildingPartKit {
       const cz = -D * 0.14;
       const baseY = roofStyle === 'flat' ? H - 0.06 : H + 0.18;
       const topY = baseY + ph;
+      const penthouseSpec = getPenthouseSpec(building);
+      if (penthouseSpec) {
+        // Enterable penthouse: shell walls + glass from the shared spec;
+        // the interior pass adds the flight, floor and ceiling hatch.
+        for (const wall of penthouseSpec.walls) {
+          box(wallMat, [wall.w, wall.maxY - wall.minY, wall.d],
+            [wall.x, (wall.minY + wall.maxY) / 2, wall.z], 'penthouse-wall');
+        }
+        box(trimMat, [pw + 0.24, 0.1, pd + 0.24], [cx, topY + 0.05, cz], 'penthouse-roof');
+        for (const win of penthouseSpec.windows) {
+          addWindow([win.w, win.maxY - win.minY, win.d], [win.x, (win.minY + win.maxY) / 2, win.z]);
+        }
+        return;
+      }
       box(wallMat, [pw, topY - baseY + 0.4, pd], [cx, (topY + baseY - 0.4) / 2, cz], 'penthouse');
       box(trimMat, [pw + 0.24, 0.1, pd + 0.24], [cx, topY + 0.05, cz], 'penthouse-roof');
       if (doorMat) {

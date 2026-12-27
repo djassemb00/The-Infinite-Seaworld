@@ -444,6 +444,11 @@ export function getCollisionRects(building) {
     ...bay.walls.map((wall) => (wall.minY <= 0 ? { ...wall, minY: -20 } : wall)),
     ...bay.windows,
   ] : [];
+  const penthouse = getPenthouseSpec(building);
+  const penthouseRects = penthouse ? [
+    ...penthouse.walls.map((wall) => (wall.minY <= 0 ? { ...wall, minY: -20 } : wall)),
+    ...penthouse.windows,
+  ] : [];
   const rects = [
     ...structuralWalls,
     ...getWindowSpecs(building).map((spec) => rect(spec.x, spec.z, spec.w, spec.d, spec.minY, spec.maxY, 'window')),
@@ -451,6 +456,7 @@ export function getCollisionRects(building) {
     ...getRoomDividerRects(building),
     ...annexRects,
     ...bayRects,
+    ...penthouseRects,
   ];
   if (building.gtaInterior) {
     // GTA-style separate interior: the facade doorway is dressed with a
@@ -584,14 +590,13 @@ export function getInteriorGroundCeilingHeight(building) {
  * climbing the flight follows the slope continuously.
  */
 export function getInteriorFloorSurfaceAt(building, localPoint, eyeRelY) {
-  const stair = getInteriorStairSpec(building);
-  if (!stair) return INTERIOR_FLOOR_HEIGHT;
   let best = INTERIOR_FLOOR_HEIGHT;
   const consider = (surface) => {
     if (surface + INTERIOR_PLAYER_HEIGHT <= eyeRelY + 0.55 && surface > best) best = surface;
   };
-  const inStrip = localPoint.x >= stair.minX && localPoint.x <= stair.maxX;
-  const flights = stair.flights || [stair];
+  const stair = getInteriorStairSpec(building);
+  const inStrip = Boolean(stair) && localPoint.x >= stair.minX && localPoint.x <= stair.maxX;
+  const flights = stair ? (stair.flights || [stair]) : [];
   for (const flight of flights) {
     if (inStrip && localPoint.z <= flight.zBottom && localPoint.z >= flight.zBottom - flight.run) {
       const t = Math.max(0, Math.min(1, (flight.zBottom - localPoint.z) / flight.run));
@@ -605,6 +610,17 @@ export function getInteriorFloorSurfaceAt(building, localPoint, eyeRelY) {
     const nextEdge = k + 1 < flights.length ? flights[k + 1].slabEdgeZ : -Infinity;
     if (inStrip && localPoint.z > nextEdge) continue;
     consider(flights[k].topY);
+  }
+  // Penthouse flight + floor above the top level (see getPenthouseSpec).
+  const penthouse = getPenthouseSpec(building);
+  if (penthouse && localPoint.x >= penthouse.inner.minX - 0.05 && localPoint.x <= penthouse.inner.maxX + 0.05
+    && localPoint.z >= penthouse.inner.minZ - 0.05 && localPoint.z <= penthouse.inner.maxZ + 0.05) {
+    if (localPoint.x >= penthouse.stripMinX && localPoint.z > penthouse.zTop) {
+      const t = Math.max(0, Math.min(1, (penthouse.zBottom - localPoint.z) / penthouse.run));
+      consider(penthouse.lowerY + penthouse.rise * t);
+    } else {
+      consider(penthouse.floorY);
+    }
   }
   return best;
 }
@@ -710,6 +726,17 @@ function embeddedUpperSurfaceAt(building, point, eyeRelY) {
     }
     return best;
   }
+  const penthouse = getPenthouseSpec(building);
+  if (penthouse && point.x >= penthouse.inner.minX - 0.05 && point.x <= penthouse.inner.maxX + 0.05
+    && point.z >= penthouse.inner.minZ - 0.05 && point.z <= penthouse.inner.maxZ + 0.05) {
+    if (point.x >= penthouse.stripMinX && point.z > penthouse.zTop) {
+      const t = Math.max(0, Math.min(1, (penthouse.zBottom - point.z) / penthouse.run));
+      consider(penthouse.lowerY + penthouse.rise * t);
+    } else {
+      consider(penthouse.floorY);
+    }
+    return best;
+  }
   const gallery = getCourtyardGallerySpec(building);
   if (gallery) {
     if (point.x >= -gallery.ow / 2 - 0.05 && point.x <= gallery.ow / 2 + 0.05
@@ -735,9 +762,15 @@ export function getHorizontalCollisionRects(building) {
   const roofHeight = building.type === 'dome'
     ? Math.max(0.25, (building.domeRadius || Math.min(building.width, building.depth) * 0.3) * 0.8)
     : Math.max(0.16, building.roofHeight || 0.16);
+  const ceilingRect = rect(0, 0, floorW, floorD, ceilingY - 0.05, ceilingY + 0.05, 'ceiling');
+  const roofRect = rect(0, 0, building.width, building.depth, building.height, building.height + roofHeight, 'roof');
+  // An enterable penthouse opens the ceiling plane at its stairwell hatch
+  // and the roof band over its floor, so cut those holes out.
+  const penthouse = getPenthouseSpec(building);
+  if (!penthouse) return [ceilingRect, roofRect];
   return [
-    rect(0, 0, floorW, floorD, ceilingY - 0.05, ceilingY + 0.05, 'ceiling'),
-    rect(0, 0, building.width, building.depth, building.height, building.height + roofHeight, 'roof'),
+    ...subtractHoleFromRect(ceilingRect, penthouse.hatch),
+    ...subtractHoleFromRect(roofRect, penthouse.inner),
   ];
 }
 
@@ -1034,6 +1067,167 @@ function bayFurnitureSpecs(building, spec) {
     material: 'fabric',
     baseY: 0,
   }];
+}
+
+/**
+ * Geometry of a roof penthouse (massing `penthouse`) as an enterable
+ * room: hollow shell walls with a window, a floor at roof level, and a
+ * straight flight climbing from the top floor (or the ground floor of a
+ * single-story room) through a hatch cut in the host ceiling. The kit
+ * renders the shell + glass from this spec (solid fallback when the
+ * flight cannot fit or land on a slab), the interior pass builds the
+ * flight/floor and cuts the ceiling hatch, horizontal collision leaves
+ * the hatch and penthouse volume open, and both floor samplers treat
+ * the flight slope + penthouse floor as reachable surfaces. Facades
+ * with separate GTA rooms keep the solid street penthouse.
+ */
+const PENTHOUSE_STEPS = 11;
+const PENTHOUSE_TREAD = 0.24;
+const PENTHOUSE_RUN = PENTHOUSE_STEPS * PENTHOUSE_TREAD;
+const penthouseSpecCache = new WeakMap();
+
+export function getPenthouseSpec(building) {
+  if (!building || building.gtaInterior) return null;
+  let spec = penthouseSpecCache.get(building);
+  if (spec === undefined) {
+    spec = computePenthouseSpec(building) || false;
+    penthouseSpecCache.set(building, spec);
+  }
+  return spec || null;
+}
+
+function computePenthouseSpec(building) {
+  const massing = building.massing;
+  if (!massing || massing.kind !== 'penthouse') return null;
+  if (building.type === 'courtyard' || building.type === 'tower') return null;
+  if (building.variant === 'lighthouse' || building.variant === 'observatory') return null;
+  const W = building.width;
+  const D = building.depth;
+  const H = building.height;
+  if (!Number.isFinite(W) || !Number.isFinite(D) || !Number.isFinite(H)) return null;
+  const roofStyle = building.roofStyle || 'flat';
+  if (roofStyle === 'dome') return null;
+  const t = wallThickness(building);
+  // Mirror the kit penthouse formulas exactly (single source here).
+  const pw = W * 0.44;
+  const pd = D * 0.42;
+  const ph = Math.min(Math.max(H * 0.3, 1.7), 2.4);
+  const cx = W * 0.1;
+  const cz = -D * 0.14;
+  const floorY = roofStyle === 'flat' ? H - 0.06 : H + 0.18;
+  const topY = floorY + ph;
+  // The level the flight starts from: top slab of the main stair, or the
+  // ground floor of a single-story room. Embedded multi-story rooms have
+  // no stair, so their penthouses stay solid.
+  const stair = getInteriorStairSpec(building);
+  let lowerY;
+  if (stair) lowerY = stair.upperYs[stair.upperYs.length - 1];
+  else if ((building.floors || 1) >= 2) return null;
+  else lowerY = INTERIOR_FLOOR_HEIGHT;
+  const rise = floorY - lowerY;
+  if (rise < 1.2 || rise > 3.4) return null;
+  const inner = {
+    minX: cx - pw / 2 + t,
+    maxX: cx + pw / 2 - t,
+    minZ: cz - pd / 2 + t,
+    maxZ: cz + pd / 2 - t,
+  };
+  const stripW = 1.05;
+  if (inner.maxX - inner.minX < stripW + 0.5) return null;
+  const stripMinX = inner.maxX - stripW;
+  const stripMaxX = inner.maxX;
+  const run = PENTHOUSE_RUN;
+  const zBottom = inner.maxZ - 0.35;
+  const zTop = zBottom - run;
+  if (zTop < inner.minZ + 0.55) return null;
+  if (stair && zBottom > stair.slabEdges[stair.slabEdges.length - 1] + 0.05) return null;
+  const ceilingY = getInteriorCeilingHeight(building);
+  const headT = Math.max(0, Math.min(1, (ceilingY - 1.45 - lowerY) / rise));
+  const hatch = {
+    minX: stripMinX,
+    maxX: stripMaxX,
+    minZ: zTop - 0.15,
+    maxZ: Math.min(zBottom, zBottom - run * headT + 0.25),
+  };
+  if (hatch.maxZ - hatch.minZ < 0.1) return null;
+  const winMinY = floorY + ph * 0.58 - 0.3;
+  const windows = [
+    rect(cx + pw * 0.24, cz + pd / 2 - t / 2, 0.55, t, winMinY, winMinY + 0.6, 'window'),
+  ];
+  const belowFloor = (from, to) => [{ along: (from + to) / 2, alongWidth: to - from + 1, minY: 0, maxY: floorY }];
+  const walls = [];
+  walls.push(...subtractWallOpenings(cx - pw / 2, cx + pw / 2,
+    [...belowFloor(cx - pw / 2, cx + pw / 2),
+      { along: cx + pw * 0.24, alongWidth: 0.55, minY: winMinY, maxY: winMinY + 0.6 }], topY,
+    (from, to, minY, maxY) => rect((from + to) / 2, cz + pd / 2 - t / 2, to - from, t, minY, maxY)));
+  walls.push(...subtractWallOpenings(cx - pw / 2, cx + pw / 2,
+    belowFloor(cx - pw / 2, cx + pw / 2), topY,
+    (from, to, minY, maxY) => rect((from + to) / 2, cz - pd / 2 + t / 2, to - from, t, minY, maxY)));
+  for (const sideX of [cx - pw / 2 + t / 2, cx + pw / 2 - t / 2]) {
+    walls.push(...subtractWallOpenings(cz - pd / 2, cz + pd / 2,
+      belowFloor(cz - pd / 2, cz + pd / 2), topY,
+      (from, to, minY, maxY) => rect(sideX, (from + to) / 2, t, to - from, minY, maxY)));
+  }
+  const floorPieces = [
+    { minX: inner.minX, maxX: inner.maxX, minZ: inner.minZ, maxZ: zTop },
+    { minX: inner.minX, maxX: stripMinX, minZ: zTop, maxZ: inner.maxZ },
+  ];
+  const ceilingPieces = subtractHoleFromRect({ x: 0, z: 0, w: W, d: D }, hatch)
+    .map((piece) => ({ x: piece.x, z: piece.z, w: piece.w, d: piece.d }));
+  return {
+    pw, pd, ph, cx, cz, floorY, topY, ceilingY,
+    lowerY, rise, run, steps: PENTHOUSE_STEPS, tread: PENTHOUSE_TREAD,
+    stripMinX, stripMaxX, zBottom, zTop, hatch,
+    inner, walls, windows, floorPieces, ceilingPieces,
+  };
+}
+
+/** Cover of rect `r` minus an axis-aligned hole (same y band/kind). */
+function subtractHoleFromRect(r, hole) {
+  const x0 = r.x - r.w / 2;
+  const x1 = r.x + r.w / 2;
+  const z0 = r.z - r.d / 2;
+  const z1 = r.z + r.d / 2;
+  const hx0 = hole.minX;
+  const hx1 = hole.maxX;
+  const hz0 = hole.minZ;
+  const hz1 = hole.maxZ;
+  if (hx1 <= x0 || hx0 >= x1 || hz1 <= z0 || hz0 >= z1) return [r];
+  const out = [];
+  const push = (ax0, ax1, az0, az1) => {
+    if (ax1 - ax0 > 0.01 && az1 - az0 > 0.01) {
+      out.push({ ...r, x: (ax0 + ax1) / 2, z: (az0 + az1) / 2, w: ax1 - ax0, d: az1 - az0 });
+    }
+  };
+  push(x0, x1, hz1, z1);
+  push(x0, x1, z0, hz0);
+  push(x0, hx0, hz0, hz1);
+  push(hx1, x1, hz0, hz1);
+  return out;
+}
+
+function penthouseFurnitureSpecs(building, spec) {
+  const { inner } = spec;
+  const rearDepth = spec.zTop - inner.minZ;
+  const innerW = inner.maxX - inner.minX;
+  const specs = [];
+  const at = (kind, x, z, w, d, h, material) => {
+    specs.push({ kind, x, z, w, d, h, material: material || 'wood', baseY: spec.floorY });
+  };
+  if (rearDepth >= 1.5) {
+    const bedD = Math.min(2.0, rearDepth - 0.35);
+    at('bed', inner.minX + 1.0, inner.minZ + 0.18 + bedD / 2, 1.5, bedD, 0.66, 'fabric');
+    if (innerW >= 2.6) at('nightstand', inner.minX + 2.05, inner.minZ + 0.4, 0.55, 0.45, 0.62);
+  } else if (rearDepth >= 0.95) {
+    at('desk', inner.minX + 0.85, inner.minZ + 0.32, 1.3, 0.55, 0.76);
+    at('chair', inner.minX + 0.85, inner.minZ + 0.85, 0.42, 0.42, 0.5);
+  }
+  const frontPieceLen = inner.maxZ - spec.zTop;
+  if (spec.stripMinX - inner.minX >= 1.3 && frontPieceLen >= 0.8) {
+    at('shelf', inner.minX + 0.2, (spec.zTop + inner.maxZ) / 2, 0.32,
+      Math.min(1.6, frontPieceLen - 0.3), 1.3);
+  }
+  return specs;
 }
 
 function annexFurnitureSpecs(building, spec) {
@@ -1971,16 +2165,25 @@ export function validatePlayerFurniturePlacement(host, spec) {
   const halfW = (partition ? partition.innerW : Math.max(0.4, host.width - 0.5)) / 2;
   const halfD = (partition ? partition.innerD : Math.max(0.4, host.depth - 0.5)) / 2;
   let zone = Math.abs(spec.x) + spec.w / 2 <= halfW + 0.02 && Math.abs(spec.z) + spec.d / 2 <= halfD + 0.02;
+  const penthouse = getPenthouseSpec(host);
   if (!zone) {
     const annex = getAnnexSpec(host);
     const bay = getBaySpec(host);
-    const bounds = annex?.inner || annex?.bounds || bay?.inner || bay?.bounds;
+    const bounds = annex?.inner || annex?.bounds || bay?.inner || bay?.bounds || penthouse?.inner;
     if (bounds) {
       zone = spec.x - spec.w / 2 >= bounds.minX - 0.02 && spec.x + spec.w / 2 <= bounds.maxX + 0.02
         && spec.z - spec.d / 2 >= bounds.minZ - 0.02 && spec.z + spec.d / 2 <= bounds.maxZ + 0.02;
     }
   }
   if (!zone) return reject('bounds');
+  // The penthouse stairwell stays clear at flight/penthouse levels.
+  if (penthouse
+    && (Math.abs(baseY - penthouse.floorY) < 0.6
+      || Math.abs(baseY - (penthouse.floorY - INTERIOR_FLOOR_HEIGHT)) < 0.6)
+    && spec.x + spec.w / 2 > penthouse.stripMinX && spec.x - spec.w / 2 < penthouse.stripMaxX
+    && spec.z + spec.d / 2 > penthouse.zTop && spec.z - spec.d / 2 < penthouse.zBottom) {
+    return reject('penthouse');
+  }
   for (const rect of getPartitionRects(host)) {
     if (baseY < rect.maxY && baseY + spec.h > rect.minY
       && playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, rect.x, rect.z, rect.w, rect.d)) {
@@ -2351,6 +2554,8 @@ function getFurnitureSpecsBase(building) {
   if (annexSpec) specs.push(...annexFurnitureSpecs(building, annexSpec));
   const baySpec = getBaySpec(building);
   if (baySpec) specs.push(...bayFurnitureSpecs(building, baySpec));
+  const penthouseSpec = getPenthouseSpec(building);
+  if (penthouseSpec) specs.push(...penthouseFurnitureSpecs(building, penthouseSpec));
   const partition = getPartitionSpec(building);
   const divider = getRoomDividerSpec(building);
   const add = (kind, x, z, w, d, h, material = 'wood', avoidOverlap = true) => {
@@ -4043,6 +4248,51 @@ function addInteriorStair(kit, group, building, materials, floorMaterial, trim, 
   addLanternFixture(kit, group, materials, id, 0, flights[0].slabEdgeZ - 1.7, firstSoffitY, firstSoffitY - 0.55, 1, false);
 }
 
+function addPenthouse(kit, group, building, materials, floorMaterial, trim, wood, spec) {
+  const id = building.id;
+  const stripW = spec.stripMaxX - spec.stripMinX;
+  const stripCx = (spec.stripMinX + spec.stripMaxX) / 2;
+  // Solid stacked treads climbing from the top floor (or ground floor)
+  // through the ceiling hatch to the penthouse floor.
+  for (let i = 0; i < spec.steps; i += 1) {
+    const topY = spec.lowerY + spec.rise * (i + 1) / spec.steps;
+    const z = spec.zBottom - (i + 0.5) * spec.tread;
+    addBox(kit, group, wood, [stripW, topY - spec.lowerY + 0.12, spec.tread + 0.04],
+      [stripCx, (topY + spec.lowerY) / 2 - 0.02, z], `${id}-penthouse-tread`, 'base', 'stair');
+  }
+  const railLen = Math.hypot(spec.run, spec.rise) + 0.25;
+  addBox(kit, group, trim, [0.07, 0.05, railLen],
+    [spec.stripMinX + 0.04, spec.lowerY + spec.rise / 2 + 0.95, spec.zBottom - spec.run / 2],
+    `${id}-penthouse-rail`, 'high', 'stair', [Math.atan2(spec.rise, spec.run), 0, 0]);
+  for (let i = 0; i < spec.steps; i += 2) {
+    const topY = spec.lowerY + spec.rise * (i + 1) / spec.steps;
+    const z = spec.zBottom - (i + 0.5) * spec.tread;
+    addBox(kit, group, wood, [0.06, 0.95, 0.06],
+      [spec.stripMinX + 0.04, topY + 0.475, z], `${id}-penthouse-baluster`, 'high', 'stair');
+  }
+  // Penthouse floor pieces around the stairwell notch.
+  for (const piece of spec.floorPieces) {
+    addBox(kit, group, floorMaterial, [piece.maxX - piece.minX, 0.08, piece.maxZ - piece.minZ],
+      [(piece.minX + piece.maxX) / 2, spec.floorY - 0.04, (piece.minZ + piece.maxZ) / 2],
+      `${id}-penthouse-floor`, 'base', 'interior-floor');
+  }
+  // Guardrail along the stairwell edge on the penthouse floor.
+  const guardLen = spec.inner.maxZ - 0.15 - spec.zTop;
+  if (guardLen > 0.25) {
+    addBox(kit, group, trim, [0.07, 0.05, guardLen],
+      [spec.stripMinX + 0.03, spec.floorY + 0.9, spec.zTop + guardLen / 2],
+      `${id}-penthouse-guardrail`, 'high', 'upper-floor');
+    for (let f = 0.12; f < 1; f += 0.22) {
+      addBox(kit, group, wood, [0.05, 0.9, 0.05],
+        [spec.stripMinX + 0.03, spec.floorY + 0.45, spec.zTop + guardLen * f],
+        `${id}-penthouse-baluster`, 'high', 'upper-floor');
+    }
+  }
+  addLanternFixture(kit, group, materials, id,
+    (spec.inner.minX + spec.stripMinX) / 2 - 0.3, (spec.inner.minZ + spec.zTop) / 2,
+    spec.topY - 0.05, spec.topY - 0.55, 1, false);
+}
+
 function addLighthouseStair(kit, group, building, floorMaterial, trim, wood, spec) {
   const id = building.id;
   const floorTop = INTERIOR_FLOOR_HEIGHT + 0.08;
@@ -4302,6 +4552,8 @@ export function addBuildingInterior(kit, group, building, materials, options = {
     addBox(kit, group, floorMaterial, [floorW, 0.08, floorD], [0, INTERIOR_FLOOR_HEIGHT + 0.04, 0], `${id}-interior-floor`, 'base', 'interior-floor');
     const stairSpec = getInteriorStairSpec(building);
     if (stairSpec) addInteriorStair(kit, group, building, materials, floorMaterial, trim, wood, stairSpec);
+    const penthouseSpec = getPenthouseSpec(building);
+    if (penthouseSpec) addPenthouse(kit, group, building, materials, floorMaterial, trim, wood, penthouseSpec);
     const observatoryDeck = getObservatoryDeckSpec(building);
     if (observatoryDeck) addObservatoryDeck(kit, group, building, floorMaterial, trim, wood, observatoryDeck);
     const courtyardGallery = getCourtyardGallerySpec(building);
@@ -4312,7 +4564,14 @@ export function addBuildingInterior(kit, group, building, materials, options = {
       const ceilingY = getInteriorCeilingHeight(building);
       // Span the full footprint so the slab edges embed in the walls: an
       // inset ceiling leaves a perimeter ring gap into the roof void.
-      addBox(kit, group, ceilingMaterial, [building.width, 0.10, building.depth], [0, ceilingY, 0], `${id}-interior-ceiling`, 'base', 'interior-ceiling');
+      // With a penthouse, the stairwell hatch is cut out of the plane.
+      if (penthouseSpec) {
+        for (const piece of penthouseSpec.ceilingPieces) {
+          addBox(kit, group, ceilingMaterial, [piece.w, 0.10, piece.d], [piece.x, ceilingY, piece.z], `${id}-interior-ceiling`, 'base', 'interior-ceiling');
+        }
+      } else {
+        addBox(kit, group, ceilingMaterial, [building.width, 0.10, building.depth], [0, ceilingY, 0], `${id}-interior-ceiling`, 'base', 'interior-ceiling');
+      }
       const beamStyle = BEAM_STYLE[building.variant] || 'light';
       if (beamStyle === 'vault') {
         const rise = 0.38;
@@ -4322,6 +4581,7 @@ export function addBuildingInterior(kit, group, building, materials, options = {
         const ang = Math.atan2(rise, halfW);
         for (let rib = 0; rib < ribCount; rib += 1) {
           const z = ribCount === 1 ? 0 : (rib - (ribCount - 1) / 2) * (floorD * 0.8 / (ribCount - 1));
+          if (penthouseSpec && z > penthouseSpec.hatch.minZ && z < penthouseSpec.hatch.maxZ) continue;
           addBox(kit, group, trim, [slopeLen, 0.13, 0.16], [-halfW / 2, ceilingY - 0.05 + rise / 2, z], `${id}-ceiling-rib`, 'high', 'ceiling-beam', [0, 0, ang]);
           addBox(kit, group, trim, [slopeLen, 0.13, 0.16], [halfW / 2, ceilingY - 0.05 + rise / 2, z], `${id}-ceiling-rib`, 'high', 'ceiling-beam', [0, 0, -ang]);
         }
@@ -4339,10 +4599,29 @@ export function addBuildingInterior(kit, group, building, materials, options = {
             : (floorW >= 4 ? 3 : 2);
         for (let beam = 0; beam < beamCount; beam += 1) {
           const z = beamCount === 1 ? 0 : (beam - (beamCount - 1) / 2) * (floorD * 0.84 / (beamCount - 1));
-          addBox(kit, group, beamMat, [floorW, thick, beamDepth], [0, ceilingY - 0.05 - thick / 2, z], `${id}-ceiling-beam`, 'high', 'ceiling-beam');
+          const beamY = ceilingY - 0.05 - thick / 2;
+          if (penthouseSpec && z > penthouseSpec.hatch.minZ && z < penthouseSpec.hatch.maxZ) {
+            // Split around the penthouse stairwell hatch.
+            const h = penthouseSpec.hatch;
+            for (const [sx0, sx1] of [[-floorW / 2, h.minX], [h.maxX, floorW / 2]]) {
+              if (sx1 - sx0 < 0.05) continue;
+              addBox(kit, group, beamMat, [sx1 - sx0, thick, beamDepth], [(sx0 + sx1) / 2, beamY, z], `${id}-ceiling-beam`, 'high', 'ceiling-beam');
+            }
+          } else {
+            addBox(kit, group, beamMat, [floorW, thick, beamDepth], [0, beamY, z], `${id}-ceiling-beam`, 'high', 'ceiling-beam');
+          }
         }
         if (!steel && floorW >= 4) {
-          addBox(kit, group, beamMat, [thick, thick, floorD], [0, ceilingY - 0.05 - thick - thick / 2 + 0.03, 0], `${id}-ceiling-cross-beam`, 'high', 'ceiling-beam');
+          const crossY = ceilingY - 0.05 - thick - thick / 2 + 0.03;
+          const hatch = penthouseSpec?.hatch;
+          if (hatch && hatch.minX < thick / 2 && hatch.maxX > -thick / 2) {
+            for (const [sz0, sz1] of [[-floorD / 2, hatch.minZ], [hatch.maxZ, floorD / 2]]) {
+              if (sz1 - sz0 < 0.05) continue;
+              addBox(kit, group, beamMat, [thick, thick, sz1 - sz0], [0, crossY, (sz0 + sz1) / 2], `${id}-ceiling-cross-beam`, 'high', 'ceiling-beam');
+            }
+          } else {
+            addBox(kit, group, beamMat, [thick, thick, floorD], [0, crossY, 0], `${id}-ceiling-cross-beam`, 'high', 'ceiling-beam');
+          }
         }
       }
     }
