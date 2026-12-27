@@ -1,5 +1,5 @@
 import { hash32, hashUnit } from './random.js';
-import { addBuildingInterior, getDoorSpec, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
+import { addBuildingInterior, getDoorSpec, INTERIOR_FLOOR_HEIGHT, maxStairFloorsForDepth } from './building-interior.js';
 import { isLargeBuilding, normalizeSizeClass } from './building-sizes.js';
 import { buildingContains, localToWorld } from './building-geometry.js';
 
@@ -169,7 +169,11 @@ export function assignGtaInteriors(buildings, origin) {
       pseudoMassing.extension = Number((pseudoMassing.extension * 1.3).toFixed(2));
     }
     const facadeFloors = Math.max(1, building.floors || Math.round(building.height / 2.8));
-    const twoStory = facadeFloors >= 2;
+    // Interior levels match the facade count, capped by what the straight
+    // continuous stair can fit in this room depth (3–4 story towers keep
+    // their extra floors instead of collapsing to a two-story room).
+    const floors = Math.max(1, Math.min(facadeFloors, maxStairFloorsForDepth(roomDepth)));
+    const twoStory = floors >= 2;
     building.gtaInterior = {
       id: `${building.id}-interior`,
       facadeId: building.id,
@@ -182,11 +186,12 @@ export function assignGtaInteriors(buildings, origin) {
       // so the axis you enter on outside continues inside instead of
       // snapping to the room centre.
       doorOffset: (building.doorOffset || 0) * (roomWidth / Math.max(1, building.width || roomWidth)),
-      // Facades of two or more stories get a real two-story room: upper
-      // floor + stair (see getInteriorStairSpec), with window bands that
-      // follow the taller shell automatically.
-      height: twoStory ? 6.0 : 3.2,
-      floors: twoStory ? 2 : 1,
+      // Facades of two or more stories get matching interior levels
+      // (continuous stair + stacked slabs, see getInteriorStairSpec), with
+      // window bands that follow the taller shell automatically. Legacy
+      // two-story rooms keep their exact 6.0 m height.
+      height: floors >= 2 ? floors * 3.0 : 3.2,
+      floors,
       // Anchor on a 26 m grid around the settlement origin, far below it:
       // neighbouring facades are metres apart but interior rooms are up to
       // ~20 m wide with annex wings, so anchoring under each facade would overlap the rooms

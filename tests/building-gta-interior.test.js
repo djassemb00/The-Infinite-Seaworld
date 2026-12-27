@@ -380,3 +380,51 @@ test('GTA room size and entry axis derive from the facade footprint', () => {
     assert.ok(Math.abs(spec.x - facade.gtaInterior.doorOffset) < 0.01, 'resolved door matches transferred offset');
   }
 });
+
+test('GTA interior levels match facade floors (3–4 story towers)', () => {
+  const three = makeFacade({ id: 'levels-3', variant: 'tower', width: 4.5, depth: 4.8, floors: 3, height: 9.6 });
+  const four = makeFacade({ id: 'levels-4', variant: 'house', width: 7, depth: 6.5, floors: 4, height: 12.8 });
+  const two = makeFacade({ id: 'levels-2', width: 5, depth: 4.2, floors: 2, height: 6.4 });
+  const one = makeFacade({ id: 'levels-1', variant: 'house', width: 5, depth: 4.2, floors: 1, height: 3.2 });
+  assignGtaInteriors([three, four, two, one], { x: 0, y: 0, z: 0 });
+  const t3 = three.gtaInterior;
+  assert.equal(t3.floors, 3, 'three-story facade keeps three interior levels');
+  assert.equal(getInteriorStairSpec(t3).flights.length, 2, 'two continuous flights');
+  const levels3 = new Set(getFurnitureSpecs(t3).map((s) => Math.round((s.baseY ?? 0) * 100) / 100));
+  assert.ok(levels3.has(0) && levels3.size >= 3, `furniture spans 3 levels (${[...levels3].join(', ')})`);
+  const f4 = four.gtaInterior;
+  assert.equal(f4.floors, 4, 'four-story facade keeps four interior levels');
+  assert.equal(getInteriorStairSpec(f4).flights.length, 3, 'three continuous flights');
+  const levels4 = new Set(getFurnitureSpecs(f4).map((s) => Math.round((s.baseY ?? 0) * 100) / 100));
+  assert.ok(levels4.size >= 4, `furniture spans 4 levels (${[...levels4].join(', ')})`);
+  // Legacy heights are preserved exactly.
+  assert.equal(two.gtaInterior.floors, 2);
+  assert.equal(two.gtaInterior.height, 6.0, 'two-story rooms keep their 6.0 m height');
+  assert.equal(one.gtaInterior.floors, 1);
+  assert.equal(getInteriorStairSpec(one.gtaInterior), null, 'single-story rooms have no stair');
+  // Floor-surface continuity: second flight slope + top slab resolve.
+  const spec3 = getInteriorStairSpec(t3);
+  const eye = INTERIOR_FLOOR_HEIGHT + 1.7;
+  const flight2 = spec3.flights[1];
+  const onFlight2 = getInteriorFloorSurfaceAt(
+    t3, { x: spec3.centerX, z: flight2.zBottom - flight2.run / 2 }, flight2.baseY + 1.27 + 1.7,
+  );
+  assert.ok(Math.abs(onFlight2 - (flight2.baseY + 1.27)) < 0.05, `flight 2 mid-tread height (${onFlight2})`);
+  const onTopSlab = getInteriorFloorSurfaceAt(
+    t3, { x: 0, z: spec3.slabEdges[spec3.slabEdges.length - 1] - 1.0 }, spec3.upperYs[spec3.upperYs.length - 1] + 1.7,
+  );
+  assert.ok(Math.abs(onTopSlab - spec3.upperYs[spec3.upperYs.length - 1]) < 0.05, `top slab surface (${onTopSlab})`);
+  void eye;
+});
+
+test('shallow tall facades cap interior levels to what the stair fits', () => {
+  const shallow = makeFacade({ id: 'levels-shallow', variant: 'house', width: 3.4, depth: 3.4, floors: 4, height: 12.8 });
+  assignGtaInteriors([shallow], { x: 0, y: 0, z: 0 });
+  const p = shallow.gtaInterior;
+  assert.ok(p.floors <= 3, `levels capped by depth (got ${p.floors})`);
+  const spec = getInteriorStairSpec(p);
+  if (spec) {
+    assert.ok(spec.flights[spec.flights.length - 1].slabEdgeZ > -p.depth / 2 + 2.2 - 0.01,
+      'top slab keeps a usable back room');
+  }
+});

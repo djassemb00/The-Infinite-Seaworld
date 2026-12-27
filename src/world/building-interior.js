@@ -272,6 +272,27 @@ export function getWindowSpecs(building) {
     const backAlong = building.width >= 3.4 ? building.width * 0.22 : 0;
     if (fits(backAlong, windowWidth, -halfW, halfW)) add('back', backAlong, centerY);
   }
+  // Commercial frontage: ground-floor shopfront glazing (wide, low sill)
+  // for market-facing roles, shifted outward so it clears the door arch.
+  if (['shop', 'tavern', 'inn'].includes(building.variant)) {
+    const shopWidth = Math.min(building.width * 0.44, 2.6);
+    for (const spec of specs) {
+      if (spec.side !== 'front' || spec.centerY >= storyHeight) continue;
+      const dir = spec.along >= door.x ? 1 : -1;
+      let along = spec.along + dir * (shopWidth - spec.alongWidth) / 2;
+      along = Math.max(-halfW + shopWidth / 2 + 0.12, Math.min(halfW - shopWidth / 2 - 0.12, along));
+      if (Math.abs(along - door.x) < door.width / 2 + 0.15 + shopWidth / 2) continue;
+      const origHeight = spec.height;
+      spec.along = along;
+      spec.x = along;
+      spec.alongWidth = shopWidth;
+      spec.w = shopWidth;
+      spec.minY = Math.max(INTERIOR_FLOOR_HEIGHT + 0.5, spec.minY - 0.55);
+      spec.maxY = Math.min(building.height - 0.16, spec.minY + origHeight + 0.3);
+      spec.height = spec.maxY - spec.minY;
+      spec.centerY = (spec.minY + spec.maxY) / 2;
+    }
+  }
   const footprints = massingWallFootprints(building);
   if (!footprints.length) return specs;
   return specs.filter((spec) => !footprints.some((footprint) => footprint.side === spec.side
@@ -419,13 +440,36 @@ export function getInteriorCeilingHeight(building) {
 export const INTERIOR_STAIR_RISE = 2.55;
 export const INTERIOR_UPPER_FLOOR_Y = INTERIOR_FLOOR_HEIGHT + INTERIOR_STAIR_RISE;
 const UPPER_SLAB_THICKNESS = 0.18;
+const STAIR_STEPS = 11;
+const STAIR_TREAD = 0.26;
+const STAIR_RUN = STAIR_STEPS * STAIR_TREAD;
 
 /**
- * Layout of the internal stair + upper floor for two-story GTA rooms
- * (pseudo buildings carry `gtaInterior: null` and `floors >= 2`). The
- * flight hugs one side wall in the entry hall and rises to a slab over
- * the back room; the partition wall sits under the slab edge so the
- * flight never crosses it. Returns null for single-story rooms.
+ * How many interior levels fit a room of this depth with the straight
+ * continuous stair (one flight per level along the same wall strip).
+ * The last flight's slab edge must keep a usable back room (>= 2.2 m).
+ */
+export function maxStairFloorsForDepth(depth) {
+  const floorD = Math.max(0.2, depth - 0.36);
+  const zBottom = floorD / 2 - 0.45;
+  let levels = 1;
+  for (let floors = 2; floors <= 5; floors += 1) {
+    const lastEdge = zBottom - (floors - 2) * STAIR_RUN - (STAIR_STEPS - 1) * STAIR_TREAD;
+    if (lastEdge < -floorD / 2 + 2.2) break;
+    levels = floors;
+  }
+  return levels;
+}
+
+/**
+ * Layout of the internal stair + upper floors for multi-story GTA rooms
+ * (pseudo buildings carry `gtaInterior: null` and `floors >= 2`). Each
+ * flight hugs the same side wall in the entry hall and continues the
+ * climb to the next slab over the back room (slabs have a stairwell
+ * notch), so a 3–4 story facade gets matching interior levels. The
+ * partition wall sits under the first slab edge so flights never cross
+ * it. Legacy fields describe the first flight for existing callers.
+ * Returns null for single-story rooms.
  */
 export function getInteriorStairSpec(building) {
   if (building.gtaInterior !== null || !building.floors || building.floors < 2) return null;
@@ -436,12 +480,28 @@ export function getInteriorStairSpec(building) {
   const annex = getAnnexSpec(building);
   const side = annex && annex.side === 'left' ? 1 : -1;
   const stairWidth = 1.7;
-  const steps = 11;
-  const tread = 0.26;
-  const run = steps * tread;
+  const steps = STAIR_STEPS;
+  const tread = STAIR_TREAD;
+  const run = STAIR_RUN;
+  const levels = Math.max(2, Math.floor(building.floors));
   const zBottom = floorD / 2 - 0.45;
-  const slabEdgeZ = zBottom - (steps - 1) * tread;
-  if (slabEdgeZ < -floorD / 2 + 2.2) return null;
+  const flights = [];
+  for (let i = 0; i < levels - 1; i += 1) {
+    const flightBottomZ = zBottom - i * run;
+    flights.push({
+      index: i,
+      baseY: INTERIOR_FLOOR_HEIGHT + INTERIOR_STAIR_RISE * i,
+      topY: INTERIOR_FLOOR_HEIGHT + INTERIOR_STAIR_RISE * (i + 1),
+      zBottom: flightBottomZ,
+      slabEdgeZ: flightBottomZ - (steps - 1) * tread,
+      steps,
+      tread,
+      run,
+      rise: INTERIOR_STAIR_RISE,
+    });
+  }
+  const slabEdgeZ = flights[0].slabEdgeZ;
+  if (flights[flights.length - 1].slabEdgeZ < -floorD / 2 + 2.2) return null;
   const edgeX = side * floorW / 2;
   const innerX = edgeX - side * stairWidth;
   return {
@@ -461,6 +521,10 @@ export function getInteriorStairSpec(building) {
     openX: innerX,
     upperY: INTERIOR_UPPER_FLOOR_Y,
     soffitY: INTERIOR_UPPER_FLOOR_Y - UPPER_SLAB_THICKNESS,
+    levels,
+    flights,
+    slabEdges: flights.map((flight) => flight.slabEdgeZ),
+    upperYs: flights.map((flight) => flight.topY),
   };
 }
 
@@ -484,12 +548,22 @@ export function getInteriorFloorSurfaceAt(building, localPoint, eyeRelY) {
   const consider = (surface) => {
     if (surface + INTERIOR_PLAYER_HEIGHT <= eyeRelY + 0.55 && surface > best) best = surface;
   };
-  if (localPoint.x >= stair.minX && localPoint.x <= stair.maxX
-    && localPoint.z <= stair.zBottom && localPoint.z >= stair.slabEdgeZ) {
-    const t = Math.max(0, Math.min(1, (stair.zBottom - localPoint.z) / stair.run));
-    consider(INTERIOR_FLOOR_HEIGHT + stair.rise * t);
+  const inStrip = localPoint.x >= stair.minX && localPoint.x <= stair.maxX;
+  const flights = stair.flights || [stair];
+  for (const flight of flights) {
+    if (inStrip && localPoint.z <= flight.zBottom && localPoint.z >= flight.zBottom - flight.run) {
+      const t = Math.max(0, Math.min(1, (flight.zBottom - localPoint.z) / flight.run));
+      consider(flight.baseY + flight.rise * t);
+    }
   }
-  if (localPoint.z <= stair.slabEdgeZ) consider(stair.upperY);
+  // Slab at each upper level: covered back zone, minus the stairwell
+  // notch where the next flight rises through it (top slab has none).
+  for (let k = 0; k < flights.length; k += 1) {
+    if (localPoint.z > flights[k].slabEdgeZ) continue;
+    const nextEdge = k + 1 < flights.length ? flights[k + 1].slabEdgeZ : -Infinity;
+    if (inStrip && localPoint.z > nextEdge) continue;
+    consider(flights[k].topY);
+  }
   return best;
 }
 
@@ -1562,17 +1636,26 @@ export function validatePlayerFurniturePlacement(host, spec) {
       return reject('partition');
     }
   }
+  // Every stair flight (one per upper level) keeps its strip clear at its
+  // own level; baseY conventions differ between callers, so accept either
+  // the floor-relative or the building-local level height.
+  const stair = getInteriorStairSpec(host);
+  if (stair) {
+    for (const flight of stair.flights || [stair]) {
+      const levelMatches = Math.abs(baseY - (flight.baseY - INTERIOR_FLOOR_HEIGHT)) < 0.6
+        || Math.abs(baseY - flight.baseY) < 0.6
+        || (flight.index === 0 && baseY < 0.1);
+      if (!levelMatches) continue;
+      const cz = (flight.slabEdgeZ + flight.zBottom) / 2;
+      const cd = flight.zBottom - flight.slabEdgeZ + 0.2;
+      if (playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, stair.centerX, cz, stair.width, cd)) return reject('stair');
+    }
+  }
   if (baseY < 0.1) {
     const door = getDoorSpec(host);
     if (door) {
       const entryZ = Math.min(door.z - 0.45, host.depth / 2 - 0.3);
       if (playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, door.x, entryZ, 1.25, 1.05)) return reject('entry');
-    }
-    const stair = getInteriorStairSpec(host);
-    if (stair) {
-      const cz = (stair.slabEdgeZ + stair.zBottom) / 2;
-      const cd = stair.zBottom - stair.slabEdgeZ + 0.2;
-      if (playerAabbOverlap(spec.x, spec.z, spec.w, spec.d, stair.centerX, cz, stair.width, cd)) return reject('stair');
     }
     const gallery = getCourtyardGallerySpec(host);
     if (gallery) {
@@ -1761,21 +1844,29 @@ export function findSeatSpec(building, localPoint, relativeY, maxDistance = 1.7)
  */
 function upperFurnitureSpecs(building, stair) {
   const specs = [];
-  const baseY = stair.upperY;
-  const add = (kind, x, z, w, d, h, material = 'wood') => {
-    specs.push({ kind, x, z, w, d, h, material, baseY });
-  };
   const backZ = -stair.floorD / 2;
   const bedroomKinds = new Set(['house', 'inn', 'villa', 'castle', 'tavern', 'tower', 'watchtower']);
-  if (bedroomKinds.has(building.variant)) {
-    add('bed', stair.floorW / 2 - 1.15, backZ + 1.35, 1.7, 2.2, 0.75, 'fabric');
-    add('rug', stair.floorW * 0.14, stair.slabEdgeZ - 1.5, 1.8, 1.1, 0.025, 'fabric');
-  } else {
-    add('bench', stair.floorW / 2 - 1.4, backZ + 0.85, 2.2, 0.55, 0.5);
+  const furnishLevel = (levelY, frontEdgeZ) => {
+    const add = (kind, x, z, w, d, h, material = 'wood') => {
+      specs.push({ kind, x, z, w, d, h, material, baseY: levelY });
+    };
+    if (bedroomKinds.has(building.variant)) {
+      add('bed', stair.floorW / 2 - 1.15, backZ + 1.35, 1.7, 2.2, 0.75, 'fabric');
+      add('rug', stair.floorW * 0.14, frontEdgeZ - 1.5, 1.8, 1.1, 0.025, 'fabric');
+    } else {
+      add('bench', stair.floorW / 2 - 1.4, backZ + 0.85, 2.2, 0.55, 0.5);
+    }
+    add('shelf', -stair.floorW / 2 + 1.25, backZ + 0.35, 1.9, 0.45, 1.7);
+    // Second shelf beside the first, clear of the bed/bench on the other side.
+    add('shelf', -stair.floorW / 2 + 3.3, backZ + 0.35, 1.9, 0.45, 1.7);
+  };
+  furnishLevel(stair.upperY, stair.slabEdgeZ);
+  // Intermediate/top levels of 3+ story rooms: same back-wall arrangement
+  // on each slab, keyed to that level's own front edge.
+  const flights = stair.flights || [];
+  for (let k = 1; k < flights.length; k += 1) {
+    furnishLevel(flights[k].topY, flights[k].slabEdgeZ);
   }
-  add('shelf', -stair.floorW / 2 + 1.25, backZ + 0.35, 1.9, 0.45, 1.7);
-  // Second shelf beside the first, clear of the bed/bench on the other side.
-  add('shelf', -stair.floorW / 2 + 3.3, backZ + 0.35, 1.9, 0.45, 1.7);
   return specs;
 }
 
@@ -3430,59 +3521,87 @@ function addPartitionDecor(kit, group, building, materials, partition, rects, st
 function addInteriorStair(kit, group, building, materials, floorMaterial, trim, wood, stair) {
   const id = building.id;
   const groundY = INTERIOR_FLOOR_HEIGHT;
-  // Solid stacked treads climbing from the entry hall to the upper floor,
-  // hugging the side wall opposite any annex wing.
-  for (let i = 0; i < stair.steps; i += 1) {
-    const topY = groundY + stair.rise * (i + 1) / stair.steps;
-    const z = stair.zBottom - (i + 0.5) * stair.tread;
-    addBox(kit, group, wood, [stair.width, topY - groundY + 0.12, stair.tread + 0.04],
-      [stair.centerX, (topY + groundY) / 2 - 0.02, z], `${id}-stair-tread`, 'base', 'stair');
-  }
-  // Upper floor slab over the back room, embedded into the side walls.
+  const flights = stair.flights || [stair];
   const slabBackZ = -stair.floorD / 2 - 0.3;
-  addBox(kit, group, floorMaterial, [stair.floorW + 0.3, UPPER_SLAB_THICKNESS, stair.slabEdgeZ - slabBackZ],
-    [0, stair.upperY - UPPER_SLAB_THICKNESS / 2, (stair.slabEdgeZ + slabBackZ) / 2],
-    `${id}-upper-floor`, 'base', 'upper-floor');
-  // Edge beam and support posts carry the slab over the back room.
-  addBox(kit, group, trim, [stair.floorW, 0.24, 0.16],
-    [0, stair.upperY - 0.21, stair.slabEdgeZ + 0.02], `${id}-upper-edge-beam`, 'high', 'upper-floor');
-  for (const px of [-stair.floorW / 2 + 0.45, stair.floorW / 2 - 0.45]) {
-    if (px >= stair.minX - 0.2 && px <= stair.maxX + 0.2) continue;
-    addBox(kit, group, wood, [0.18, stair.soffitY - groundY, 0.18],
-      [px, (groundY + stair.soffitY) / 2, stair.slabEdgeZ - 0.4], `${id}-upper-post`, 'high', 'upper-floor');
+  // Solid stacked treads per flight, hugging the side wall opposite any
+  // annex wing; upper flights stand on the slab below and continue the
+  // same climb through its stairwell notch.
+  for (const flight of flights) {
+    const baseY = flight.baseY ?? groundY;
+    for (let i = 0; i < flight.steps; i += 1) {
+      const topY = baseY + flight.rise * (i + 1) / flight.steps;
+      const z = flight.zBottom - (i + 0.5) * flight.tread;
+      addBox(kit, group, wood, [stair.width, topY - baseY + 0.12, flight.tread + 0.04],
+        [stair.centerX, (topY + baseY) / 2 - 0.02, z], `${id}-stair-tread`, 'base', 'stair');
+    }
+    // Balustrade along the open side of the flight.
+    const railLen = Math.hypot(flight.run, flight.rise) + 0.25;
+    const railAngle = Math.atan2(flight.rise, flight.run);
+    addBox(kit, group, trim, [0.07, 0.05, railLen],
+      [stair.openX, baseY + flight.rise / 2 + 0.95, flight.zBottom - flight.run / 2],
+      `${id}-stair-rail`, 'high', 'stair', [railAngle, 0, 0]);
+    for (let i = 0; i < flight.steps; i += 2) {
+      const topY = baseY + flight.rise * (i + 1) / flight.steps;
+      const z = flight.zBottom - (i + 0.5) * flight.tread;
+      addBox(kit, group, wood, [0.06, 0.95, 0.06],
+        [stair.openX, topY + 0.475, z], `${id}-stair-baluster`, 'high', 'stair');
+    }
   }
-  // Beams under the slab finish the ground-floor ceiling of the back room.
-  for (const bz of [stair.slabEdgeZ - 1.0, -stair.floorD * 0.22, -stair.floorD / 2 + 0.9]) {
-    if (bz >= stair.slabEdgeZ) continue;
+  // One slab per upper level over the back room, embedded into the side
+  // walls; intermediate slabs keep side pieces beside the stairwell notch
+  // where the next flight rises through.
+  flights.forEach((flight, k) => {
+    const slabY = flight.topY;
+    const soffitY = slabY - UPPER_SLAB_THICKNESS;
+    const frontEdge = flight.slabEdgeZ;
+    const notchEdge = k + 1 < flights.length ? flights[k + 1].slabEdgeZ : frontEdge;
+    addBox(kit, group, floorMaterial, [stair.floorW + 0.3, UPPER_SLAB_THICKNESS, notchEdge - slabBackZ],
+      [0, slabY - UPPER_SLAB_THICKNESS / 2, (notchEdge + slabBackZ) / 2],
+      `${id}-upper-floor`, 'base', 'upper-floor');
+    if (notchEdge < frontEdge - 0.01) {
+      const sideLen = frontEdge - notchEdge;
+      const sideZ = (notchEdge + frontEdge) / 2;
+      const pieces = [
+        [-stair.floorW / 2 - 0.15, stair.minX + 0.15],
+        [stair.maxX - 0.15, stair.floorW / 2 + 0.15],
+      ];
+      for (const [x0, x1] of pieces) {
+        if (x1 - x0 < 0.05) continue;
+        addBox(kit, group, floorMaterial, [x1 - x0, UPPER_SLAB_THICKNESS, sideLen],
+          [(x0 + x1) / 2, slabY - UPPER_SLAB_THICKNESS / 2, sideZ],
+          `${id}-upper-floor-side`, 'base', 'upper-floor');
+      }
+    }
+    // Edge beam and support posts carry the slab over the room below.
+    addBox(kit, group, trim, [stair.floorW, 0.24, 0.16],
+      [0, slabY - 0.21, frontEdge + 0.02], `${id}-upper-edge-beam`, 'high', 'upper-floor');
+    const belowY = k === 0 ? groundY : flights[k - 1].topY;
+    for (const px of [-stair.floorW / 2 + 0.45, stair.floorW / 2 - 0.45]) {
+      if (px >= stair.minX - 0.2 && px <= stair.maxX + 0.2) continue;
+      addBox(kit, group, wood, [0.18, soffitY - belowY, 0.18],
+        [px, (belowY + soffitY) / 2, frontEdge - 0.4], `${id}-upper-post`, 'high', 'upper-floor');
+    }
+    // Guardrail along the slab front edge, with a gap at the stair arrival.
+    const guardEndX = -stair.side * stair.floorW / 2;
+    const guardLen = Math.abs(guardEndX - stair.openX);
+    addBox(kit, group, trim, [guardLen, 0.06, 0.08],
+      [(guardEndX + stair.openX) / 2, slabY + 0.92, frontEdge - 0.06], `${id}-upper-guardrail`, 'high', 'upper-floor');
+    for (let f = 0.08; f < 0.96; f += 0.14) {
+      const gx = stair.openX + (guardEndX - stair.openX) * f;
+      addBox(kit, group, wood, [0.05, 0.92, 0.05],
+        [gx, slabY + 0.46, frontEdge - 0.06], `${id}-upper-baluster`, 'high', 'upper-floor');
+    }
+  });
+  // Beams under the first slab finish the ground-floor ceiling of the back room.
+  const firstSoffitY = flights[0].topY - UPPER_SLAB_THICKNESS;
+  for (const bz of [flights[0].slabEdgeZ - 1.0, -stair.floorD * 0.22, -stair.floorD / 2 + 0.9]) {
+    if (bz >= flights[0].slabEdgeZ) continue;
     addBox(kit, group, wood, [stair.floorW, 0.16, 0.14],
-      [0, stair.soffitY - 0.08, bz], `${id}-upper-beam`, 'high', 'ceiling-beam');
+      [0, firstSoffitY - 0.08, bz], `${id}-upper-beam`, 'high', 'ceiling-beam');
   }
-  // Balustrade along the open side of the flight and along the slab edge.
-  const railLen = Math.hypot(stair.run, stair.rise) + 0.25;
-  const railAngle = Math.atan2(stair.rise, stair.run);
-  addBox(kit, group, trim, [0.07, 0.05, railLen],
-    [stair.openX, groundY + stair.rise / 2 + 0.95, stair.zBottom - stair.run / 2],
-    `${id}-stair-rail`, 'high', 'stair', [railAngle, 0, 0]);
-  for (let i = 0; i < stair.steps; i += 2) {
-    const topY = groundY + stair.rise * (i + 1) / stair.steps;
-    const z = stair.zBottom - (i + 0.5) * stair.tread;
-    addBox(kit, group, wood, [0.06, 0.95, 0.06],
-      [stair.openX, topY + 0.475, z], `${id}-stair-baluster`, 'high', 'stair');
-  }
-  const guardEndX = -stair.side * stair.floorW / 2;
-  const guardLen = Math.abs(guardEndX - stair.openX);
-  addBox(kit, group, trim, [guardLen, 0.06, 0.08],
-    [(guardEndX + stair.openX) / 2, stair.upperY + 0.92, stair.slabEdgeZ - 0.06],
-    `${id}-upper-guardrail`, 'high', 'upper-floor');
-  for (let f = 0.08; f < 0.96; f += 0.14) {
-    const gx = stair.openX + (guardEndX - stair.openX) * f;
-    addBox(kit, group, wood, [0.05, 0.92, 0.05],
-      [gx, stair.upperY + 0.46, stair.slabEdgeZ - 0.06], `${id}-upper-baluster`, 'high', 'upper-floor');
-  }
-  // A lantern hangs from the slab soffit over the back room's ground
-  // floor; the main lamp serves the double-height entry hall and the
-  // upper floor above it.
-  addLanternFixture(kit, group, materials, id, 0, stair.slabEdgeZ - 1.7, stair.soffitY, stair.soffitY - 0.55, 1, false);
+  // A lantern hangs from the first slab soffit over the back room's ground
+  // floor; the main lamp serves the entry hall void and the floors above.
+  addLanternFixture(kit, group, materials, id, 0, flights[0].slabEdgeZ - 1.7, firstSoffitY, firstSoffitY - 0.55, 1, false);
 }
 
 function addLighthouseStair(kit, group, building, floorMaterial, trim, wood, spec) {

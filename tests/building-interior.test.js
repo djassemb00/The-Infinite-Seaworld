@@ -441,3 +441,14 @@ test('room program fixtures land in residential and bathhouse plans', () => {
     assert.ok(makePlayerFurnitureSpec(kind, 0, 0), `catalog kind ${kind} produces a spec`);
   }
 });
+
+test('commercial roles get shopfront glazing on the facade', () => {
+  const shop = makeBuilding({ id: 'test-shopfront', variant: 'shop', width: 7, depth: 5.5, height: 6.4, floors: 2 });
+  const fronts = getWindowSpecs(shop).filter((s) => s.side === 'front');
+  const wide = fronts.filter((s) => s.alongWidth >= 2.2);
+  assert.ok(wide.length >= 1, 'shop front has a wide shopfront window');
+  assert.ok(wide.every((s) => s.minY < 1.0), 'shopfront sill sits low (display glazing)');
+  const house = makeBuilding({ id: 'test-house-front', variant: 'house', width: 7, depth: 5.5, height: 3.2 });
+  const houseFronts = getWindowSpecs(house).filter((s) => s.side === 'front');
+  assert.ok(houseFronts.every((s) => s.alongWidth < 1.6), 'houses keep domestic window sizes');
+});
