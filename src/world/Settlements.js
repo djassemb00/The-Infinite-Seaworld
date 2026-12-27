@@ -509,6 +509,7 @@ export class SettlementField {
       ...palette,
       walls: [palette.wall],
       roofStyle: building.variant === 'lighthouse' ? 'flat' : palette.roofStyle,
+      lotHeightSampler: (x, z) => sampleHeight(x, z, this.worldSeed),
     };
     if (!building.gtaInterior) {
       detailMaterials.window = detailMaterials.windowClear || detailMaterials.window;

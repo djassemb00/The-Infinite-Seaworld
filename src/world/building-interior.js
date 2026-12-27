@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildingContains, buildingCorners, localToWorld } from './building-geometry.js';
-import { hash32, seededRandom } from './random.js';
+import { hash32, hashUnit, seededRandom } from './random.js';
 
 /** Shared architectural dimensions for the enterable building shell. */
 export const INTERIOR_WALL_THICKNESS = 0.18;
@@ -3125,6 +3125,143 @@ function lighthouseBlocked(building, point, relativeY, furnitureSpecs) {
 }
 
 /** Player collision query in world space, including walls, glass and furniture. */
+const LOT_GARDEN_VARIANTS = new Set(['house', 'villa', 'inn', 'tavern', 'bathhouse', 'observatory']);
+const LOT_YARD_VARIANTS = new Set(['workshop', 'factory', 'granary', 'boathouse']);
+const LOT_NONE_VARIANTS = new Set(['shop', 'castle', 'lighthouse', 'watchtower']);
+
+/**
+ * Deterministic lot dressing for one building: a door path that spills out
+ * to the street, an optional low perimeter fence with a front gate, and
+ * garden/yard planting counts. Everything is sized from the neighbour
+ * clearances so pieces never reach into the next plot. Visual only, apart
+ * from the fence segments returned by `lotCollisionRects`.
+ */
+export function getLotSpec(building) {
+  if (!building || building.facadeId) return null;
+  const variant = building.variant;
+  // Buildings that never went through layout assignment (unit-test
+  // literals) get a tight urban plot: short path only, no fence.
+  const clear = building.lotClearance || { front: 1.2, rear: 1.2, left: 1.0, right: 1.0 };
+  const width = Math.max(0.8, building?.width || 2.8);
+  const depth = Math.max(0.8, building?.depth || 2.8);
+  const seed = building?.id || 'building';
+  let kind = 'garden';
+  if (LOT_NONE_VARIANTS.has(variant)) kind = 'none';
+  else if (LOT_YARD_VARIANTS.has(variant)) kind = 'yard';
+  else if (!LOT_GARDEN_VARIANTS.has(variant)) {
+    kind = hashUnit(seed, 'lot-kind-v1') < 0.5 ? 'garden' : 'yard';
+  }
+  if (kind === 'none') return null;
+
+  const front = Math.max(0.1, clear.front || 0.1);
+  const side = Math.max(0.1, Math.min(clear.left || 0.1, clear.right || 0.1));
+  const rear = Math.max(0.1, clear.rear || 0.1);
+
+  // Door path: from the threshold out past the plot edge toward the road.
+  const doorX = building.type === 'courtyard' ? 0 : (building.doorOffset || 0);
+  const pathWidth = 0.85;
+  const pathLength = Math.min(front + 0.5, 2.8) + 0.55;
+  const massing = building.massing || null;
+  let pathZ0 = depth / 2;
+  if (massing?.kind === 'bay-front') {
+    // A street bay sits beside the door; start the path past it when the
+    // door axis would otherwise run through the bay box.
+    const bayW = Math.min(2.7, Math.max(1.6, width * 0.36));
+    const bayX = massing.side * (width / 2 - bayW / 2 - 0.3);
+    if (Math.abs(doorX - bayX) < (bayW + pathWidth) / 2 + 0.1) {
+      pathZ0 = depth / 2 + (massing.extension || 0.85);
+    }
+  }
+
+  // Perimeter fence (front + sides, open at the rear and at the gate).
+  // A side annex uses one strip itself, so that side stays unfenced.
+  const fenceChance = kind === 'garden' ? 0.55 : 0.35;
+  const hasFence = front >= 1.3 && side >= 1.1
+    && hashUnit(seed, 'lot-fence-v1') < fenceChance;
+  const setback = Math.min(front - 0.35, side - 0.35, 2.2);
+  const annexSide = massing?.kind === 'side-annex' ? massing.side : 0;
+  const fence = hasFence ? {
+    frontZ: depth / 2 + setback,
+    sideX: width / 2 + setback,
+    gateX: doorX,
+    gateHalf: pathWidth / 2 + 0.18,
+    rearZ: -depth / 2 + 0.5,
+    left: annexSide !== -1,
+    right: annexSide !== 1,
+  } : null;
+
+  // Planting clusters hug the walls and corners the path does not use.
+  const plantChance = kind === 'garden' ? 0.85 : 0.55;
+  const hasPlanting = hashUnit(seed, 'lot-plant-v1') < plantChance
+    && (side >= 0.9 || rear >= 1.2);
+  let planting = null;
+  if (hasPlanting) {
+    const leftClear = Math.max(0.1, clear.left || 0.1);
+    const rightClear = Math.max(0.1, clear.right || 0.1);
+    const candidates = [];
+    if (leftClear >= 1.15 && annexSide !== -1) {
+      candidates.push({ x: -(width / 2 + 0.6), z: -depth * 0.15, zone: 'side' });
+    }
+    if (rightClear >= 1.15 && annexSide !== 1) {
+      candidates.push({ x: width / 2 + 0.6, z: depth * 0.1, zone: 'side' });
+    }
+    if (rear >= 1.25 && !(massing?.kind === 'rear-annex' && massing.side < 0)) {
+      candidates.push({ x: -width * 0.25, z: -(depth / 2 + 0.65), zone: 'rear' });
+    }
+    if (rear >= 1.25 && !(massing?.kind === 'rear-annex' && massing.side > 0)) {
+      candidates.push({ x: width * 0.25, z: -(depth / 2 + 0.65), zone: 'rear' });
+    }
+    if (front >= 1.2) {
+      candidates.push({ x: -(width / 2 + 0.5), z: depth / 2 + 0.55, zone: 'front' });
+      candidates.push({ x: width / 2 + 0.5, z: depth / 2 + 0.55, zone: 'front' });
+    }
+    // Deterministic rotation so neighbouring houses vary their clusters.
+    const rot = Math.floor(hashUnit(seed, 'lot-spot-v1') * Math.max(1, candidates.length));
+    const ordered = candidates.map((_, i) => candidates[(i + rot) % candidates.length]);
+    const bushCount = Math.min(
+      ordered.length,
+      1 + Math.floor(hashUnit(seed, 'lot-bushes-v1') * (kind === 'garden' ? 3 : 2)),
+    );
+    const spots = ordered.slice(0, bushCount).map((spot) => ({ ...spot, big: false }));
+    const wantsTree = (leftClear >= 1.9 || rightClear >= 1.9 || rear >= 2.0)
+      && hashUnit(seed, 'lot-trees-v1') < 0.5;
+    if (wantsTree && spots.length < ordered.length) {
+      const rest = ordered.slice(spots.length);
+      const treeSpot = rest.find((spot) => spot.zone !== 'front') || rest[0];
+      if (treeSpot) spots.push({ ...treeSpot, big: true });
+    }
+    if (spots.length) planting = { spots };
+  }
+
+  return {
+    kind,
+    path: { x: doorX, z0: pathZ0, length: pathLength, width: pathWidth },
+    fence,
+    planting,
+  };
+}
+
+/** Fence segments in building-local coords (front run split at the gate). */
+export function lotCollisionRects(building) {
+  const spec = getLotSpec(building);
+  if (!spec?.fence) return [];
+  const { fence } = spec;
+  const t = 0.09;
+  const rects = [];
+  const x0 = -fence.sideX;
+  const x1 = fence.sideX;
+  const g0 = fence.gateX - fence.gateHalf;
+  const g1 = fence.gateX + fence.gateHalf;
+  const span = (xa, za, xb, zb) => ({
+    x: (xa + xb) / 2, z: (za + zb) / 2, w: Math.abs(xb - xa), d: Math.abs(zb - za),
+  });
+  if (g0 > x0) rects.push(span(x0, fence.frontZ - t, g0, fence.frontZ + t));
+  if (g1 < x1) rects.push(span(g1, fence.frontZ - t, x1, fence.frontZ + t));
+  if (fence.left !== false) rects.push(span(x0 - t, fence.rearZ, x0 + t, fence.frontZ));
+  if (fence.right !== false) rects.push(span(x1 - t, fence.rearZ, x1 + t, fence.frontZ));
+  return rects;
+}
+
 export function isBuildingBlocked(building, x, z, y = 0) {
   const point = worldToBuildingLocal(building, x, z);
   const relativeY = y - building.position.y;
@@ -3174,6 +3311,16 @@ export function isBuildingBlocked(building, x, z, y = 0) {
         && relativeY > -1 && relativeY < INTERIOR_FLOOR_HEIGHT + service.height + 0.15
         && Math.abs(point.x - service.x) <= service.width / 2 + 0.03
         && Math.abs(point.z - service.z) <= wallThickness(building) / 2 + 0.05) return true;
+    }
+  }
+  // Lot fence segments (front run split at the gate, sides open at the
+  // rear) block at ground level around the facade; pseudo rooms return
+  // no rects (see getLotSpec), so the GTA recursion below is unaffected.
+  if (relativeY > -1 && relativeY < 1.25
+    && (Math.abs(point.x) >= (building.width || 0) / 2 + 0.6
+      || point.z >= (building.depth || 0) / 2 + 0.8)) {
+    for (const rect of lotCollisionRects(building)) {
+      if (pointInRect(point, rect, 0.02)) return true;
     }
   }
   if (building.gtaInterior) {

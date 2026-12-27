@@ -327,6 +327,7 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
       roofStyle: building.variant === 'lighthouse'
         ? 'flat'
         : building.roofStyle || (building.type === 'dome' ? 'dome' : 'flat'),
+      lotHeightSampler: heightSampler,
     };
     if (!building.gtaInterior) {
       detailMaterials.window = detailMaterials.windowClear || detailMaterials.window;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { hash32, hashUnit } from './random.js';
-import { addBuildingInterior, getDoorSpec, INTERIOR_FLOOR_HEIGHT, maxStairFloorsForDepth } from './building-interior.js';
+import { addBuildingInterior, getDoorSpec, getLotSpec, INTERIOR_FLOOR_HEIGHT, maxStairFloorsForDepth } from './building-interior.js';
 import { isLargeBuilding, normalizeSizeClass } from './building-sizes.js';
 import { buildingContains, localToWorld } from './building-geometry.js';
 
@@ -103,6 +103,7 @@ export function assignBuildingVariants(buildings, options = {}) {
   for (const building of buildings) {
     building.variant = buildingVariantFor(building, options);
   }
+  assignLotClearances(buildings);
   assignBuildingMassing(buildings);
   assignGtaInteriors(buildings, options.origin);
   return buildings;
@@ -208,15 +209,15 @@ export function assignGtaInteriors(buildings, origin) {
 }
 
 /** Distance from one facade side to the nearest neighbouring footprint. */
-function massingClearance(buildings, building, direction) {
+function massingClearance(buildings, building, direction, maxDist = 3) {
   const delta = direction === 'front' ? [0, 1]
     : direction === 'rear' ? [0, -1]
     : direction === 'right' ? [1, 0] : [-1, 0];
-  let best = 3;
+  let best = maxDist;
   for (const step of [-0.3, 0, 0.3]) {
     const localX = delta[0] * (building.width / 2) + (delta[1] !== 0 ? step * building.width : 0);
     const localZ = delta[1] * (building.depth / 2) + (delta[0] !== 0 ? step * building.depth : 0);
-    for (let distance = 0.15; distance <= 3.001; distance += 0.15) {
+    for (let distance = 0.15; distance <= maxDist + 0.001; distance += 0.15) {
       const point = localToWorld(building, localX + delta[0] * distance, localZ + delta[1] * distance);
       if (buildings.some((other) => other !== building && buildingContains(other, point.x, point.z, 0.02))) {
         best = Math.min(best, distance);
@@ -238,6 +239,27 @@ const MASSING_SKIP_VARIANTS = new Set(['castle', 'lighthouse', 'observatory']);
  * and the kit builds the extra volume from it. Landmark crowns (castle,
  * lighthouse, observatory), courtyard plans and towers keep their silhouettes.
  */
+/**
+ * Yard extents around one building: from each facade to the nearest
+ * neighbour (capped at 4 m), falling back to the full cap when the layout
+ * is unknown. Lot dressing (paths, fences, planting) reads these to stay
+ * off neighbouring plots.
+ */
+function assignLotClearances(buildings) {
+  for (const building of buildings) {
+    if (!building || !building.position) {
+      building.lotClearance = { front: 4, rear: 4, left: 4, right: 4 };
+      continue;
+    }
+    building.lotClearance = {
+      front: massingClearance(buildings, building, 'front', 4),
+      rear: massingClearance(buildings, building, 'rear', 4),
+      left: massingClearance(buildings, building, 'left', 4),
+      right: massingClearance(buildings, building, 'right', 4),
+    };
+  }
+}
+
 function assignBuildingMassing(buildings) {
   for (const building of buildings) {
     building.massing = null;
@@ -916,6 +938,104 @@ export function addBuildingVariantDetails(kit, group, building, materials) {
     box(palette.trim, [door.width + 0.50, 0.16, 0.22], [door.x, door.height + 0.36, door.z + 0.08], 'castle-gate-lintel', 'base');
     cylinder(palette.wood, [0.035], 1.55, 8, [width * 0.28, height + 1.05, 0], 'castle-flagpole', 'base');
     box(palette.shutter, [0.58, 0.32, 0.04], [width * 0.28 + 0.29, height + 1.58, 0], 'castle-banner');
+  }
+
+  // Lot cladding: door path, perimeter fence with gate, and planting,
+  // sized from neighbour clearances (getLotSpec) so pieces stay on the
+  // plot. Path slabs and planting follow sampled terrain when the caller
+  // supplies a lotHeightSampler (both settlement renderers do).
+  const lot = getLotSpec(building);
+  if (lot) {
+    const lotSampler = typeof materials?.lotHeightSampler === 'function' ? materials.lotHeightSampler : null;
+    const baseY = building.position?.y || 0;
+    const groundYAt = (lx, lz) => {
+      if (lotSampler && building.position) {
+        const w = localToWorld(building, lx, lz);
+        const h = lotSampler(w.x, w.z);
+        if (Number.isFinite(h)) return h - baseY;
+      }
+      return -0.14;
+    };
+    const pathMaterial = materials?.path || palette.trim;
+
+    // Stepped slabs from the threshold out to the street.
+    const segs = 4;
+    const segLen = lot.path.length / segs;
+    for (let i = 0; i < segs; i++) {
+      const zA = lot.path.z0 + segLen * i;
+      const zB = zA + segLen;
+      const yA = groundYAt(lot.path.x, zA);
+      const yB = groundYAt(lot.path.x, zB);
+      const pitch = Math.atan2(yA - yB, segLen);
+      box(pathMaterial, [lot.path.width, 0.07, segLen + 0.05],
+        [lot.path.x, (yA + yB) / 2 + 0.045, (zA + zB) / 2],
+        'lot-path', 'base', [pitch, 0, 0]);
+    }
+
+    if (lot.fence) {
+      const { fence } = lot;
+      const x0 = -fence.sideX;
+      const x1 = fence.sideX;
+      const g0 = fence.gateX - fence.gateHalf;
+      const g1 = fence.gateX + fence.gateHalf;
+      const postAt = (x, z, name, tall = false) => {
+        const gy = groundYAt(x, z);
+        const hgt = tall ? 1.75 : 1.45;
+        box(palette.wood, [tall ? 0.13 : 0.09, hgt, tall ? 0.13 : 0.09],
+          [x, gy + hgt / 2 - 0.25, z], name, 'base');
+      };
+      const railRun = (fromX, fromZ, toX, toZ, name) => {
+        const len = Math.hypot(toX - fromX, toZ - fromZ);
+        if (len < 0.12) return;
+        const midX = (fromX + toX) / 2;
+        const midZ = (fromZ + toZ) / 2;
+        const gy = groundYAt(midX, midZ);
+        const yaw = Math.atan2(toX - fromX, toZ - fromZ);
+        for (const ry of [0.48, 0.86]) {
+          box(palette.wood, [0.05, 0.08, len], [midX, gy + ry, midZ], name, 'base', [0, yaw, 0]);
+        }
+        const posts = Math.max(1, Math.round(len / 1.15));
+        for (let i = 0; i <= posts; i++) {
+          const t = i / posts;
+          postAt(fromX + (toX - fromX) * t, fromZ + (toZ - fromZ) * t, 'lot-fence-post');
+        }
+      };
+      if (g0 > x0 + 0.1) railRun(x0, fence.frontZ, g0, fence.frontZ, 'lot-fence-front');
+      if (g1 < x1 - 0.1) railRun(g1, fence.frontZ, x1, fence.frontZ, 'lot-fence-front');
+      if (fence.left !== false) railRun(x0, fence.rearZ, x0, fence.frontZ, 'lot-fence-side');
+      if (fence.right !== false) railRun(x1, fence.rearZ, x1, fence.frontZ, 'lot-fence-side');
+      // Gate posts and an open leaf swung into the yard.
+      postAt(g0, fence.frontZ, 'lot-gate-post', true);
+      postAt(g1, fence.frontZ, 'lot-gate-post', true);
+      const leafW = Math.max(0.3, (g1 - g0) * 0.88);
+      const gy = groundYAt(g0, fence.frontZ);
+      const swing = 0.65;
+      const dirX = Math.cos(swing);
+      const dirZ = -Math.sin(swing);
+      box(palette.wood, [leafW, 0.5, 0.045],
+        [g0 + dirX * leafW / 2, gy + 0.62, fence.frontZ + dirZ * leafW / 2],
+        'lot-gate-leaf', 'base', [0, swing, 0]);
+    }
+
+    if (lot.planting) {
+      for (let i = 0; i < lot.planting.spots.length; i++) {
+        const spot = lot.planting.spots[i];
+        const gy = groundYAt(spot.x, spot.z);
+        const v = hashUnit(id, `lot-plant-spot-${i}`);
+        if (spot.big) {
+          const hgt = 1.5 + v * 0.5;
+          cylinder(palette.wood, [0.09, 0.13], hgt, 7,
+            [spot.x, gy + hgt / 2 - 0.1, spot.z], 'lot-tree-trunk', 'base');
+          sphere(palette.leaf, 0.85 + v * 0.3,
+            [spot.x, gy + hgt + 0.5, spot.z], 'lot-tree-canopy', 'base', [1, 0.85, 1]);
+          sphere(palette.leaf, 0.55,
+            [spot.x + 0.45, gy + hgt + 0.2, spot.z + 0.2], 'lot-tree-canopy-side', 'base', [1, 0.8, 1]);
+        } else {
+          const r = 0.32 + v * 0.22;
+          sphere(palette.leaf, r, [spot.x, gy + r * 0.55, spot.z], 'lot-bush', 'base', [1, 0.72, 1]);
+        }
+      }
+    }
   }
 
   if (!building.gtaInterior) addBuildingInterior(kit, group, building, materials);
