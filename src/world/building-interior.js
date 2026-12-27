@@ -151,6 +151,105 @@ function storyCount(building) {
 }
 
 /**
+ * Facade-shaped stand-in for a GTA pseudo room. The pseudo building
+ * records its facade's measurements at assignment time (see
+ * assignGtaInteriors); dressing specs (windows, balconies) are computed
+ * once on the facade and mapped proportionally into the room, so the
+ * window you see from the street is the window you stand beside inside.
+ */
+function facadeProxyFor(building) {
+  if (!building?.facadeId || !building.facadeWidth) return null;
+  return {
+    id: building.facadeId,
+    variant: building.variant,
+    type: building.type,
+    width: building.facadeWidth,
+    depth: building.facadeDepth,
+    height: building.facadeHeight,
+    floors: building.facadeFloors,
+    roofStyle: building.facadeRoofStyle || building.roofStyle,
+    doorOffset: (building.doorOffset || 0)
+      * (building.facadeWidth / Math.max(1, building.width || building.facadeWidth)),
+    wallTone: building.facadeWallTone || 0,
+    massing: building.facadeMassing || null,
+  };
+}
+
+/**
+ * Balcony dressing shared by the facade kit and the interior: slab size,
+ * height, and centre on the front wall. The kit draws the slab and rails
+ * on the street facade; the interior converts the upper front window at
+ * the same centre into a walkable balcony door onto a matching slab.
+ */
+export function getBalconySpec(building) {
+  if (!building || building.type === 'courtyard' || building.variant === 'lighthouse') return null;
+  const proxy = facadeProxyFor(building);
+  if (proxy) {
+    const facadeSpec = getBalconySpec(proxy);
+    if (!facadeSpec) return null;
+    const scaleX = building.width / Math.max(1, proxy.width);
+    const scaleZ = building.depth / Math.max(1, proxy.depth);
+    return {
+      x: facadeSpec.x * scaleX,
+      width: Math.min(2.6, facadeSpec.width * scaleX),
+      y: INTERIOR_UPPER_FLOOR_Y - 0.05,
+      depth: Math.max(0.65, facadeSpec.depth * scaleZ),
+    };
+  }
+  const door = getDoorSpec(building);
+  if (building.variant === 'villa') {
+    if (!building.height || building.height < 4) return null;
+    return {
+      x: 0,
+      width: Math.min(building.width * 0.72, 2.2),
+      y: Math.max(2.65, INTERIOR_FLOOR_HEIGHT + door.height + 0.25),
+      depth: 0.65,
+    };
+  }
+  const hash = hash32(building.id || 'building', 'building-kit-v1', building.wallTone || 0);
+  const eligible = building.height > 4 && building.variant !== 'watchtower'
+    && (building.type === 'tower' || ((building.floors || 0) > 1 && hash % 2 === 0));
+  if (!eligible) return null;
+  return { x: 0, width: Math.min(1.8, building.width * 0.68), y: 2.65, depth: 0.72 };
+}
+
+/** Ground-floor fireplace furniture spec (the hearth the chimney serves). */
+function firstFireplaceSpec(building) {
+  if (!building) return null;
+  return getFurnitureSpecs(building).find(
+    (spec) => spec.kind === 'fireplace' && (spec.baseY ?? 0) < 1,
+  ) || null;
+}
+
+/**
+ * Chimney placement aligned to the ground-floor fireplace: the stack
+ * rises through the rear roof slope directly above the hearth furniture
+ * inside. GTA facades derive it proportionally from the pseudo room's
+ * fireplace. Returns null for roles without a hearth (workshops and
+ * factories vent industrially instead).
+ */
+export function getChimneySpec(building) {
+  if (!building || building.type === 'courtyard' || building.variant === 'lighthouse') return null;
+  if (['workshop', 'factory'].includes(building.variant)) return null;
+  // GTA facades align to the pseudo room's actual hearth (the facade's
+  // own furniture specs are never built), mapped to facade scale.
+  let fireplace = null;
+  let scaleX = 1;
+  if (building.gtaInterior?.facadeId) {
+    fireplace = firstFireplaceSpec(building.gtaInterior);
+    if (fireplace) scaleX = (building.width || 1) / Math.max(1, building.gtaInterior.width || 1);
+  }
+  if (!fireplace) fireplace = firstFireplaceSpec(building);
+  if (!fireplace) return null;
+  return {
+    x: fireplace.x * scaleX,
+    z: -building.depth / 2 + wallThickness(building) / 2 + 0.3,
+    fireplaceX: fireplace.x * scaleX,
+    fireplaceZ: fireplace.z,
+  };
+}
+
+/**
  * Window openings are shared by the shell and the decorative window kit. A
  * window is a real hole in the render wall, but a solid glass collider; only
  * the front door is a traversable opening.
@@ -203,7 +302,61 @@ function massingWallFootprints(building) {
   return out;
 }
 
+/**
+ * Window openings for one building. Embedded buildings compute directly
+ * (the facade kit renders the same specs, so outside and inside match
+ * 1:1). GTA pseudo rooms map the facade layout proportionally: same
+ * story, same relative position along the wall, band heights scaled to
+ * the room's story height. Stories the capped room does not have drop
+ * their windows instead of floating above the interior ceiling.
+ */
 export function getWindowSpecs(building) {
+  const proxy = facadeProxyFor(building);
+  if (!proxy) return computeWindowSpecs(building);
+  const facadeSpecs = computeWindowSpecs(proxy);
+  const thickness = wallThickness(building);
+  const halfW = building.width / 2;
+  const halfD = building.depth / 2;
+  const scaleX = building.width / Math.max(1, proxy.width);
+  const scaleZ = building.depth / Math.max(1, proxy.depth);
+  const facadeStories = storyCount(proxy);
+  const roomStories = storyCount(building);
+  const facadeStoryH = (proxy.height || 3) / facadeStories;
+  const roomStoryH = (building.height || 3) / roomStories;
+  const yScale = roomStoryH / Math.max(0.1, facadeStoryH);
+  const mapped = [];
+  for (const spec of facadeSpecs) {
+    const story = Math.min(facadeStories - 1, Math.max(0, Math.floor(spec.centerY / facadeStoryH)));
+    if (story >= roomStories) continue;
+    const centerY = story * roomStoryH + (spec.centerY - story * facadeStoryH) * yScale;
+    const height = Math.max(0.5, spec.height * yScale);
+    const minY = Math.max(0.28, centerY - height / 2);
+    const maxY = Math.min(building.height - 0.16, minY + height);
+    if (maxY - minY < 0.22) continue;
+    const out = { ...spec, centerY: (minY + maxY) / 2, minY, maxY, height: maxY - minY };
+    if (spec.side === 'front' || spec.side === 'back') {
+      out.alongWidth = Math.max(0.46, Math.min(spec.alongWidth * scaleX, building.width * 0.5));
+      const maxAlong = Math.max(0, halfW - out.alongWidth / 2 - 0.12);
+      out.along = Math.max(-maxAlong, Math.min(maxAlong, spec.along * scaleX));
+      out.x = out.along;
+      out.z = spec.side === 'front' ? halfD - thickness / 2 : -halfD + thickness / 2;
+      out.w = out.alongWidth;
+      out.d = thickness;
+    } else {
+      out.alongWidth = Math.max(0.46, Math.min(spec.alongWidth * scaleZ, building.depth * 0.5));
+      const maxAlong = Math.max(0, halfD - out.alongWidth / 2 - 0.12);
+      out.along = Math.max(-maxAlong, Math.min(maxAlong, spec.along * scaleZ));
+      out.z = out.along;
+      out.x = spec.side === 'right' ? halfW - thickness / 2 : -halfW + thickness / 2;
+      out.w = thickness;
+      out.d = out.alongWidth;
+    }
+    mapped.push(out);
+  }
+  return mapped;
+}
+
+function computeWindowSpecs(building) {
   if (building.type === 'courtyard' || building.variant === 'lighthouse') return [];
   const thickness = wallThickness(building);
   const halfW = building.width / 2;
@@ -303,6 +456,36 @@ export function getWindowSpecs(building) {
         && Math.abs(win.along - baySpec.cx) < baySpec.bayW / 2 + win.alongWidth / 2 - 0.02) {
         specs.splice(i, 1);
       }
+    }
+  }
+  // Balcony alignment: the upper front window nearest the balcony centre
+  // becomes a full-height balcony door opening onto the facade slab
+  // (the kit draws the matching slab/rails outside; the floor sampler
+  // and rail colliders make it standable).
+  const balconySpec = getBalconySpec(building);
+  if (balconySpec && stories >= 2) {
+    let doorWindow = null;
+    for (const spec of specs) {
+      if (spec.side !== 'front') continue;
+      if (Math.floor(spec.centerY / storyHeight) < 1) continue;
+      if (!doorWindow || Math.abs(spec.along - balconySpec.x) < Math.abs(doorWindow.along - balconySpec.x)) {
+        doorWindow = spec;
+      }
+    }
+    if (doorWindow) {
+      const baseY = getInteriorStairSpec(building) ? INTERIOR_UPPER_FLOOR_Y : storyHeight;
+      doorWindow.along = balconySpec.x;
+      doorWindow.x = balconySpec.x;
+      doorWindow.alongWidth = Math.min(balconySpec.width * 0.55, 1.05);
+      doorWindow.w = doorWindow.alongWidth;
+      // Sill 6 cm below the floor surface (like the main door opening):
+      // the wall strip under the sill must not clip a body standing
+      // exactly at floor level inside the doorway.
+      doorWindow.minY = baseY - 0.06;
+      doorWindow.maxY = Math.min(building.height - 0.16, baseY + 1.89);
+      doorWindow.height = doorWindow.maxY - doorWindow.minY;
+      doorWindow.centerY = (doorWindow.minY + doorWindow.maxY) / 2;
+      doorWindow.balconyDoor = true;
     }
   }
   const footprints = massingWallFootprints(building);
@@ -451,7 +634,9 @@ export function getCollisionRects(building) {
   ] : [];
   const rects = [
     ...structuralWalls,
-    ...getWindowSpecs(building).map((spec) => rect(spec.x, spec.z, spec.w, spec.d, spec.minY, spec.maxY, 'window')),
+    // Balcony doors are walkable openings, not glass: no collider.
+    ...getWindowSpecs(building).filter((spec) => !spec.balconyDoor)
+      .map((spec) => rect(spec.x, spec.z, spec.w, spec.d, spec.minY, spec.maxY, 'window')),
     ...getPartitionRects(building),
     ...getRoomDividerRects(building),
     ...annexRects,
@@ -465,6 +650,18 @@ export function getCollisionRects(building) {
     const door = getDoorSpec(building);
     rects.push(rect(door.x, door.z, door.width + 0.1, wallThickness(building) + 0.12,
       -20, INTERIOR_FLOOR_HEIGHT + door.height, 'door'));
+  }
+  // Balcony rails keep the player on the slab (the pseudo room balcony
+  // otherwise opens onto the anchor void).
+  const balcony = getBalconySpec(building);
+  if (balcony) {
+    const railT = 0.07;
+    const railMinY = balcony.y - 0.05;
+    const railMaxY = balcony.y + 1.02;
+    const frontZ = building.depth / 2 + balcony.depth;
+    rects.push(rect(balcony.x, frontZ - railT / 2, balcony.width, railT, railMinY, railMaxY, 'balcony-rail'));
+    rects.push(rect(balcony.x - balcony.width / 2, building.depth / 2 + balcony.depth / 2, railT, balcony.depth, railMinY, railMaxY, 'balcony-rail'));
+    rects.push(rect(balcony.x + balcony.width / 2, building.depth / 2 + balcony.depth / 2, railT, balcony.depth, railMinY, railMaxY, 'balcony-rail'));
   }
   return rects;
 }
@@ -621,6 +818,14 @@ export function getInteriorFloorSurfaceAt(building, localPoint, eyeRelY) {
     } else {
       consider(penthouse.floorY);
     }
+  }
+  // Balcony slab outside the front wall (see getBalconySpec); the eye
+  // guard in `consider` keeps ground-floor walkers under it on the street.
+  const balcony = getBalconySpec(building);
+  if (balcony && Math.abs(localPoint.x - balcony.x) <= balcony.width / 2 + 0.05
+    && localPoint.z >= building.depth / 2 - 0.05
+    && localPoint.z <= building.depth / 2 + balcony.depth + 0.05) {
+    consider(balcony.y);
   }
   return best;
 }
@@ -3372,6 +3577,17 @@ export function getBuildingFloor(building, x, z, eyeY = null) {
     }
     if (inside) base = building.position.y + INTERIOR_FLOOR_HEIGHT;
   }
+  // Balcony slab: only for callers whose eye is already at balcony level,
+  // so street walkers under the slab keep the terrain height.
+  const balcony = getBalconySpec(building);
+  if (balcony && Number.isFinite(eyeY)
+    && point.z >= building.depth / 2 - 0.05
+    && point.z <= building.depth / 2 + balcony.depth + 0.05
+    && Math.abs(point.x - balcony.x) <= balcony.width / 2 + 0.05
+    && eyeY - building.position.y >= balcony.y + 0.3) {
+    const balAbs = building.position.y + balcony.y;
+    base = base === null ? balAbs : Math.max(base, balAbs);
+  }
   if (eyeY === null || !Number.isFinite(eyeY)) return base;
   const upper = embeddedUpperSurfaceAt(building, point, eyeY - building.position.y);
   if (upper === null) return base;
@@ -4701,6 +4917,20 @@ export function addBuildingInterior(kit, group, building, materials, options = {
     if (stairSpec) addInteriorStair(kit, group, building, materials, floorMaterial, trim, wood, stairSpec);
     const penthouseSpec = getPenthouseSpec(building);
     if (penthouseSpec) addPenthouse(kit, group, building, materials, floorMaterial, trim, wood, penthouseSpec);
+    // Pseudo-room balcony slab + rails (the facade kit draws the street
+    // version; embedded buildings reuse that same slab).
+    const balconySpec = building.facadeId ? getBalconySpec(building) : null;
+    if (balconySpec) {
+      const slabZ = building.depth / 2 + balconySpec.depth / 2;
+      kit.box(group, trim, [balconySpec.width, 0.12, balconySpec.depth + 0.15],
+        [balconySpec.x, balconySpec.y - 0.06, slabZ], `${id}-balcony-slab`, 'base');
+      for (const px of [-balconySpec.width / 2, 0, balconySpec.width / 2]) {
+        kit.box(group, wood, [0.06, 0.95, 0.06],
+          [balconySpec.x + px, balconySpec.y + 0.48, slabZ + balconySpec.depth / 2 - 0.04], `${id}-balcony-post`, 'base');
+      }
+      kit.box(group, wood, [balconySpec.width, 0.07, 0.07],
+        [balconySpec.x, balconySpec.y + 0.95, slabZ + balconySpec.depth / 2 - 0.04], `${id}-balcony-rail`, 'base');
+    }
     const observatoryDeck = getObservatoryDeckSpec(building);
     if (observatoryDeck) addObservatoryDeck(kit, group, building, floorMaterial, trim, wood, observatoryDeck);
     const courtyardGallery = getCourtyardGallerySpec(building);

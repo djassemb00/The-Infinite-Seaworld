@@ -425,7 +425,9 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
         for (const rect of penthouseSpec.walls) rectMesh(interiorWallMat, rect, `${pseudo.id}-penthouse-wall`);
         for (const win of penthouseSpec.windows) rectMesh(glassMaterial, win, `${pseudo.id}-glass`);
       }
-      for (const spec of getWindowSpecs(pseudo)) rectMesh(glassMaterial, spec, `${pseudo.id}-glass`);
+      for (const spec of getWindowSpecs(pseudo)) {
+        if (!spec.balconyDoor) rectMesh(glassMaterial, spec, `${pseudo.id}-glass`);
+      }
       addBuildingInterior(buildingKit, interiorGroup, pseudo, detailMaterials, { entranceSteps: false });
       const pseudoMatrix = localMatrix([
         pseudo.position.x - origin.x,

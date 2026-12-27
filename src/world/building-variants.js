@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { hash32, hashUnit } from './random.js';
-import { addBuildingInterior, getDoorSpec, getLotSpec, INTERIOR_FLOOR_HEIGHT, maxStairFloorsForDepth } from './building-interior.js';
+import { addBuildingInterior, getBalconySpec, getDoorSpec, getLotSpec, INTERIOR_FLOOR_HEIGHT, maxStairFloorsForDepth } from './building-interior.js';
 import { isLargeBuilding, normalizeSizeClass } from './building-sizes.js';
 import { buildingContains, localToWorld } from './building-geometry.js';
 
@@ -204,6 +204,17 @@ export function assignGtaInteriors(buildings, origin) {
       rotation: building.rotation || 0,
       massing: pseudoMassing,
       gtaInterior: null,
+      // Facade measurements for 1:1 dressing alignment: interior windows,
+      // balconies, and chimneys are mapped proportionally from the facade
+      // layout instead of being re-rolled from room dimensions.
+      facadeWidth: building.width,
+      facadeDepth: building.depth,
+      facadeHeight: building.height,
+      facadeFloors,
+      facadeType: building.type,
+      facadeRoofStyle: building.roofStyle,
+      facadeWallTone: building.wallTone || 0,
+      facadeMassing: building.massing || null,
     };
   }
 }
@@ -488,9 +499,10 @@ export function addBuildingVariantDetails(kit, group, building, materials) {
 
   if (variant === 'villa') {
     const door = getDoorSpec(building);
-    const balconyWidth = Math.min(width * 0.72, 2.2);
+    const balconySpec = getBalconySpec(building);
+    const balconyWidth = balconySpec?.width ?? Math.min(width * 0.72, 2.2);
     if (height >= 4) {
-      const balconyY = Math.max(2.65, INTERIOR_FLOOR_HEIGHT + door.height + 0.25);
+      const balconyY = balconySpec?.y ?? Math.max(2.65, INTERIOR_FLOOR_HEIGHT + door.height + 0.25);
       box(palette.trim, [balconyWidth, 0.12, 0.65], [0, balconyY, frontZ + 0.32], 'villa-balcony', 'base');
       for (const x of [-balconyWidth / 2, 0, balconyWidth / 2]) {
         box(palette.shutter, [0.06, 0.62, 0.06], [x, balconyY + 0.34, frontZ + 0.58], 'villa-balcony-post');

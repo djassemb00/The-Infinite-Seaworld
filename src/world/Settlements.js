@@ -614,7 +614,9 @@ export class SettlementField {
         for (const rect of penthouseSpec.walls) shellBox(rect, `${pseudo.id}-penthouse-wall`);
         for (const win of penthouseSpec.windows) glassBox(win);
       }
-      for (const spec of getWindowSpecs(pseudo)) glassBox(spec);
+      for (const spec of getWindowSpecs(pseudo)) {
+        if (!spec.balconyDoor) glassBox(spec);
+      }
       addBuildingInterior(this.buildingKit, interiorGroup, pseudo, detailMaterials, { entranceSteps: false });
       // Warm point lights at the main room lamp and in the entry zone in
       // front of the partition, lit only while the player occupies this

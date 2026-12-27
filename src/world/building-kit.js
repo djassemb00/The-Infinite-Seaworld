@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { hash32 } from './random.js';
 import { addBuildingVariantDetails } from './building-variants.js';
-import { addExteriorDoorDress, courtyardDimensions, getAnnexSpec, getAnnexWallRects, getBaySpec, getDoorSpec, getPenthouseSpec, getWindowSpecs, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
+import { addExteriorDoorDress, courtyardDimensions, getAnnexSpec, getAnnexWallRects, getBalconySpec, getBaySpec, getChimneySpec, getDoorSpec, getPenthouseSpec, getWindowSpecs, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
 
 export const BUILDING_KIT_VERSION = 16;
 
@@ -703,19 +703,30 @@ export class BuildingPartKit {
           'drainpipe',
         );
       }
-      // A restrained chimney on selected pitched roofs breaks the repeated
-      // box silhouette without changing the building footprint or collision.
-      if ((roofStyle === 'gable' || roofStyle === 'hip')
-        && !['workshop', 'factory'].includes(building.variant) && variant % 3 === 0) {
+      // Chimney aligned to the ground-floor fireplace (getChimneySpec):
+      // the stack rises through the rear slope (or flat slab) directly
+      // above the hearth. Pitched roofs without a hearth keep the older
+      // decorative stack on selected silhouettes.
+      const chimneySpec = getChimneySpec(building);
+      const decorativeChimney = (roofStyle === 'gable' || roofStyle === 'hip')
+        && !['workshop', 'factory'].includes(building.variant) && variant % 3 === 0;
+      if (chimneySpec || decorativeChimney) {
         const chimneyMaterial = trim || plinthMaterial || drainMaterial;
-        const chimneyX = roofStyle === 'gable' ? building.width * 0.24 : 0;
+        const chimneyX = chimneySpec ? chimneySpec.x : (roofStyle === 'gable' ? building.width * 0.24 : 0);
+        const chimneyZ = chimneySpec ? chimneySpec.z : 0;
         const roofTop = building.height + (building.roofHeight || 0.9);
+        const pitched = roofStyle === 'gable' || roofStyle === 'hip';
+        const baseY = chimneySpec
+          ? (pitched ? building.height + (building.roofHeight || 0.9) * 0.45 : building.height)
+          : roofTop;
+        const stackH = chimneySpec ? 1.5 : 0.78;
+        const stackCY = chimneySpec ? baseY + 0.4 : roofTop + 0.26;
         if (chimneyMaterial) {
           this.trimBox(
             group,
             chimneyMaterial,
-            [0.32, 0.78, 0.32],
-            [chimneyX, roofTop + 0.26, 0],
+            [0.32, stackH, 0.32],
+            [chimneyX, stackCY, chimneyZ],
             `${id}-chimney`,
             'high',
             'chimney',
@@ -724,7 +735,7 @@ export class BuildingPartKit {
             group,
             chimneyMaterial,
             [0.42, 0.08, 0.42],
-            [chimneyX, roofTop + 0.68, 0],
+            [chimneyX, stackCY + stackH / 2 + 0.04, chimneyZ],
             `${id}-chimney-cap`,
             'high',
             'chimney',
@@ -734,21 +745,27 @@ export class BuildingPartKit {
     }
 
     const windowSpecs = getWindowSpecs(building);
-    for (const spec of windowSpecs) this.addWindowSpec(group, building, materials, spec, windowSpecs);
+    for (const spec of windowSpecs) {
+      // Balcony doors are real openings inside (see getBalconySpec); the
+      // facade dressing is the closed door panel below on GTA facades.
+      if (!spec.balconyDoor) this.addWindowSpec(group, building, materials, spec, windowSpecs);
+    }
 
-    const hasBalcony = building.height > 4 && !['villa', 'watchtower', 'lighthouse'].includes(building.variant)
-      && (building.type === 'tower' || (building.floors > 1 && variant % 2 === 0));
-    if (hasBalcony) {
-      const balconyY = 2.65;
-      const balconyWidth = Math.min(1.8, building.width * 0.68);
-      const balconyZ = frontZ + 0.38;
+    const balconySpec = getBalconySpec(building);
+    if (balconySpec && building.variant !== 'villa') {
+      const balconyY = balconySpec.y;
+      const balconyWidth = balconySpec.width;
+      const balconyZ = building.depth / 2 + balconySpec.depth / 2;
       const railMaterial = materials.metal || materials.shutter || trim;
-      this.trimBox(group, trim, [balconyWidth, 0.10, 0.72], [0, balconyY, balconyZ], `${id}-balcony`, 'high', 'balcony');
+      this.trimBox(group, trim, [balconyWidth, 0.10, balconySpec.depth], [balconySpec.x, balconyY, balconyZ], `${id}-balcony`, 'high', 'balcony');
       for (const x of [-balconyWidth / 2, 0, balconyWidth / 2]) {
-        this.cylinder(group, railMaterial, [0.022], 0.62, 8, [x, balconyY + 0.33, balconyZ + 0.30], `${id}-balcony-post`, 'high', 'balcony');
+        this.cylinder(group, railMaterial, [0.022], 0.62, 8, [balconySpec.x + x, balconyY + 0.33, balconyZ + balconySpec.depth / 2 - 0.06], `${id}-balcony-post`, 'high', 'balcony');
       }
-      this.cylinder(group, railMaterial, [0.024], balconyWidth, 8, [0, balconyY + 0.62, balconyZ + 0.30], `${id}-balcony-rail`, 'high', 'balcony', [0, 0, Math.PI / 2]);
-      this.trimBox(group, materials.door || materials.window, [0.50, 0.68, 0.06], [0, balconyY + 0.66, frontZ - 0.02], `${id}-balcony-door`, 'high', 'window');
+      this.cylinder(group, railMaterial, [0.024], balconyWidth, 8, [balconySpec.x, balconyY + 0.62, balconyZ + balconySpec.depth / 2 - 0.06], `${id}-balcony-rail`, 'high', 'balcony', [0, 0, Math.PI / 2]);
+      if (building.gtaInterior) {
+        // Solid GTA facade: a closed balcony door panel over the wall.
+        this.trimBox(group, materials.door || materials.window, [0.55, 1.4, 0.06], [balconySpec.x, balconyY + 0.72, frontZ - 0.02], `${id}-balcony-door`, 'high', 'window');
+      }
     }
 
     if (building.style === 'island' && building.type !== 'courtyard'

@@ -11,8 +11,10 @@ import {
   createLighthouseWallGeometry,
   findPlayerFurnitureAt,
   findSeatSpec,
+  getBalconySpec,
   getBaySpec,
   getBuildingFloor,
+  getChimneySpec,
   getCourtyardWingSpec,
   getDoorSpec,
   getFurnitureSpecs,
@@ -709,4 +711,106 @@ test('lot cladding respects annex massing: annex side unfenced, path skirts a st
   });
   const baySpec = getLotSpec(bayHouse);
   assert.equal(baySpec.path.z0, 2.5 + 0.85, 'path starts beyond the bay front face');
+});
+
+test('facade alignment: balcony door opens onto the slab, rails contain it', () => {
+  const base = {
+    type: 'rect', variant: 'house', position: { x: 0, y: 10, z: 0 }, rotation: 0,
+    width: 7, depth: 9, height: 6.4, floors: 2, roofStyle: 'gable',
+    doorOffset: 0.5, wallTone: 0, gtaInterior: null,
+  };
+  let house = null;
+  let balcony = null;
+  for (let i = 0; i < 40 && !balcony; i++) {
+    house = makeBuilding({ ...base, id: `test-align-balcony-${i}` });
+    balcony = getBalconySpec(house);
+  }
+  assert.ok(balcony, 'a balcony plot exists among the hashed ids');
+
+  // The upper front window at the balcony centre became a door whose
+  // sill sits exactly on the upper floor surface.
+  const windows = getWindowSpecs(house);
+  const doorWindow = windows.find((spec) => spec.balconyDoor);
+  assert.ok(doorWindow, 'balcony door opening exists');
+  assert.equal(Math.abs(doorWindow.along - balcony.x), 0, 'door centred on the balcony');
+  const stair = getInteriorStairSpec(house);
+  assert.ok(stair, 'deep two-story house has a stair');
+  assert.ok(
+    doorWindow.minY <= stair.flights[0].topY && doorWindow.minY > stair.flights[0].topY - 0.1,
+    'door sill sits just under the upper floor surface',
+  );
+
+  // Walk out: door inside, threshold, and slab are open; rails and the
+  // wall beside the door block.
+  const doorEye = 10 + stair.flights[0].topY + 1.4; // eye height standing on the upper floor
+  assert.equal(isBuildingBlocked(house, balcony.x, house.depth / 2 - 0.3, doorEye), false, 'inside the balcony door');
+  assert.equal(isBuildingBlocked(house, balcony.x, house.depth / 2, doorEye), false, 'through the doorway');
+  const slabEye = 10 + balcony.y + 1.4;
+  assert.equal(isBuildingBlocked(house, balcony.x, house.depth / 2 + balcony.depth / 2, slabEye), false, 'standing on the slab');
+  assert.equal(isBuildingBlocked(house, balcony.x, house.depth / 2 + balcony.depth - 0.02, slabEye), true, 'front rail blocks');
+  assert.equal(isBuildingBlocked(house, balcony.x + balcony.width / 2, house.depth / 2 + balcony.depth / 2, slabEye), true, 'side rail blocks');
+  assert.equal(isBuildingBlocked(house, balcony.x + 1.3, house.depth / 2 - 0.05, doorEye), true, 'wall beside the door blocks');
+
+  // The floor sampler supports the slab only at balcony eye level.
+  const slabFloor = getBuildingFloor(house, balcony.x, house.depth / 2 + balcony.depth / 2, slabEye);
+  assert.ok(Math.abs(slabFloor - (10 + balcony.y)) < 0.01, 'slab is a standing surface');
+});
+
+test('facade alignment: pseudo windows map proportionally; chimney sits over the hearth', () => {
+  const facade = {
+    id: 'test-align-facade', type: 'rect', variant: 'house',
+    position: { x: 0, y: 10, z: 0 }, rotation: 0,
+    width: 6, depth: 5, height: 6.2, floors: 2, roofStyle: 'gable',
+    doorOffset: 0.5, wallTone: 0,
+  };
+  // Mirrors the pseudo record assignGtaInteriors produces.
+  const pseudo = {
+    id: 'test-align-facade-interior', facadeId: facade.id,
+    variant: 'house', type: 'rect', roofStyle: 'flat',
+    width: 12.7, depth: 10.4, height: 6.0, floors: 2,
+    doorOffset: 0.5 * (12.7 / 6),
+    position: { x: 0, y: -80, z: 0 }, rotation: 0,
+    massing: null, gtaInterior: null,
+    facadeWidth: 6, facadeDepth: 5, facadeHeight: 6.2, facadeFloors: 2,
+    facadeType: 'rect', facadeRoofStyle: 'gable', facadeWallTone: 0, facadeMassing: null,
+  };
+  facade.gtaInterior = pseudo;
+
+  const facadeWindows = getWindowSpecs(facade).filter((spec) => spec.side === 'front');
+  const pseudoWindows = getWindowSpecs(pseudo).filter((spec) => spec.side === 'front');
+  assert.ok(facadeWindows.length >= 2 && pseudoWindows.length >= 2, 'both shells have front windows');
+  for (const fw of facadeWindows) {
+    const fu = fw.along / facade.width;
+    const match = pseudoWindows.some((pw) => Math.abs(pw.along / pseudo.width - fu) < 0.03);
+    assert.ok(match, `facade window at u=${fu.toFixed(2)} has a proportional pseudo twin`);
+  }
+  // Same-story correspondence: ground windows stay low, upper stay high.
+  for (const pw of pseudoWindows) {
+    assert.ok(pw.minY >= 0.28 && pw.maxY <= pseudo.height - 0.16 + 0.001, 'mapped band inside the room shell');
+  }
+
+  // Chimney: facade stack stands over the pseudo room's fireplace,
+  // scaled by the facade/room width ratio.
+  const fireplace = getFurnitureSpecs(pseudo).find((spec) => spec.kind === 'fireplace');
+  assert.ok(fireplace, 'pseudo room has a fireplace');
+  const chimney = getChimneySpec(facade);
+  assert.ok(chimney, 'facade gets an aligned chimney');
+  assert.ok(
+    Math.abs(chimney.x - fireplace.x * (facade.width / pseudo.width)) < 0.05,
+    'chimney x is the hearth x mapped to facade scale',
+  );
+  assert.ok(chimney.z < -facade.depth / 2 + 0.8, 'chimney rises through the rear slope');
+
+  // Embedded buildings align trivially (same object), industrials none.
+  const embedded = makeBuilding({
+    id: 'test-align-embedded', type: 'rect', variant: 'house',
+    position: { x: 0, y: 10, z: 0 }, rotation: 0,
+    width: 6, depth: 5, height: 3.2, floors: 1, roofStyle: 'flat', gtaInterior: null,
+  });
+  const embeddedFp = getFurnitureSpecs(embedded).find((spec) => spec.kind === 'fireplace');
+  const embeddedChimney = getChimneySpec(embedded);
+  assert.ok(embeddedFp && embeddedChimney, 'embedded house has hearth + chimney');
+  assert.equal(embeddedChimney.x, embeddedFp.x, 'embedded chimney x = fireplace x');
+  const workshop = makeBuilding({ ...embedded, id: 'test-align-workshop', variant: 'workshop' });
+  assert.equal(getChimneySpec(workshop), null, 'workshops vent industrially, no hearth chimney');
 });
