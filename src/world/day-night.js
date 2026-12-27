@@ -43,13 +43,17 @@ export function sampleDayNight(phase, target = {}) {
   const theta = p * TAU;
   const elev = Math.sin(theta);
   const sunDir = target.sunDir || (target.sunDir = new THREE.Vector3());
+  // True sun direction at every phase (below the horizon at night);
+  // sun-disc rendering tracks this, lights track the mirrored moon.
+  const sunVec = target.sunVec || (target.sunVec = new THREE.Vector3());
+  sunVec.set(Math.cos(theta) * 0.82, elev, 0.42).normalize();
   const dayFactor = smoothstep(-0.06, 0.28, elev);
   const nightFactor = 1 - smoothstep(-0.22, -0.02, elev);
   // Golden band while the sun is within ~±0.16 elevation of the horizon.
   const duskFactor = clamp01(1 - Math.abs(elev - 0.04) / 0.16);
 
   if (elev >= 0) {
-    sunDir.set(Math.cos(theta) * 0.82, elev, 0.42).normalize();
+    sunDir.copy(sunVec);
   } else {
     // Mirrored moon path: rises as the sun sets, high at midnight.
     sunDir.set(-Math.cos(theta) * 0.7, -elev * 0.9 + 0.25, -0.4).normalize();
@@ -98,6 +102,14 @@ export class DayNightCycle {
 
   advance(fraction = 1 / 16) {
     this.phase = (this.phase + fraction) % 1;
+    return sampleDayNight(this.phase, this.state);
+  }
+
+  /** Restore a saved phase (any real number wraps into the cycle). */
+  setPhase(phase) {
+    if (Number.isFinite(phase)) {
+      this.phase = ((phase % 1) + 1) % 1;
+    }
     return sampleDayNight(this.phase, this.state);
   }
 }

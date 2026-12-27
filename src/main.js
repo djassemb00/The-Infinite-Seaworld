@@ -124,6 +124,10 @@ let player;
 let sunLight = null;
 let fillLight = null;
 let hemiLight = null;
+let starPoints = null;
+let starMaterial = null;
+let moonMesh = null;
+let sunDiscMesh = null;
 const dayCycle = new DayNightCycle();
 const SKY_HIGH_ALTITUDE = new THREE.Color(0xb7d2dc);
 let saveStore = null;
@@ -270,6 +274,9 @@ function updateEnvironment() {
     scene.background.set(0x050b12);
     scene.fog.color.set(0x050b12);
     scene.fog.density = 0.035;
+    if (starPoints) starPoints.visible = false;
+    if (moonMesh) moonMesh.visible = false;
+    if (sunDiscMesh) sunDiscMesh.visible = false;
     return;
   }
   const underwater = camera.position.y < 0;
@@ -319,6 +326,22 @@ function updateEnvironment() {
     ocean.uniforms.uSunDir.value.copy(cycleState.sunDir);
     ocean.uniforms.uSunColor.value.copy(cycleState.sunColor);
     ocean.uniforms.uSkyColor.value.copy(cycleState.skyColor);
+  }
+  if (starPoints) {
+    starPoints.visible = !underwater;
+    moonMesh.visible = !underwater;
+    sunDiscMesh.visible = !underwater;
+    if (!underwater) {
+      starPoints.position.copy(camera.position);
+      starMaterial.opacity = cycleState.nightFactor * 0.95;
+      moonMesh.position.copy(camera.position).addScaledVector(cycleState.sunDir, 1650);
+      moonMesh.lookAt(camera.position);
+      moonMesh.material.opacity = cycleState.nightFactor * 0.95;
+      sunDiscMesh.position.copy(camera.position).addScaledVector(cycleState.sunVec, 1650);
+      sunDiscMesh.lookAt(camera.position);
+      sunDiscMesh.material.color.copy(cycleState.sunColor);
+      sunDiscMesh.material.opacity = Math.max(0, Math.min(1, (cycleState.elevation + 0.04) / 0.1)) * 0.95;
+    }
   }
 }
 
@@ -481,6 +504,46 @@ async function start() {
     scene.add(fill);
     scene.add(fill.target);
     fillLight = fill;
+
+    // Celestial dome: seeded stars, moon, and sun disc ride the cycle.
+    {
+      let seedState = 987654321;
+      const rand = () => {
+        seedState = (seedState * 1664525 + 1013904223) >>> 0;
+        return seedState / 4294967296;
+      };
+      const starCount = 900;
+      const positions = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount; i++) {
+        const az = rand() * Math.PI * 2;
+        const y = rand() * 1.15 - 0.12;
+        const r = Math.sqrt(Math.max(0, 1 - y * y));
+        positions[i * 3] = Math.cos(az) * r * 1700;
+        positions[i * 3 + 1] = y * 1700;
+        positions[i * 3 + 2] = Math.sin(az) * r * 1700;
+      }
+      const starGeo = new THREE.BufferGeometry();
+      starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      starMaterial = new THREE.PointsMaterial({
+        color: 0xcfe0f5, size: 1.6, sizeAttenuation: false,
+        transparent: true, opacity: 0, fog: false, depthWrite: false,
+      });
+      starPoints = new THREE.Points(starGeo, starMaterial);
+      starPoints.frustumCulled = false;
+      scene.add(starPoints);
+      moonMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(52, 32),
+        new THREE.MeshBasicMaterial({ color: 0xe9eff5, transparent: true, opacity: 0, fog: false, depthWrite: false }),
+      );
+      moonMesh.frustumCulled = false;
+      scene.add(moonMesh);
+      sunDiscMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(80, 32),
+        new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0, fog: false, depthWrite: false }),
+      );
+      sunDiscMesh.frustumCulled = false;
+      scene.add(sunDiscMesh);
+    }
 
     player = new PlayerController(camera, canvas, worldSeed);
     bindTouchControls(player, toggleDungeon, interactWithTarget);
@@ -1109,6 +1172,7 @@ function saveGame() {
       dungeon: { collectedLoot: dungeon.getLootSnapshot() },
       doors: getDoorStatesSnapshot(),
       lamps: getLampStatesSnapshot(),
+      dayPhase: dayCycle.phase,
       furniture: {
         inventory: Object.fromEntries(furnitureInventory),
         coins: furnitureCoins,
@@ -1155,6 +1219,9 @@ function loadGame() {
     });
     restoreDoorStates(document.doors);
     restoreLampStates(document.lamps);
+    if (document.dayPhase !== null && document.dayPhase !== undefined) {
+      dayCycle.setPhase(document.dayPhase);
+    }
     furnitureCoins = document.furniture.coins;
     furnitureLootCounter = document.furniture.lootCounter;
     furnitureInventory = new Map(Object.entries(document.furniture.inventory));

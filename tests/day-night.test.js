@@ -66,6 +66,19 @@ test('day/night: cycle clock advances by seconds and by fraction, wrapping clean
   assert.equal(negative.nightFactor, 1, 'negative phase wraps to midnight');
 });
 
+test('day/night: sunVec stays the true sun while sunDir becomes the moon at night', () => {
+  const noon = sampleDayNight(0.25, {});
+  assert.ok(Math.abs(noon.sunVec.y - noon.sunDir.y) < 1e-9, 'by day both directions agree');
+  const midnight = sampleDayNight(0.75, {});
+  assert.ok(midnight.sunVec.y < -0.8, 'true sun is below the horizon at midnight');
+  assert.ok(midnight.sunDir.y > 0.8, 'light direction is the high moon instead');
+  const cycle = new DayNightCycle({ phase: 0.25 });
+  cycle.setPhase(0.75);
+  assert.equal(cycle.state.nightFactor, 1, 'setPhase resamples immediately');
+  cycle.setPhase(1.25);
+  assert.equal(cycle.state.dayFactor, 1, 'setPhase wraps');
+});
+
 test('day/night: sampling reuses the caller target without allocation drift', () => {
   const target = {};
   const first = sampleDayNight(0.25, target);

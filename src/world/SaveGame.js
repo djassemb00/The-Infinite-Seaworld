@@ -125,7 +125,15 @@ function normalizeDocument(value) {
     doors: normalizeDoors(value.doors),
     lamps: normalizeDoors(value.lamps),
     furniture: normalizeFurniture(value.furniture),
+    dayPhase: normalizeDayPhase(value.dayPhase),
   };
+}
+
+/** Time-of-day phase in [0, 1); older saves without it load as null. */
+function normalizeDayPhase(value) {
+  if (value === undefined || value === null) return null;
+  const phase = finiteNumber(value, 'dayPhase');
+  return ((phase % 1) + 1) % 1;
 }
 
 function normalizeDoors(value) {
@@ -212,6 +220,7 @@ export function createSaveDocument({
   doors = {},
   lamps = {},
   furniture = { inventory: {}, coins: 0, lootCounter: 0, placed: {} },
+  dayPhase = null,
   savedAt = new Date().toISOString(),
 }) {
   return normalizeDocument({
@@ -225,6 +234,7 @@ export function createSaveDocument({
     doors,
     lamps,
     furniture,
+    dayPhase,
   });
 }
 

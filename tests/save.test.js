@@ -187,3 +187,27 @@ test('save documents round-trip furniture state and reject malformed pieces', ()
     assert.throws(() => parseSaveDocument(JSON.stringify(bad)), /Invalid save/);
   }
 });
+
+test('save documents carry the day phase and tolerate its absence', () => {
+  const withPhase = createSaveDocument({
+    worldSeed: 'SEA-2026',
+    player: overworldPlayer,
+    dayPhase: 0.75,
+    savedAt: '2026-12-18T12:00:00.000Z',
+  });
+  assert.equal(withPhase.dayPhase, 0.75);
+  assert.deepEqual(parseSaveDocument(JSON.stringify(withPhase)), withPhase);
+
+  // Wrapped into [0, 1) and optional for older saves.
+  const wrapped = createSaveDocument({
+    worldSeed: 'SEA-2026', player: overworldPlayer, dayPhase: 1.3,
+    savedAt: '2026-12-18T12:00:00.000Z',
+  });
+  assert.ok(Math.abs(wrapped.dayPhase - 0.3) < 1e-9);
+  const legacy = JSON.parse(JSON.stringify(withPhase));
+  delete legacy.dayPhase;
+  assert.equal(parseSaveDocument(JSON.stringify(legacy)).dayPhase, null);
+  assert.throws(() => createSaveDocument({
+    worldSeed: 'SEA-2026', player: overworldPlayer, dayPhase: 'night',
+  }), /dayPhase/);
+});
