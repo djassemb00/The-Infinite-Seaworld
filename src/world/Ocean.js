@@ -60,6 +60,7 @@ const fragmentShader = `
   uniform vec3 uShoreColor;
   uniform vec3 uSkyColor;
   uniform vec3 uSunColor;
+  uniform vec3 uSunDir;
   uniform sampler2D uNormalMap;
   uniform vec3 uCameraPosition;
   uniform float uUnderwater;
@@ -134,7 +135,7 @@ const fragmentShader = `
       vWorldPosition.x * 0.075 + sin(vWorldPosition.z * 0.041 + uTime * 0.25)
     ) * sin(vWorldPosition.z * 0.063 - uTime * 0.18);
 
-    vec3 sunDirection = normalize(vec3(-0.45, 0.78, 0.35));
+    vec3 sunDirection = normalize(uSunDir);
     vec3 color = mix(
       uDeepColor,
       uShallowColor,
@@ -192,6 +193,7 @@ export class Ocean {
         uShoreColor: { value: new THREE.Color(0x65c7c2) },
         uSkyColor: { value: new THREE.Color(0x8fc5d2) },
         uSunColor: { value: new THREE.Color(0xffe0a3) },
+        uSunDir: { value: new THREE.Vector3(-0.45, 0.78, 0.35) },
         uNormalMap: { value: null },
         uTerrainHeightMap: { value: null },
         uDepthCenter: { value: new THREE.Vector2() },

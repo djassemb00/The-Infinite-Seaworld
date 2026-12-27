@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import './style.css';
 import { Ocean } from './world/Ocean.js';
+import { DayNightCycle } from './world/day-night.js';
+import { updateBuildingGlow } from './world/building-materials.js';
 import { DungeonField } from './world/DungeonField.js';
 import { EnvironmentField } from './world/Environment.js';
 import { PlayerController, isEditableTarget } from './world/PlayerController.js';
@@ -121,6 +123,9 @@ let dungeon;
 let player;
 let sunLight = null;
 let fillLight = null;
+let hemiLight = null;
+const dayCycle = new DayNightCycle();
+const SKY_HIGH_ALTITUDE = new THREE.Color(0xb7d2dc);
 let saveStore = null;
 let worldMap = null;
 let mapReturnFocus = null;
@@ -269,21 +274,51 @@ function updateEnvironment() {
   }
   const underwater = camera.position.y < 0;
   const sky = camera.position.y > 35;
-  scene.background.set(underwater ? 0x062f47 : sky ? 0xb7d2dc : 0xa9c9d4);
-  scene.fog.color.set(underwater ? 0x062f47 : sky ? 0xb7d2dc : 0xa9c9d4);
-  scene.fog.density = (underwater ? 0.010 : sky ? 0.0011 : 0.0015) / altitudeScale;
+  const cycleState = dayCycle.state;
+  if (underwater) {
+    scene.background.set(0x062f47);
+    scene.fog.color.set(0x062f47);
+    scene.fog.density = 0.010 / altitudeScale;
+  } else {
+    scene.background.copy(cycleState.skyColor);
+    if (sky) scene.background.lerp(SKY_HIGH_ALTITUDE, 0.35);
+    scene.fog.color.copy(scene.background);
+    scene.fog.density = (sky ? 0.0011 : 0.0015) / altitudeScale * cycleState.fogScale;
+  }
 
   // Keep the short shadow frustum centred on the player. The world is far too
   // large for one static shadow camera, but settlements are local geometry.
+  // Direction, colour, and intensity follow the day/night cycle (the
+  // mirrored moon path keeps faint shadows after sunset).
   if (sunLight && player) {
-    sunLight.position.set(player.position.x - 55, player.position.y + 85, player.position.z + 38);
+    const sd = cycleState.sunDir;
+    sunLight.position.set(
+      player.position.x + sd.x * 108,
+      player.position.y + Math.max(0.18, sd.y) * 108,
+      player.position.z + sd.z * 108,
+    );
     sunLight.target.position.copy(player.position);
     sunLight.target.updateMatrixWorld();
+    sunLight.intensity = cycleState.sunIntensity;
+    sunLight.color.copy(cycleState.sunColor);
   }
   if (fillLight && player) {
     fillLight.position.set(player.position.x + 70, player.position.y + 45, player.position.z - 55);
     fillLight.target.position.copy(player.position);
     fillLight.target.updateMatrixWorld();
+    fillLight.intensity = cycleState.fillIntensity;
+  }
+  if (hemiLight) {
+    hemiLight.intensity = cycleState.hemiIntensity;
+    hemiLight.color.copy(cycleState.hemiSkyColor);
+    hemiLight.groundColor.copy(cycleState.hemiGroundColor);
+  }
+  renderer.toneMappingExposure = cycleState.exposure;
+  updateBuildingGlow(cycleState.windowGlow);
+  if (ocean?.uniforms) {
+    ocean.uniforms.uSunDir.value.copy(cycleState.sunDir);
+    ocean.uniforms.uSunColor.value.copy(cycleState.sunColor);
+    ocean.uniforms.uSkyColor.value.copy(cycleState.skyColor);
   }
 }
 
@@ -335,6 +370,7 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(clock.getDelta(), 0.05);
   const time = clock.elapsedTime;
+  dayCycle.update(delta);
 
   if (worldMap?.isOpen) {
     refreshMap();
@@ -423,6 +459,7 @@ async function start() {
     camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2600);
 
     const hemisphere = new THREE.HemisphereLight(0xeaf3f7, 0x8a7f70, 1.25);
+    hemiLight = hemisphere;
     scene.add(hemisphere);
     const sun = new THREE.DirectionalLight(0xfff3e0, 2.7);
     sun.castShadow = highQuality;
@@ -1180,6 +1217,12 @@ window.addEventListener('keydown', (event) => {
     } else if (!placementMode && isNearShop()) {
       shopMode = true;
     }
+    return;
+  }
+  if (event.code === 'KeyN' && !event.repeat) {
+    // Skip the day forward (1/16 of the cycle per press).
+    event.preventDefault();
+    dayCycle.advance(1 / 16);
     return;
   }
   if (placementMode && event.code === 'KeyR' && !event.repeat) {

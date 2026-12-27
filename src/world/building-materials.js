@@ -213,6 +213,17 @@ export function createBuildingMaterialPalette(textureLibrary = null, {
       roughness: 0.16,
       metalness: 0.24,
     }, 'window'),
+    // Opaque facade panes for buildings whose interior is elsewhere (GTA
+    // facades): dark by day, warmed by emissive at night through
+    // updateBuildingGlow. Embedded walk-in buildings keep windowClear,
+    // so their real lamps glow through the glass directly.
+    windowLit: textured('glass', {
+      color: 0x8a6f52,
+      roughness: 0.35,
+      metalness: 0.1,
+      emissive: 0xffb45c,
+      emissiveIntensity: 0,
+    }, 'window'),
     // Clear glass for walk-in buildings only: their panes sit between a
     // modelled interior and the modelled exterior, so they must stay
     // see-through from both sides. Facade panes keep the opaque window
@@ -283,6 +294,7 @@ export function createBuildingMaterialPalette(textureLibrary = null, {
     villageRoof: tileRoof,
     cityRoof,
   };
+  registerBuildingMaterials(materials);
   return materials;
 }
 
@@ -353,10 +365,33 @@ export function resolveBuildingPalette(materials, building, hints = {}) {
       ? (materials?.trimStone || materials?.stone || materials?.trim)
       : (materials?.trim || materials?.plinth || materials?.foundation),
     door: materials?.door,
-    window: materials?.window,
+    window: materials?.windowLit || materials?.window,
     shutter: hashUnit(seed, 'mat-shutter-v1') < 0.35 && materials?.shutterPainted
       ? materials.shutterPainted
       : materials?.shutter,
     dome: materials?.domeVariants?.[domeKind] || materials?.dome,
   };
+}
+
+/**
+ * Live palette registry for the day/night glow pass. Palettes are created
+ * per renderer field and never cloned per building, so one shared
+ * `windowLit`/`light` adjustment reaches every facade. Disposed fields
+ * leave harmless stale entries (setting a property on a disposed
+ * material is a no-op visually).
+ */
+const liveBuildingPalettes = new Set();
+
+export function registerBuildingMaterials(palette) {
+  if (palette) liveBuildingPalettes.add(palette);
+  return palette;
+}
+
+/** Drive facade window glow and lantern emissive from the night factor. */
+export function updateBuildingGlow(nightFactor) {
+  const glow = Math.max(0, Math.min(1, nightFactor));
+  for (const palette of liveBuildingPalettes) {
+    if (palette.windowLit) palette.windowLit.emissiveIntensity = glow * 1.35;
+    if (palette.light) palette.light.emissiveIntensity = 0.35 + glow * 1.1;
+  }
 }
