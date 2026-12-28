@@ -841,6 +841,11 @@ export class InhabitedSettlementField {
   }
 
   _updateEmbeddedLights(position) {
+    // Lamp visibility is purely positional; recompute only after the
+    // viewer has moved a few metres instead of every frame.
+    const gate = this._embeddedLightGate;
+    if (gate && Math.hypot(position.x - gate.x, position.z - gate.z) < 3) return;
+    this._embeddedLightGate = { x: position.x, z: position.z };
     const radius2 = EMBEDDED_INTERIOR_LIGHT_RADIUS * EMBEDDED_INTERIOR_LIGHT_RADIUS;
     for (const item of this.items.values()) {
       const entries = item.group?.userData.embeddedLights;

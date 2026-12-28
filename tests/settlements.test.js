@@ -225,3 +225,29 @@ test('a nearby villager greets the player and waves', (context) => {
   field.update(0.016, { x: walker.x, z: walker.z });
   assert.equal(field.greetingQueue.length, 1, 'cooldown prevents greeting spam');
 });
+
+test('detail visibility cache: interiors toggle with distance, repeat calls stable', (context) => {
+  const scene = new THREE.Scene();
+  const field = new SettlementField(scene, 'SEA-2026');
+  context.after(() => field.dispose());
+  const building = field.blueprint.settlement.buildings.find((candidate) => candidate.position);
+  assert.ok(building);
+  let interiorMesh = null;
+  field.group.traverse((object) => {
+    if (!interiorMesh && object.isMesh && object.userData.interior
+      && (object.userData.buildingIds || []).includes(building.id)) {
+      interiorMesh = object;
+    }
+  });
+  assert.ok(interiorMesh, 'building owns an interior batch');
+
+  field.update(0, { x: building.position.x + 600, z: building.position.z + 600 });
+  assert.equal(interiorMesh.visible, false, 'interior hidden far away');
+  // Same position again: cache hit must not flip visibility.
+  field.update(0.016, { x: building.position.x + 600, z: building.position.z + 600 });
+  assert.equal(interiorMesh.visible, false, 'cached call keeps far visibility');
+  field.update(0.032, { x: building.position.x, z: building.position.z });
+  assert.equal(interiorMesh.visible, true, 'interior restored near the building');
+  field.update(0.048, { x: building.position.x, z: building.position.z });
+  assert.equal(interiorMesh.visible, true, 'cached near call keeps interior visible');
+});

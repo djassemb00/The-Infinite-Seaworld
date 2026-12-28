@@ -791,6 +791,11 @@ export class SettlementField {
     if (!this.viewPosition || !this.embeddedLights.length) return;
     const radius2 = EMBEDDED_INTERIOR_LIGHT_RADIUS * EMBEDDED_INTERIOR_LIGHT_RADIUS;
     const { x, z } = this.viewPosition;
+    // Lamp visibility is purely positional; recompute only after the
+    // viewer has moved a few metres instead of every frame.
+    const gate = this._embeddedLightGate;
+    if (gate && Math.hypot(x - gate.x, z - gate.z) < 3) return;
+    this._embeddedLightGate = { x, z };
     for (const entry of this.embeddedLights) {
       const dx = entry.x - x;
       const dz = entry.z - z;

@@ -156,9 +156,17 @@ let saveStore = null;
 let worldMap = null;
 let mapReturnFocus = null;
 let highQuality = true;
+// Phones (coarse pointer) and modest CPUs start on the low preset: no
+// shadow pass, fewer detail batches, tighter streaming radii. The
+// quality button still toggles either way.
+const coarsePointer = window.matchMedia?.('(pointer: coarse)')?.matches;
+const weakCpu = (navigator.hardwareConcurrency || 8) <= 4
+  || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+if (coarsePointer || weakCpu) highQuality = false;
 let softwareRenderer = false;
 let lastSettlementRevision = null;
 let lastHudUpdate = 0;
+let lastDiscoveryHtml = '';
 
 function showError(error) {
   console.error(error);
@@ -376,6 +384,13 @@ function updateInhabitedHud() {
 }
 
 function updateHud(time) {
+  const setDiscovery = (html) => {
+    if (html !== lastDiscoveryHtml) {
+      lastDiscoveryHtml = html;
+      discovery.innerHTML = html;
+    }
+    discovery.classList.add('discovered');
+  };
   if (time - lastHudUpdate < 0.12) return;
   lastHudUpdate = time;
   updateInhabitedHud();
@@ -390,24 +405,20 @@ function updateHud(time) {
     const total = dungeon.lootItems.length;
     const alerted = dungeon.enemies.filter((enemy) => enemy.state === 'chase').length;
     const enemyStatus = alerted > 0 ? ` — ${alerted} من الأعداء يقترب` : '';
-    discovery.innerHTML = `<span class="discovery-icon" aria-hidden="true">◆</span><div><strong>أنت داخل الدنجون</strong><p>اضغط E للعودة إلى العالم. الكنز: ${collected} من ${total}. الأعداء: ${dungeon.enemies.length}${enemyStatus}.</p></div>`;
-    discovery.classList.add('discovered');
+    setDiscovery(`<span class="discovery-icon" aria-hidden="true">◆</span><div><strong>أنت داخل الدنجون</strong><p>اضغط E للعودة إلى العالم. الكنز: ${collected} من ${total}. الأعداء: ${dungeon.enemies.length}${enemyStatus}.</p></div>`);
     return;
   }
 
   const discoveredIsland = skyIslands.discoverNearest(player.position);
   const nearbyInhabited = inhabitedSettlements.nearestSettlement(player.position, 140);
   if (discoveredIsland) {
-    discovery.innerHTML = `<span class="discovery-icon" aria-hidden="true">✦</span><div><strong>اكتشفت جزيرة طائرة!</strong><p>اكتشاف ${skyIslands.discoveredCount} من ${skyIslands.flyingCount} جزر طائرة في السجل.</p></div>`;
-    discovery.classList.add('discovered');
+    setDiscovery(`<span class="discovery-icon" aria-hidden="true">✦</span><div><strong>اكتشفت جزيرة طائرة!</strong><p>اكتشاف ${skyIslands.discoveredCount} من ${skyIslands.flyingCount} جزر طائرة في السجل.</p></div>`);
   } else if (nearbyInhabited) {
     const descriptor = nearbyInhabited.descriptor;
     const typeLabel = descriptor.settlementType === 'city' ? 'مدينة مأهولة' : 'قرية مأهولة';
-    discovery.innerHTML = `<span class="discovery-icon" aria-hidden="true">◆</span><div><strong>${typeLabel}</strong><p>استطاعة تحمل ${descriptor.capacity.toLocaleString('en-US')} نسمة · ${nearbyInhabited.blueprint.buildings.length} مبنى مرئي قريبًا.</p></div>`;
-    discovery.classList.add('discovered');
+    setDiscovery(`<span class="discovery-icon" aria-hidden="true">◆</span><div><strong>${typeLabel}</strong><p>استطاعة تحمل ${descriptor.capacity.toLocaleString('en-US')} نسمة · ${nearbyInhabited.blueprint.buildings.length} مبنى مرئي قريبًا.</p></div>`);
   } else if (settlements.nearestDungeonDistance(player.position) < 12) {
-    discovery.innerHTML = '<span class="discovery-icon" aria-hidden="true">◆</span><div><strong>مدخل دنجون</strong><p>Blueprint متصل وفيه غرف ونقاط ظهور وكنز.</p></div>';
-    discovery.classList.add('discovered');
+    setDiscovery('<span class="discovery-icon" aria-hidden="true">◆</span><div><strong>مدخل دنجون</strong><p>Blueprint متصل وفيه غرف ونقاط ظهور وكنز.</p></div>');
   }
 }
 
@@ -652,6 +663,7 @@ async function start() {
     window.__seaworld = {
       scene, camera, renderer, world, player, skyIslands, inhabitedIslands, inhabitedSettlements, worldMap, settlements, environment, underwater, dungeon, worldSeed, saveGame, loadGame,
     };
+    applyQuality();
     animate();
     // Precompilation is an optimization only; run it after the world is
     // already interactive instead of holding the loading screen for it. A
@@ -1344,9 +1356,8 @@ seedForm.addEventListener('submit', (event) => {
   window.location.search = `?seed=${encodeURIComponent(seed)}`;
 });
 
-qualityButton.addEventListener('click', () => {
-  if (!renderer || !world || !environment || !underwater || !player || !settlements || !skyIslands || !inhabitedSettlements) return;
-  highQuality = !highQuality;
+function applyQuality() {
+  if (!renderer || !world || !environment || !settlements || !skyIslands || !inhabitedSettlements) return;
   if (sunLight) sunLight.castShadow = highQuality;
   const pixelRatioCap = softwareRenderer ? 0.75 : highQuality ? 1.5 : 1;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatioCap));
@@ -1356,10 +1367,16 @@ qualityButton.addEventListener('click', () => {
   inhabitedSettlements.setMaxLoaded(highQuality ? 4 : 2);
   inhabitedSettlements.setRenderRadius(highQuality ? 8000 : 5000);
   inhabitedSettlements.setQuality(highQuality);
-  inhabitedSettlements.setViewPosition(player.position);
   environment.setRenderRadius(highQuality ? 2 : 1);
-  underwater.setRenderRadius(1);
   settlements.setQuality(highQuality);
+  qualityButton.textContent = `الجودة: ${highQuality ? 'عالية' : 'منخفضة'}`;
+}
+
+qualityButton.addEventListener('click', () => {
+  if (!renderer || !world || !environment || !underwater || !player || !settlements || !skyIslands || !inhabitedSettlements) return;
+  highQuality = !highQuality;
+  applyQuality();
+  inhabitedSettlements.setViewPosition(player.position);
   settlements.setViewPosition(player.position);
   world.update(player.position, { instant: true });
   environment.update(player.position, { instant: true });
@@ -1367,7 +1384,6 @@ qualityButton.addEventListener('click', () => {
   skyIslands.update(0, player.position, { instant: true });
   inhabitedSettlements.update(0, player.position, { instant: true });
   syncInhabitedEnvironment();
-  qualityButton.textContent = `الجودة: ${highQuality ? 'عالية' : 'منخفضة'}`;
 });
 
 resetButton.addEventListener('click', () => {

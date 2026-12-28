@@ -10,9 +10,22 @@ function validPosition(position) {
  * batches may span a whole settlement and therefore remain visible whenever
  * their bounds are in the camera frustum.
  */
+const LOD_CACHE_MOVE_EPSILON = 1.5;
+
 export function updateBuildingDetailVisibility(group, buildings, position, highQuality = true) {
-  const byId = new Map(buildings.map((building) => [building.id, building]));
+  if (!group || !Array.isArray(buildings)) return;
   const hasViewPosition = validPosition(position);
+  // Visibility only changes when the viewer crosses a building's detail
+  // radius or quality flips; replaying the whole mesh traverse (and its
+  // Map allocation) every frame is the hot path in settlement updates.
+  // Groups are rebuilt rather than mutated, so per-group caching is safe.
+  const cache = group.userData?.__detailVisibilityCache;
+  if (hasViewPosition && cache?.computed
+    && cache.highQuality === Boolean(highQuality)
+    && Math.hypot(position.x - cache.x, position.z - cache.z) <= LOD_CACHE_MOVE_EPSILON) {
+    return;
+  }
+  const byId = new Map(buildings.map((building) => [building.id, building]));
   group.traverse((object) => {
     if (!object.isMesh) return;
     const qualityVisible = object.userData.kitDetail !== 'high' || Boolean(highQuality);
@@ -37,4 +50,9 @@ export function updateBuildingDetailVisibility(group, buildings, position, highQ
     }
     object.visible = qualityVisible && interiorVisible;
   });
+  if (group.userData) {
+    group.userData.__detailVisibilityCache = hasViewPosition
+      ? { x: position.x, z: position.z, highQuality: Boolean(highQuality), computed: true }
+      : { highQuality: Boolean(highQuality), computed: false };
+  }
 }
