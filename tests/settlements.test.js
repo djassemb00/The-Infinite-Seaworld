@@ -308,3 +308,45 @@ test('player speeds are context-aware: rooms slow, flight fast', (context) => {
   assert.ok(PLAYER_MOVE_SPEEDS.groundWalk < 22, 'ground walk slower than the old flat 22 m/s');
   assert.ok(PLAYER_MOVE_SPEEDS.interiorWalk < PLAYER_MOVE_SPEEDS.groundWalk, 'rooms slower than outdoors');
 });
+
+test('wind carries the flying player but not the grounded or indoor player', (context) => {
+  const previousWindow = globalThis.window;
+  const previousInput = globalThis.HTMLInputElement;
+  globalThis.window = { addEventListener() {} };
+  globalThis.HTMLInputElement = class {};
+  context.after(() => {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousInput === undefined) delete globalThis.HTMLInputElement;
+    else globalThis.HTMLInputElement = previousInput;
+  });
+  const makePlayer = () => {
+    const player = new PlayerController(
+      new THREE.PerspectiveCamera(),
+      { addEventListener() {}, setPointerCapture() {} },
+      'SEA-2026',
+    );
+    player.yaw = 0;
+    player.setWindSampler(() => ({ x: 10, z: 0, speed: 10 }));
+    return player;
+  };
+
+  // Airborne high above the terrain: wind drift applies at 70%.
+  const flyer = makePlayer();
+  flyer.position.set(0, 100, 0);
+  flyer.update(1);
+  assert.ok(Math.abs(flyer.position.x) > 5, `flyer drifts leeward (dx=${flyer.position.x.toFixed(2)})`);
+
+  // Grounded on the surface layer: footing anchors the player.
+  const grounded = makePlayer();
+  grounded.position.set(0, 20, 0);
+  grounded.update(1);
+  assert.ok(Math.abs(grounded.position.x) < 0.1, 'grounded player is not pushed');
+
+  // Indoors the wind is shut out entirely.
+  const indoors = makePlayer();
+  indoors.interiorMode = true;
+  indoors.position.set(0, 100, 0);
+  indoors.update(1);
+  assert.ok(Math.abs(indoors.position.x) < 0.1, 'indoor player is sheltered');
+});

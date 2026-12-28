@@ -11,6 +11,43 @@ import {
 } from './terrain.js';
 import { hash32, seededRandom } from './random.js';
 import { createEnvironmentTextures, disposeEnvironmentTextures } from './textures.js';
+import { windUniforms } from './wind.js';
+
+/**
+ * Bend instanced vegetation with the wind: vertices lean leeward by a
+ * height-weighted sway, phased per instance so neighbouring trees
+ * never move in lockstep. Shared windUniforms keep every chunk in
+ * sync with the ocean/sand wind (see wind.js updateWindUniforms).
+ */
+export function applyWindSway(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uWindTime = windUniforms.uWindTime;
+    shader.uniforms.uWindDir3 = windUniforms.uWindDir3;
+    shader.uniforms.uWindStrength = windUniforms.uWindStrength;
+    shader.vertexShader = `
+      uniform float uWindTime;
+      uniform vec3 uWindDir3;
+      uniform float uWindStrength;
+      ${shader.vertexShader}
+    `.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        {
+          vec3 windPhasePos = vec3(instanceMatrix[3]);
+          float bendW = smoothstep(0.5, 5.5, position.y);
+          float sway = sin(uWindTime * 1.7 + windPhasePos.x * 0.35 + windPhasePos.z * 0.29)
+            + 0.5 * sin(uWindTime * 3.1 + windPhasePos.z * 0.51);
+          float instScale = max(0.001, length(instanceMatrix[0].xyz));
+          vec3 windOff = uWindDir3 * (0.10 + sway * 0.09) * uWindStrength * bendW * bendW;
+          transformed += transpose(mat3(instanceMatrix)) * windOff / instScale;
+        }
+      #endif`,
+    );
+  };
+  material.customProgramCacheKey = () => 'vegetation-wind-sway-v1';
+  return material;
+}
 
 const CANDIDATES = Object.freeze({
   tree: 36,
@@ -190,14 +227,14 @@ export function createEnvironmentAssets(overrides = {}) {
       kelp: kelpGeometry(),
     },
     materials: {
-      vegetation: new THREE.MeshStandardMaterial({
+      vegetation: applyWindSway(new THREE.MeshStandardMaterial({
         vertexColors: true,
         map: textures.vegetation.map,
         bumpMap: textures.vegetation.bumpMap,
         bumpScale: 0.15,
         roughness: 0.94,
         metalness: 0,
-      }),
+      })),
       rock: new THREE.MeshStandardMaterial({
         vertexColors: true,
         map: textures.rock.map,

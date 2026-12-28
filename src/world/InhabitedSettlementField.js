@@ -43,6 +43,8 @@ import { clampToWorld } from './terrain.js';
 import { createBuildingTextureLibrary, disposeBuildingTextureLibrary } from './textures.js';
 import { createBuildingMaterialPalette, resolveBuildingPalette } from './building-materials.js';
 import { GREET_RADIUS, advanceWalker, buildRoadGraph, createWalkers, pickGreeting } from './villagers.js';
+import { ChimneySmoke, chimneyEmitters } from './smoke.js';
+import { sampleWind } from './wind.js';
 
 const DEFAULT_RENDER_RADIUS = 8_000;
 
@@ -746,6 +748,10 @@ export class InhabitedSettlementField {
         return { walker, group: figure.group, arms: figure.arms };
       }),
     };
+    const smokeEmitters = chimneyEmitters(blueprint.buildings, group.position);
+    item.smoke = smokeEmitters.length
+      ? new ChimneySmoke(group, smokeEmitters, { seed: `${this.worldSeed}:${descriptor.id}:smoke` })
+      : null;
     this.group.add(group);
     this.items.set(descriptor.id, item);
     this.revision += 1;
@@ -755,6 +761,8 @@ export class InhabitedSettlementField {
   _unloadDescriptor(id) {
     const item = this.items.get(id);
     if (!item) return;
+    item.smoke?.dispose();
+    item.smoke = null;
     disposeGroup(item.group);
     this.items.delete(id);
     this.revision += 1;
@@ -836,6 +844,11 @@ export class InhabitedSettlementField {
         arms[0].rotation.x = swing;
         arms[1].rotation.x = -swing;
         arms[1].rotation.z = greeting ? -2.0 + Math.sin(now * 9 + walker.phase) * 0.35 : 0;
+      }
+      if (item.smoke) {
+        const center = item.blueprint.center;
+        const wind = sampleWind(center.x, (origin.y || 0) + 12, center.z, now, `${this.worldSeed}:wind`);
+        item.smoke.update(dt, wind);
       }
     }
   }

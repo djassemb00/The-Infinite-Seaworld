@@ -54,6 +54,7 @@ export class PlayerController {
     this.sitting = null;
     this.sittingStandRequested = false;
     this.worldCollision = null;
+    this.windSampler = null;
     this.worldHeightSampler = null;
     this.floorSnap = false;
     this.inputEnabled = true;
@@ -116,6 +117,11 @@ export class PlayerController {
   /** The callback returns true when the candidate position is blocked. */
   setWorldCollision(collision) {
     this.worldCollision = typeof collision === 'function' ? collision : null;
+  }
+
+  /** Wind sampler (x, y, z) -> {x, z} m/s, injected by the world. */
+  setWindSampler(sampler) {
+    this.windSampler = typeof sampler === 'function' ? sampler : null;
   }
 
   /** Optional fixed-island floor query, combined with the terrain floor. */
@@ -330,6 +336,18 @@ export class PlayerController {
     const previousY = this.position.y;
     const previousZ = this.position.z;
     const frameDelta = movement.clone().multiplyScalar(speed * step);
+    // Wind interaction: while flying (or falling) the air carries the
+    // player leeward at a fraction of the wind speed; grounded walking
+    // is anchored by footing and interiors are sheltered entirely.
+    if (!this.dungeonMode && !this.interiorMode && this.windSampler
+      && (flying || (this.fallVelocity || 0) > 0)) {
+      const wind = this.windSampler(this.position.x, this.position.y, this.position.z);
+      if (wind && Number.isFinite(wind.x) && Number.isFinite(wind.z)) {
+        const factor = flying ? 0.7 : 0.45;
+        frameDelta.x += wind.x * factor * step;
+        frameDelta.z += wind.z * factor * step;
+      }
+    }
     const collisionSteps = Math.max(1, Math.ceil(frameDelta.length() / 0.18));
     let nextX = previousX;
     let nextY = previousY;

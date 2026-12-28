@@ -54,6 +54,26 @@ export function sampleWind(x, y, z, time, seed = 'wind') {
   return { x: dirX * speed, z: dirZ * speed, speed, angle, gust };
 }
 
+/**
+ * Shared shader uniforms for wind-driven vertex motion (tree sway in
+ * Environment.js). One object referenced by every material so a single
+ * updateWindUniforms call animates the whole world in sync.
+ */
+export const windUniforms = {
+  uWindTime: { value: 0 },
+  uWindDir3: { value: new THREE.Vector3(0.865, 0, -0.501) },
+  uWindStrength: { value: 0.5 },
+};
+
+export function updateWindUniforms(time, wind) {
+  windUniforms.uWindTime.value = Number.isFinite(time) ? time : 0;
+  const speed = Number.isFinite(wind?.speed) ? Math.max(0, wind.speed) : 0;
+  if (speed > 0.01 && Number.isFinite(wind.x) && Number.isFinite(wind.z)) {
+    windUniforms.uWindDir3.value.set(wind.x / speed, 0, wind.z / speed);
+  }
+  windUniforms.uWindStrength.value = THREE.MathUtils.clamp(speed / 9, 0.2, 1.6);
+}
+
 const COMPASS_NAMES = [
   'شمالية', 'شمالية شرقية', 'شرقية', 'جنوبية شرقية',
   'جنوبية', 'جنوبية غربية', 'غربية', 'شمالية غربية',

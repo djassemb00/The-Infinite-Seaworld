@@ -11,6 +11,8 @@ import {
 } from './building-geometry.js';
 import { sampleHeight, sampleTerrain } from './terrain.js';
 import { GREET_RADIUS, advanceWalker, buildRoadGraph, createWalkers, pickGreeting } from './villagers.js';
+import { ChimneySmoke, chimneyEmitters } from './smoke.js';
+import { sampleWind } from './wind.js';
 import { createBuildingTextureLibrary, disposeBuildingTextureLibrary } from './textures.js';
 import { createBuildingMaterialPalette, resolveBuildingPalette } from './building-materials.js';
 import { BuildingPartKit } from './building-kit.js';
@@ -690,6 +692,7 @@ export class SettlementField {
       this.group.add(roadMesh);
     }
     this._buildVillagers(materials);
+    this._buildSmoke();
     for (const plaza of this.blueprint.settlement.plazas || []) {
       const plazaMesh = new THREE.Mesh(createPlazaGeometry(plaza, this.worldSeed), materials.plaza);
       plazaMesh.name = plaza.id;
@@ -897,6 +900,13 @@ export class SettlementField {
     this.walkers = walkers;
   }
 
+  _buildSmoke() {
+    const emitters = chimneyEmitters(this.blueprint.settlement.buildings);
+    this.smoke = emitters.length
+      ? new ChimneySmoke(this.group, emitters, { seed: `${this.worldSeed}:smoke` })
+      : null;
+  }
+
   _updateVillagers(time) {
     if (!this.walkers?.length) return;
     const now = Number.isFinite(time) ? time : 0;
@@ -938,6 +948,11 @@ export class SettlementField {
       arms[0].rotation.x = swing;
       arms[1].rotation.x = -swing;
       arms[1].rotation.z = greeting ? -2.0 + Math.sin(now * 9 + walker.phase) * 0.35 : 0;
+    }
+    if (this.smoke) {
+      const center = this.blueprint.settlement.center;
+      const wind = sampleWind(center.x, 12, center.z, now, `${this.worldSeed}:wind`);
+      this.smoke.update(dt, wind);
     }
   }
 
@@ -996,10 +1011,13 @@ export class SettlementField {
       plazas: (this.blueprint.settlement.plazas || []).length,
       rooms: this.blueprint.dungeon.rooms.length,
       villagers: this.walkers?.length || 0,
+      smoke: this.smoke?.count || 0,
     };
   }
 
   dispose() {
+    this.smoke?.dispose();
+    this.smoke = null;
     disposeGroup(this.group, this.materials);
     this.buildingKit?.dispose();
     this.buildingKit = null;

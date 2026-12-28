@@ -16,7 +16,7 @@ import { World } from './world/World.js';
 import { WorldMap, formatMapCoordinate, formatMapScale } from './world/WorldMap.js';
 import { CHUNK_SEGMENTS, sampleHeight, sampleSandAmount, updateSandTime } from './world/terrain.js';
 import { SandSimulation } from './world/sand.js';
-import { WindStream, compassName, sampleWind } from './world/wind.js';
+import { WindStream, compassName, sampleWind, updateWindUniforms } from './world/wind.js';
 import { createBuildingTextureLibrary, loadDetailTextures } from './world/textures.js';
 import { loadBuildingAssetLibrary } from './world/building-assets.js';
 import { bindTouchControls } from './touch.js';
@@ -148,6 +148,7 @@ let sandSim;
 let lastSandStep = null;
 let windStream;
 let currentWind = null;
+let windSampleTime = 0;
 let dungeon;
 let player;
 let sunLight = null;
@@ -444,15 +445,19 @@ function animate() {
     return;
   }
 
-  player.update(delta);
   // One wind sample per frame drives the ocean waves, sand drift,
-  // visible streaks and the HUD readout so they all agree.
+  // tree sway, player air drift, visible streaks and the HUD readout
+  // so they all agree. Sampled before the player moves so the drift
+  // sampler inside PlayerController sees the same air.
+  windSampleTime = time;
   currentWind = sampleWind(player.position.x, player.position.y, player.position.z, time, worldSeed);
   if (ocean?.uniforms?.uWindDir) {
     const windLen = Math.max(0.01, currentWind.speed);
     ocean.uniforms.uWindDir.value.set(currentWind.x / windLen, currentWind.z / windLen);
     ocean.uniforms.uWindSpeed.value = Math.min(1.6, currentWind.speed / 10);
   }
+  updateWindUniforms(time, currentWind);
+  player.update(delta);
   updateGtaDoorTransitions();
   updateDoorPivots(delta);
   updateInteraction();
@@ -694,6 +699,7 @@ async function start() {
     sandSim = new SandSimulation(scene, `${worldSeed}:sand`);
     windStream = new WindStream(scene, worldSeed);
     player.setWorldCollision(buildingCollision);
+    player.setWindSampler((x, y, z) => sampleWind(x, y, z, windSampleTime, worldSeed));
     dungeon = new DungeonField(scene, worldSeed);
     try {
       saveStore = new SaveStore(window.localStorage);
