@@ -16,7 +16,7 @@ import { World } from './world/World.js';
 import { WorldMap, formatMapCoordinate, formatMapScale } from './world/WorldMap.js';
 import { CHUNK_SEGMENTS, sampleHeight, sampleSandAmount, updateSandTime } from './world/terrain.js';
 import { SandSimulation } from './world/sand.js';
-import { WindStream, compassName, sampleWind, updateWindUniforms } from './world/wind.js';
+import { WindStream, compassName, sampleWind, seaRoughness, seaStateLabel, updateWindUniforms } from './world/wind.js';
 import { createBuildingTextureLibrary, loadDetailTextures } from './world/textures.js';
 import { loadBuildingAssetLibrary } from './world/building-assets.js';
 import { bindTouchControls } from './touch.js';
@@ -393,7 +393,9 @@ function updateEnvironment() {
     scene.background.copy(cycleState.skyColor);
     if (sky) scene.background.lerp(SKY_HIGH_ALTITUDE, 0.35);
     scene.fog.color.copy(scene.background);
-    scene.fog.density = (sky ? 0.0011 : 0.0015) / altitudeScale * cycleState.fogScale;
+    // Rough seas come with storm haze: wind-driven fog thickening.
+    const stormHaze = 1 + seaRoughness(currentWind?.speed || 0) * 0.45;
+    scene.fog.density = (sky ? 0.0011 : 0.0015) / altitudeScale * cycleState.fogScale * stormHaze;
   }
 
   // Keep the short shadow frustum centred on the player. The world is far too
@@ -493,7 +495,7 @@ function updateHud(time) {
   const labels = { underwater: 'تحت الماء', surface: 'سطح الماء', sky: 'السماء', dungeon: 'دنجون', interior: 'داخل مبنى' };
   layerLabel.textContent = labels[player.layer];
   if (windLabel && currentWind) {
-    windLabel.textContent = `${compassName(currentWind.x, currentWind.z)} · ${currentWind.speed.toFixed(0)} م/ث`;
+    windLabel.textContent = `${compassName(currentWind.x, currentWind.z)} · ${currentWind.speed.toFixed(0)} م/ث · بحر ${seaStateLabel(currentWind.speed)}`;
   }
 
   if (player.dungeonMode) {
@@ -540,6 +542,7 @@ function animate() {
     const windLen = Math.max(0.01, currentWind.speed);
     ocean.uniforms.uWindDir.value.set(currentWind.x / windLen, currentWind.z / windLen);
     ocean.uniforms.uWindSpeed.value = Math.min(1.6, currentWind.speed / 10);
+    ocean.setSeaState?.(currentWind.speed);
   }
   updateWindUniforms(time, currentWind);
   player.update(delta);
@@ -602,6 +605,18 @@ function animate() {
   setSceneMode(player.dungeonMode);
   updateEnvironment();
   updateHud(time);
+  // Riding the swell: while swimming near the surface the camera bobs
+  // and rolls with the local wave instead of sitting dead-level.
+  if (ocean && !player.dungeonMode && !player.interiorMode
+    && player.position.y < 1.8 && player.position.y > -3.2) {
+    const seabedY = sampleHeight(player.position.x, player.position.z, worldSeed);
+    if (seabedY < player.position.y - 2) {
+      const waveH = ocean.sampleWaveHeight(player.position.x, player.position.z, time);
+      camera.position.y += waveH * 0.55;
+      const waveSlope = ocean.sampleWaveHeight(player.position.x + 2, player.position.z, time) - waveH;
+      camera.rotateZ(THREE.MathUtils.clamp(waveSlope * 0.35, -0.08, 0.08));
+    }
+  }
   renderer.render(scene, camera);
 }
 

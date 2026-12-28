@@ -74,6 +74,31 @@ export function updateWindUniforms(time, wind) {
   windUniforms.uWindStrength.value = THREE.MathUtils.clamp(speed / 9, 0.2, 1.6);
 }
 
+/**
+ * Significant wave height (m) for a wind speed, from the classic
+ * fully-developed-sea scaling Hs ≈ 0.021·U², clamped to a sailable
+ * range. Drives the ocean amplitude (Ocean.setSeaState), storm fog
+ * and the HUD sea label.
+ */
+export function significantWaveHeight(speed) {
+  const u = Number.isFinite(speed) ? Math.max(0, speed) : 0;
+  return Math.min(4.2, Math.max(0.06, 0.021 * u * u));
+}
+
+/** Roughness 0..1 for fog/exposure mood scaling. */
+export function seaRoughness(speed) {
+  return Math.min(1, significantWaveHeight(speed) / 4.2);
+}
+
+export function seaStateLabel(speed) {
+  const hs = significantWaveHeight(speed);
+  if (hs < 0.3) return 'هادئ';
+  if (hs < 1.0) return 'متموج';
+  if (hs < 2.2) return 'عالٍ';
+  if (hs < 3.5) return 'عاصف';
+  return 'عنيف';
+}
+
 const COMPASS_NAMES = [
   'شمالية', 'شمالية شرقية', 'شرقية', 'جنوبية شرقية',
   'جنوبية', 'جنوبية غربية', 'غربية', 'شمالية غربية',

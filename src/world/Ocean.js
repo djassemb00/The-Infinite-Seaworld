@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createOceanNormalTexture } from './ocean-texture.js';
 import { OceanDepth } from './ocean-depth.js';
 import { WORLD_BOUNDS } from './terrain.js';
+import { significantWaveHeight } from './wind.js';
 
 const depthShader = `
   uniform sampler2D uTerrainHeightMap;
@@ -22,6 +23,7 @@ const vertexShader = `
   uniform float uTime;
   uniform vec2 uWindDir;
   uniform float uWindSpeed;
+  uniform float uWaveAmp;
   varying vec3 vWorldPosition;
   varying float vWave;
   #include <fog_pars_vertex>
@@ -46,7 +48,7 @@ const vertexShader = `
     float depth = max(0.0, -terrainHeight);
     // Waves lose height in shallow water instead of cutting through the beach.
     float shoreAttenuation = mix(0.06, 1.0, smoothstep(0.0, 4.0, depth));
-    float wave = oceanSwell(worldPosition.xz, uTime) * shoreAttenuation;
+    float wave = oceanSwell(worldPosition.xz, uTime) * shoreAttenuation * uWaveAmp;
     worldPosition.y += wave;
     vWorldPosition = worldPosition.xyz;
     vWave = wave;
@@ -66,6 +68,7 @@ const fragmentShader = `
   uniform vec3 uSunDir;
   uniform vec2 uWindDir;
   uniform float uWindSpeed;
+  uniform float uWaveAmp;
   uniform sampler2D uNormalMap;
   uniform vec3 uCameraPosition;
   uniform float uUnderwater;
@@ -91,8 +94,8 @@ const fragmentShader = `
     vec2 k4 = uWindDir * 0.22;
     vec2 k5 = windPerp * 0.29;
     float mediumDetail = 0.25 + detail * 0.75;
-    gradient += k4 * cos(dot(p, k4) + t * (1.55 + uWindSpeed * 0.6)) * 0.045 * mediumDetail;
-    gradient += k5 * cos(dot(p, k5) + t * 1.85) * 0.025 * mediumDetail;
+    gradient += k4 * cos(dot(p, k4) + t * (1.55 + uWindSpeed * 0.6)) * 0.045 * mediumDetail * (0.55 + 0.45 * uWaveAmp);
+    gradient += k5 * cos(dot(p, k5) + t * 1.85) * 0.025 * mediumDetail * (0.55 + 0.45 * uWaveAmp);
 
     // Warp only the fine ripples to avoid a regular interference pattern.
     vec2 rippleP = p + vec2(
@@ -133,8 +136,8 @@ const fragmentShader = `
     // and troughs without requiring a dense mesh across the whole ocean.
     float mediumAttenuation = mix(0.20, 1.0, smoothstep(0.0, 4.0, depth));
     float waveHeight = vWave
-      + sin(dot(vWorldPosition.xz, uWindDir * 0.22) + uTime * (1.55 + uWindSpeed * 0.6)) * 0.045 * mediumAttenuation
-      + sin(dot(vWorldPosition.xz, vec2(-uWindDir.y, uWindDir.x) * 0.29) + uTime * 1.85) * 0.025 * mediumAttenuation;
+      + sin(dot(vWorldPosition.xz, uWindDir * 0.22) + uTime * (1.55 + uWindSpeed * 0.6)) * 0.045 * mediumAttenuation * (0.55 + 0.45 * uWaveAmp)
+      + sin(dot(vWorldPosition.xz, vec2(-uWindDir.y, uWindDir.x) * 0.29) + uTime * 1.85) * 0.025 * mediumAttenuation * (0.55 + 0.45 * uWaveAmp);
     float crest = smoothstep(0.12, 0.58, waveHeight);
     float trough = smoothstep(0.12, 0.58, -waveHeight);
     float fresnel = pow(1.0 - max(dot(normal, viewDirection), 0.0), 3.0);
@@ -177,6 +180,11 @@ const fragmentShader = `
       1.0
     ) * detail;
     color = mix(color, vec3(0.78, 0.91, 0.90), foam * 0.72);
+    float whitecap = smoothstep(0.58, 0.95, waveHeight / max(0.05, uWaveAmp))
+      * clamp(uWaveAmp - 0.75, 0.0, 1.4)
+      * (0.4 + 0.6 * foamNoise)
+      * shoreAttenuation;
+    color = mix(color, vec3(0.93, 0.97, 0.99), clamp(whitecap, 0.0, 1.0) * 0.5);
 
     float alpha = uUnderwater > 0.5 ? 0.42 : mix(0.72, 0.94, smoothstep(0.0, 3.0, depth));
     gl_FragColor = vec4(color, alpha);
@@ -203,6 +211,7 @@ export class Ocean {
         uSunDir: { value: new THREE.Vector3(-0.45, 0.78, 0.35) },
         uWindDir: { value: new THREE.Vector2(0.865, -0.501) },
         uWindSpeed: { value: 0.5 },
+        uWaveAmp: { value: 1 },
         uNormalMap: { value: null },
         uTerrainHeightMap: { value: null },
         uDepthCenter: { value: new THREE.Vector2() },
@@ -239,6 +248,34 @@ export class Ocean {
     this.mesh.frustumCulled = false;
     this.mesh.name = 'bounded-ocean';
     scene.add(this.mesh);
+  }
+
+  /** Scale swell amplitude from wind speed (sea state simulation). */
+  setSeaState(windSpeed) {
+    const hs = significantWaveHeight(windSpeed);
+    this.uniforms.uWaveAmp.value = THREE.MathUtils.clamp(hs / 1.8, 0.35, 2.8);
+    return this.uniforms.uWaveAmp.value;
+  }
+
+  /**
+   * JS mirror of the vertex swell (open-water approximation, without
+   * shore attenuation) for gameplay bobbing: returns wave height (m)
+   * at a world point and time under the current wind/sea uniforms.
+   */
+  sampleWaveHeight(x, z, time) {
+    const dir = this.uniforms.uWindDir.value;
+    const spd = this.uniforms.uWindSpeed.value;
+    const amp = this.uniforms.uWaveAmp.value;
+    const px = -dir.y;
+    const pz = dir.x;
+    const dot = (ax, az) => x * ax + z * az;
+    const a = Math.sin(dot(dir.x * 0.053, dir.y * 0.053) + time * (0.72 + spd * 0.45)) * 0.42;
+    const b = Math.sin(dot(px * 0.062, pz * 0.062) + time * 0.61) * 0.28;
+    const c = Math.sin(dot((dir.x * 0.8 + px * 0.6) * 0.088, (dir.y * 0.8 + pz * 0.6) * 0.088)
+      + time * 1.03) * 0.14;
+    const d = Math.sin(dot((dir.x * 0.6 - px * 0.8) * 0.144, (dir.y * 0.6 - pz * 0.8) * 0.144)
+      + time * 1.35) * 0.06;
+    return (a + b + c + d) * amp;
   }
 
   update(time, position, camera) {

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import * as windModule from '../src/world/wind.js';
+import * as oceanModule from '../src/world/Ocean.js';
 import { WindStream, baseWindAngle, compassName, sampleWind } from '../src/world/wind.js';
 import { SandSimulation } from '../src/world/sand.js';
 
@@ -105,4 +107,47 @@ test('sand drift rides the supplied wind vector', () => {
   assert.ok(Math.abs(eastDelta.dz) < Math.abs(eastDelta.dx), 'drift follows the wind axis');
   east.dispose();
   west.dispose();
+});
+
+test('sea state grows with wind speed and stays clamped', () => {
+  const { significantWaveHeight: hs, seaRoughness: rough, seaStateLabel: label } = windModule;
+  assert.equal(hs(0), 0.06, 'calm floor');
+  assert.ok(Math.abs(hs(10) - 2.1) < 1e-9, 'U=10 gives ~2.1 m seas');
+  assert.ok(hs(20) <= 4.2, 'storm height capped');
+  assert.ok(hs(14) > hs(8) && hs(8) > hs(4), 'monotonic growth');
+  assert.ok(Number.isFinite(hs(NaN)), 'bad input stays finite');
+  assert.equal(hs(-3), 0.06, 'negative wind treated as calm');
+  assert.equal(label(1), 'هادئ');
+  assert.equal(label(6), 'متموج');
+  assert.equal(label(10), 'عالٍ');
+  assert.equal(label(12), 'عاصف');
+  assert.equal(label(20), 'عنيف');
+  assert.ok(rough(20) > rough(5) && rough(5) >= 0 && rough(20) <= 1, 'roughness normalized');
+});
+
+test('ocean sea state scales swell and the JS mirror matches its bounds', () => {
+  const { Ocean } = oceanModule;
+  const ocean = new Ocean(new THREE.Scene(), 'SEA-2026');
+  const calmAmp = ocean.setSeaState(2);
+  assert.ok(calmAmp < 0.5, `calm seas shrink the swell (amp=${calmAmp})`);
+  const stormAmp = ocean.setSeaState(15);
+  assert.ok(stormAmp > 2, `storm seas more than double the swell (amp=${stormAmp})`);
+  assert.equal(ocean.uniforms.uWaveAmp.value, stormAmp);
+
+  const maxAbs = (ampSpeed) => {
+    ocean.setSeaState(ampSpeed);
+    let max = 0;
+    for (let x = -300; x <= 300; x += 17) {
+      for (let z = -300; z <= 300; z += 23) {
+        const h = ocean.sampleWaveHeight(x, z, 4.2);
+        assert.ok(Number.isFinite(h), 'wave height finite');
+        max = Math.max(max, Math.abs(h));
+      }
+    }
+    return max;
+  };
+  const calmMax = maxAbs(2);
+  const stormMax = maxAbs(15);
+  assert.ok(stormMax > calmMax * 2.5, `storm swells dwarf calm ones (${calmMax.toFixed(2)} vs ${stormMax.toFixed(2)})`);
+  assert.ok(stormMax <= 2.8 * 0.95, 'mirror height bounded by amplitude');
 });
