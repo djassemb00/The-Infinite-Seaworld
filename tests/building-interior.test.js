@@ -37,7 +37,6 @@ import {
   getWallRects,
   isBuildingBlocked,
   isDoorPassable,
-  lotCollisionRects,
   isLampOn,
   lampKeyFor,
   lampVisibleFactor,
@@ -630,36 +629,29 @@ test('penthouse is reachable by its flight in a walk-in building', () => {
   assert.equal(getPenthouseSpec(embeddedTall), null, 'no stair, no enterable penthouse');
 });
 
-test('lot cladding: door path, fenced yard with gate, and planting stay on the plot', () => {
+test('lot cladding: door path and planting stay on the plot, yard unfenced', () => {
   const base = {
     type: 'rect', variant: 'house', position: { x: 0, y: 10, z: 0 }, rotation: 0,
     width: 6, depth: 5, height: 3.2, doorOffset: 0.8, floors: 1,
     lotClearance: { front: 3.5, rear: 3, left: 3, right: 3 },
   };
-  // Fence presence is hash-rolled per building id; find a fenced plot.
-  let house = null;
-  let spec = null;
-  for (let i = 0; i < 40 && !spec?.fence; i++) {
-    house = makeBuilding({ ...base, id: `test-lot-house-${i}` });
-    spec = getLotSpec(house);
-  }
-  assert.ok(spec?.fence, 'a fenced garden plot exists among the hashed ids');
+  const house = makeBuilding({ ...base, id: 'test-lot-house-0' });
+  const spec = getLotSpec(house);
+  assert.ok(spec, 'garden plot gets lot dressing');
+  assert.equal(spec.fence, undefined, 'lots carry no fence');
 
   // The path runs from the threshold out past the front plot edge.
   assert.equal(spec.path.x, 0.8, 'path follows the door axis');
   assert.equal(spec.path.z0, 2.5, 'path starts at the front wall');
-  assert.ok(spec.path.z0 + spec.path.length > 2.5 + 2.5, 'path runs well past the fence line toward the street');
+  assert.ok(spec.path.z0 + spec.path.length > 2.5 + 2.5, 'path runs well past the front wall toward the street');
   assert.equal(isBuildingBlocked(house, spec.path.x, 4.2, 10.6), false, 'path is walkable');
 
-  // Fence segments block; the gate gap and the open rear do not.
-  const { fence } = spec;
-  assert.equal(isBuildingBlocked(house, -fence.sideX + 0.4, fence.frontZ, 10.6), true, 'front fence left of gate blocks');
-  assert.equal(isBuildingBlocked(house, fence.sideX - 0.4, fence.frontZ, 10.6), true, 'front fence right of gate blocks');
-  assert.equal(isBuildingBlocked(house, fence.gateX, fence.frontZ, 10.6), false, 'gate gap is passable');
-  assert.equal(isBuildingBlocked(house, -fence.sideX, 0, 10.6), true, 'left fence blocks');
-  assert.equal(isBuildingBlocked(house, fence.sideX, 0, 10.6), true, 'right fence blocks');
+  // The yard around the house is open on every side: nothing blocks the
+  // front strip or the side strips where a fence used to run.
+  assert.equal(isBuildingBlocked(house, 0, 4.0, 10.6), false, 'front yard is walkable');
+  assert.equal(isBuildingBlocked(house, -4.5, 0, 10.6), false, 'left yard is walkable');
+  assert.equal(isBuildingBlocked(house, 4.5, 0, 10.6), false, 'right yard is walkable');
   assert.equal(isBuildingBlocked(house, 0, -3.7, 10.6), false, 'rear stays open');
-  assert.ok(lotCollisionRects(house).length >= 3, 'collision rects mirror the fence runs');
 
   // Planting spots stay inside the plot extents and never repeat a spot.
   if (spec.planting) {
@@ -677,33 +669,35 @@ test('lot cladding: door path, fenced yard with gate, and planting stay on the p
   const tight = makeBuilding({ ...base, id: 'test-lot-tight', lotClearance: { front: 0.8, rear: 0.8, left: 0.7, right: 0.7 } });
   const tightSpec = getLotSpec(tight);
   assert.ok(tightSpec?.path, 'tight plot still gets a door path');
-  assert.equal(tightSpec.fence, null, 'tight plot is unfenced');
+  assert.equal(tightSpec.fence, undefined, 'tight plot has no fence');
   const shop = makeBuilding({ ...base, id: 'test-lot-shop', variant: 'shop' });
   assert.equal(getLotSpec(shop), null, 'shops open straight onto the street');
   const pseudo = makeBuilding({ ...base, id: 'test-lot-house-0-interior', facadeId: 'test-lot-house-0' });
   assert.equal(getLotSpec(pseudo), null, 'underground GTA rooms have no street lot');
 });
 
-test('lot cladding respects annex massing: annex side unfenced, path skirts a street bay', () => {
+test('lot cladding respects annex massing: annex side stays clear, path skirts a street bay', () => {
   const base = {
     type: 'rect', variant: 'house', position: { x: 0, y: 10, z: 0 }, rotation: 0,
     width: 6, depth: 5, height: 3.2, doorOffset: 0.8, floors: 1,
     lotClearance: { front: 3.5, rear: 3, left: 3, right: 3 },
   };
-  let annexHouse = null;
-  let annexSpec = null;
-  for (let i = 0; i < 60 && !annexSpec?.fence; i++) {
-    annexHouse = makeBuilding({
-      ...base, id: `test-lot-annex-${i}`,
-      massing: { kind: 'side-annex', side: 1, extension: 1.8 },
-    });
-    annexSpec = getLotSpec(annexHouse);
+  const annexHouse = makeBuilding({
+    ...base, id: 'test-lot-annex-0',
+    massing: { kind: 'side-annex', side: 1, extension: 1.8 },
+  });
+  const annexSpec = getLotSpec(annexHouse);
+  assert.ok(annexSpec, 'annex plot gets lot dressing');
+  assert.equal(annexSpec.fence, undefined, 'annex plot has no fence');
+  assert.equal(isBuildingBlocked(annexHouse, 5.4, 0, 10.6), false, 'annex yard stays walkable');
+  assert.equal(isBuildingBlocked(annexHouse, -4.5, 0, 10.6), false, 'opposite yard stays walkable');
+  if (annexSpec.planting) {
+    for (const spot of annexSpec.planting.spots) {
+      if (spot.zone === 'side') {
+        assert.ok(spot.x < 0, 'side planting skips the annex strip on the right');
+      }
+    }
   }
-  assert.ok(annexSpec?.fence, 'a fenced annex plot exists among the hashed ids');
-  assert.equal(annexSpec.fence.right, false, 'annex side stays unfenced');
-  assert.equal(annexSpec.fence.left, true, 'opposite side is fenced');
-  assert.equal(isBuildingBlocked(annexHouse, annexSpec.fence.sideX, 0, 10.6), false, 'annex yard stays walkable');
-  assert.equal(isBuildingBlocked(annexHouse, -annexSpec.fence.sideX, 0, 10.6), true, 'fenced side still blocks');
 
   // A street bay beside the door pushes the path start past the bay box.
   const bayHouse = makeBuilding({

@@ -253,7 +253,7 @@ const MASSING_SKIP_VARIANTS = new Set(['castle', 'lighthouse', 'observatory']);
 /**
  * Yard extents around one building: from each facade to the nearest
  * neighbour (capped at 4 m), falling back to the full cap when the layout
- * is unknown. Lot dressing (paths, fences, planting) reads these to stay
+ * is unknown. Lot dressing (paths and planting) reads these to stay
  * off neighbouring plots.
  */
 function assignLotClearances(buildings) {
@@ -952,7 +952,7 @@ export function addBuildingVariantDetails(kit, group, building, materials) {
     box(palette.shutter, [0.58, 0.32, 0.04], [width * 0.28 + 0.29, height + 1.58, 0], 'castle-banner');
   }
 
-  // Lot cladding: door path, perimeter fence with gate, and planting,
+  // Lot cladding: door path and planting,
   // sized from neighbour clearances (getLotSpec) so pieces stay on the
   // plot. Path slabs and planting follow sampled terrain when the caller
   // supplies a lotHeightSampler (both settlement renderers do).
@@ -982,51 +982,6 @@ export function addBuildingVariantDetails(kit, group, building, materials) {
       box(pathMaterial, [lot.path.width, 0.07, segLen + 0.05],
         [lot.path.x, (yA + yB) / 2 + 0.045, (zA + zB) / 2],
         'lot-path', 'base', [pitch, 0, 0]);
-    }
-
-    if (lot.fence) {
-      const { fence } = lot;
-      const x0 = -fence.sideX;
-      const x1 = fence.sideX;
-      const g0 = fence.gateX - fence.gateHalf;
-      const g1 = fence.gateX + fence.gateHalf;
-      const postAt = (x, z, name, tall = false) => {
-        const gy = groundYAt(x, z);
-        const hgt = tall ? 1.75 : 1.45;
-        box(palette.wood, [tall ? 0.13 : 0.09, hgt, tall ? 0.13 : 0.09],
-          [x, gy + hgt / 2 - 0.25, z], name, 'base');
-      };
-      const railRun = (fromX, fromZ, toX, toZ, name) => {
-        const len = Math.hypot(toX - fromX, toZ - fromZ);
-        if (len < 0.12) return;
-        const midX = (fromX + toX) / 2;
-        const midZ = (fromZ + toZ) / 2;
-        const gy = groundYAt(midX, midZ);
-        const yaw = Math.atan2(toX - fromX, toZ - fromZ);
-        for (const ry of [0.48, 0.86]) {
-          box(palette.wood, [0.05, 0.08, len], [midX, gy + ry, midZ], name, 'base', [0, yaw, 0]);
-        }
-        const posts = Math.max(1, Math.round(len / 1.15));
-        for (let i = 0; i <= posts; i++) {
-          const t = i / posts;
-          postAt(fromX + (toX - fromX) * t, fromZ + (toZ - fromZ) * t, 'lot-fence-post');
-        }
-      };
-      if (g0 > x0 + 0.1) railRun(x0, fence.frontZ, g0, fence.frontZ, 'lot-fence-front');
-      if (g1 < x1 - 0.1) railRun(g1, fence.frontZ, x1, fence.frontZ, 'lot-fence-front');
-      if (fence.left !== false) railRun(x0, fence.rearZ, x0, fence.frontZ, 'lot-fence-side');
-      if (fence.right !== false) railRun(x1, fence.rearZ, x1, fence.frontZ, 'lot-fence-side');
-      // Gate posts and an open leaf swung into the yard.
-      postAt(g0, fence.frontZ, 'lot-gate-post', true);
-      postAt(g1, fence.frontZ, 'lot-gate-post', true);
-      const leafW = Math.max(0.3, (g1 - g0) * 0.88);
-      const gy = groundYAt(g0, fence.frontZ);
-      const swing = 0.65;
-      const dirX = Math.cos(swing);
-      const dirZ = -Math.sin(swing);
-      box(palette.wood, [leafW, 0.5, 0.045],
-        [g0 + dirX * leafW / 2, gy + 0.62, fence.frontZ + dirZ * leafW / 2],
-        'lot-gate-leaf', 'base', [0, swing, 0]);
     }
 
     if (lot.planting) {

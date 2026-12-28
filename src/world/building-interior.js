@@ -3388,16 +3388,15 @@ const LOT_NONE_VARIANTS = new Set(['shop', 'castle', 'lighthouse', 'watchtower']
 
 /**
  * Deterministic lot dressing for one building: a door path that spills out
- * to the street, an optional low perimeter fence with a front gate, and
- * garden/yard planting counts. Everything is sized from the neighbour
- * clearances so pieces never reach into the next plot. Visual only, apart
- * from the fence segments returned by `lotCollisionRects`.
+ * to the street and garden/yard planting counts. Everything is sized from
+ * the neighbour clearances so pieces never reach into the next plot.
+ * Visual only.
  */
 export function getLotSpec(building) {
   if (!building || building.facadeId) return null;
   const variant = building.variant;
   // Buildings that never went through layout assignment (unit-test
-  // literals) get a tight urban plot: short path only, no fence.
+  // literals) get a tight urban plot: short path only.
   const clear = building.lotClearance || { front: 1.2, rear: 1.2, left: 1.0, right: 1.0 };
   const width = Math.max(0.8, building?.width || 2.8);
   const depth = Math.max(0.8, building?.depth || 2.8);
@@ -3430,22 +3429,8 @@ export function getLotSpec(building) {
     }
   }
 
-  // Perimeter fence (front + sides, open at the rear and at the gate).
-  // A side annex uses one strip itself, so that side stays unfenced.
-  const fenceChance = kind === 'garden' ? 0.55 : 0.35;
-  const hasFence = front >= 1.3 && side >= 1.1
-    && hashUnit(seed, 'lot-fence-v1') < fenceChance;
-  const setback = Math.min(front - 0.35, side - 0.35, 2.2);
+  // A side annex uses one strip itself, so planting skips that side.
   const annexSide = massing?.kind === 'side-annex' ? massing.side : 0;
-  const fence = hasFence ? {
-    frontZ: depth / 2 + setback,
-    sideX: width / 2 + setback,
-    gateX: doorX,
-    gateHalf: pathWidth / 2 + 0.18,
-    rearZ: -depth / 2 + 0.5,
-    left: annexSide !== -1,
-    right: annexSide !== 1,
-  } : null;
 
   // Planting clusters hug the walls and corners the path does not use.
   const plantChance = kind === 'garden' ? 0.85 : 0.55;
@@ -3493,30 +3478,8 @@ export function getLotSpec(building) {
   return {
     kind,
     path: { x: doorX, z0: pathZ0, length: pathLength, width: pathWidth },
-    fence,
     planting,
   };
-}
-
-/** Fence segments in building-local coords (front run split at the gate). */
-export function lotCollisionRects(building) {
-  const spec = getLotSpec(building);
-  if (!spec?.fence) return [];
-  const { fence } = spec;
-  const t = 0.09;
-  const rects = [];
-  const x0 = -fence.sideX;
-  const x1 = fence.sideX;
-  const g0 = fence.gateX - fence.gateHalf;
-  const g1 = fence.gateX + fence.gateHalf;
-  const span = (xa, za, xb, zb) => ({
-    x: (xa + xb) / 2, z: (za + zb) / 2, w: Math.abs(xb - xa), d: Math.abs(zb - za),
-  });
-  if (g0 > x0) rects.push(span(x0, fence.frontZ - t, g0, fence.frontZ + t));
-  if (g1 < x1) rects.push(span(g1, fence.frontZ - t, x1, fence.frontZ + t));
-  if (fence.left !== false) rects.push(span(x0 - t, fence.rearZ, x0 + t, fence.frontZ));
-  if (fence.right !== false) rects.push(span(x1 - t, fence.rearZ, x1 + t, fence.frontZ));
-  return rects;
 }
 
 export function isBuildingBlocked(building, x, z, y = 0) {
@@ -3568,16 +3531,6 @@ export function isBuildingBlocked(building, x, z, y = 0) {
         && relativeY > -1 && relativeY < INTERIOR_FLOOR_HEIGHT + service.height + 0.15
         && Math.abs(point.x - service.x) <= service.width / 2 + 0.03
         && Math.abs(point.z - service.z) <= wallThickness(building) / 2 + 0.05) return true;
-    }
-  }
-  // Lot fence segments (front run split at the gate, sides open at the
-  // rear) block at ground level around the facade; pseudo rooms return
-  // no rects (see getLotSpec), so the GTA recursion below is unaffected.
-  if (relativeY > -1 && relativeY < 1.25
-    && (Math.abs(point.x) >= (building.width || 0) / 2 + 0.6
-      || point.z >= (building.depth || 0) / 2 + 0.8)) {
-    for (const rect of lotCollisionRects(building)) {
-      if (pointInRect(point, rect, 0.02)) return true;
     }
   }
   if (building.gtaInterior) {
