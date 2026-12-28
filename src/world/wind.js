@@ -35,16 +35,21 @@ export function baseWindAngle(time, seed = 'wind') {
  */
 export function sampleWind(x, y, z, time, seed = 'wind') {
   const t = Number.isFinite(time) ? time : 0;
+  // Non-finite inputs degrade to a calm origin sample instead of
+  // poisoning downstream uniforms (ocean waves, HUD) with NaN.
+  const px = Number.isFinite(x) ? x : 0;
+  const py = Number.isFinite(y) ? y : 0;
+  const pz = Number.isFinite(z) ? z : 0;
   const angle = baseWindAngle(t, seed);
   const dirX = Math.sin(angle);
   const dirZ = Math.cos(angle);
   const slide = t * 0.045;
   const gust = valueNoise2D(
-    x * 0.006 - dirX * slide,
-    z * 0.006 - dirZ * slide,
+    px * 0.006 - dirX * slide,
+    pz * 0.006 - dirZ * slide,
     seedInt(`${seed}:gust`),
   );
-  const altitude = 1 + Math.min(1.4, Math.max(0, y || 0) / 500);
+  const altitude = 1 + Math.min(1.4, Math.max(0, py) / 500);
   const speed = Math.max(0, (3.2 + gust * 6.8) * altitude);
   return { x: dirX * speed, z: dirZ * speed, speed, angle, gust };
 }

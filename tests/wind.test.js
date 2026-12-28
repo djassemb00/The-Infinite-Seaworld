@@ -24,6 +24,17 @@ test('wind is deterministic, bounded, and stronger with altitude', () => {
   assert.ok(new Set(angles.map((v) => v.toFixed(3))).size > 1, 'prevailing direction veers over time');
 });
 
+test('wind degrades gracefully on non-finite inputs', () => {
+  for (const args of [
+    [NaN, 0, 0, 0], [0, NaN, 0, 0], [0, 0, undefined, 0],
+    [undefined, undefined, undefined, undefined], [Infinity, -Infinity, NaN, Infinity],
+  ]) {
+    const wind = sampleWind(...args, 'SEA-2026');
+    assert.ok(Number.isFinite(wind.x + wind.z + wind.speed + wind.gust), `finite for ${args}`);
+    assert.ok(wind.speed >= 0, 'speed never negative');
+  }
+});
+
 test('compass names the eight blowing directions', () => {
   assert.equal(compassName(0, 1), 'شمالية');
   assert.equal(compassName(1, 0), 'شرقية');
