@@ -117,7 +117,7 @@ test('dungeon collision blocks movement into a non-floor cell', (context) => {
   const before = player.position.clone();
   player.yaw = 0;
   player.keys.add('KeyD');
-  player.update(0.2);
+  player.update(0.5);
   assert.equal(player.position.x, before.x, 'the player must not cross the wall');
   assert.equal(player.position.z, before.z);
 });

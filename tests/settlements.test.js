@@ -6,7 +6,7 @@ import {
   buildingContains,
   sampleRoad,
 } from '../src/world/Settlements.js';
-import { PlayerController } from '../src/world/PlayerController.js';
+import { PLAYER_MOVE_SPEEDS, PlayerController } from '../src/world/PlayerController.js';
 import { sampleHeight } from '../src/world/terrain.js';
 import { getDoorSpec } from '../src/world/building-interior.js';
 import { localToWorld } from '../src/world/building-geometry.js';
@@ -250,4 +250,61 @@ test('detail visibility cache: interiors toggle with distance, repeat calls stab
   assert.equal(interiorMesh.visible, true, 'interior restored near the building');
   field.update(0.048, { x: building.position.x, z: building.position.z });
   assert.equal(interiorMesh.visible, true, 'cached near call keeps interior visible');
+});
+
+test('player speeds are context-aware: rooms slow, flight fast', (context) => {
+  const previousWindow = globalThis.window;
+  const previousInput = globalThis.HTMLInputElement;
+  globalThis.window = { addEventListener() {} };
+  globalThis.HTMLInputElement = class {};
+  context.after(() => {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousInput === undefined) delete globalThis.HTMLInputElement;
+    else globalThis.HTMLInputElement = previousInput;
+  });
+  const makePlayer = () => {
+    const player = new PlayerController(
+      new THREE.PerspectiveCamera(),
+      { addEventListener() {}, setPointerCapture() {} },
+      'SEA-2026',
+    );
+    player.yaw = 0;
+    player.keys.add('KeyD');
+    return player;
+  };
+  const travel = (player, seconds = 1) => {
+    const startX = player.position.x;
+    player.update(seconds);
+    return Math.abs(player.position.x - startX);
+  };
+
+  // Ground walk/sprint on the surface layer.
+  const walker = makePlayer();
+  walker.position.set(0, 20, 0);
+  assert.ok(Math.abs(travel(walker) - PLAYER_MOVE_SPEEDS.groundWalk) < 0.6, 'ground walk speed');
+  walker.keys.add('ShiftLeft');
+  walker.position.set(0, 20, 0);
+  assert.ok(Math.abs(travel(walker) - PLAYER_MOVE_SPEEDS.groundSprint) < 0.6, 'ground sprint speed');
+
+  // Interiors and dungeons use the gentle room speeds.
+  const indoors = makePlayer();
+  indoors.interiorMode = true;
+  indoors.position.set(0, 20, 0);
+  assert.ok(Math.abs(travel(indoors) - PLAYER_MOVE_SPEEDS.interiorWalk) < 0.6, 'interior walk speed');
+  indoors.keys.add('ShiftLeft');
+  indoors.position.set(0, 20, 0);
+  assert.ok(Math.abs(travel(indoors) - PLAYER_MOVE_SPEEDS.interiorSprint) < 0.6, 'interior sprint speed');
+
+  // High above the terrain the fly speeds keep island hops feasible.
+  const flyer = makePlayer();
+  flyer.position.set(0, 100, 0);
+  assert.ok(Math.abs(travel(flyer) - PLAYER_MOVE_SPEEDS.flyWalk) < 0.6, 'fly speed at altitude');
+  flyer.keys.add('ShiftLeft');
+  flyer.position.set(0, 100, 0);
+  assert.ok(Math.abs(travel(flyer) - PLAYER_MOVE_SPEEDS.flySprint) < 0.6, 'fly sprint speed');
+
+  // The old flat speeds are gone for good.
+  assert.ok(PLAYER_MOVE_SPEEDS.groundWalk < 22, 'ground walk slower than the old flat 22 m/s');
+  assert.ok(PLAYER_MOVE_SPEEDS.interiorWalk < PLAYER_MOVE_SPEEDS.groundWalk, 'rooms slower than outdoors');
 });

@@ -18,6 +18,16 @@ export function isEditableTarget(target) {
     || target?.isContentEditable === true;
 }
 
+/** Horizontal speeds (m/s) by context: rooms are walked, not crossed. */
+export const PLAYER_MOVE_SPEEDS = {
+  interiorWalk: 4.5,
+  interiorSprint: 8,
+  groundWalk: 8,
+  groundSprint: 16,
+  flyWalk: 14,
+  flySprint: 30,
+};
+
 export class PlayerController {
   constructor(camera, domElement, worldSeed) {
     this.camera = camera;
@@ -298,7 +308,14 @@ export class PlayerController {
     );
     const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')
       || this.virtualKeys.has('ShiftLeft') || this.virtualKeys.has('ShiftRight');
-    const speed = sprint ? 38 : 22;
+    // Context speeds: gentle indoors/underfoot, faster when flying
+    // between islands. The old flat 22/38 m/s crossed rooms instantly.
+    const flying = verticalInput !== 0 || this.layer === 'sky';
+    const speed = (this.dungeonMode || this.interiorMode)
+      ? (sprint ? PLAYER_MOVE_SPEEDS.interiorSprint : PLAYER_MOVE_SPEEDS.interiorWalk)
+      : flying
+        ? (sprint ? PLAYER_MOVE_SPEEDS.flySprint : PLAYER_MOVE_SPEEDS.flyWalk)
+        : (sprint ? PLAYER_MOVE_SPEEDS.groundSprint : PLAYER_MOVE_SPEEDS.groundWalk);
     const step = Number.isFinite(delta) && delta > 0 ? delta : 0;
 
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));

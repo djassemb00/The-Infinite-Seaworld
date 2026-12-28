@@ -190,7 +190,7 @@ test('player can walk through the doorway and back out without tunnelling', (con
   player.position.set(start.x, 1.65, start.z);
   player.yaw = building.rotation;
   player.keys.add('KeyW');
-  player.update(0.05);
+  player.update(0.2);
   const inside = worldToBuildingLocal(building, player.position.x, player.position.z);
   assert.ok(inside.z < door.z - 0.1, 'W must carry the player through the open door');
   assert.equal(isBuildingBlocked(building, player.position.x, player.position.z, player.position.y), false);
@@ -198,7 +198,7 @@ test('player can walk through the doorway and back out without tunnelling', (con
   player.keys.clear();
   player.yaw = building.rotation + Math.PI;
   player.keys.add('KeyW');
-  player.update(0.05);
+  player.update(0.2);
   const outside = worldToBuildingLocal(building, player.position.x, player.position.z);
   assert.ok(outside.z > door.z + 0.1, 'the same doorway must allow exit');
 });
