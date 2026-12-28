@@ -42,6 +42,7 @@ import {
 import { clampToWorld } from './terrain.js';
 import { createBuildingTextureLibrary, disposeBuildingTextureLibrary } from './textures.js';
 import { createBuildingMaterialPalette, resolveBuildingPalette } from './building-materials.js';
+import { advanceWalker, buildRoadGraph, createWalkers } from './villagers.js';
 
 const DEFAULT_RENDER_RADIUS = 8_000;
 
@@ -577,6 +578,48 @@ function disposeGroup(group) {
   group.removeFromParent();
 }
 
+// Villager figures share module-level geometries across every streamed
+// chunk (marked sharedGeometry so chunk disposal never frees them);
+// robe materials live on the field palette and dispose with it.
+let sharedVillagerGeometries = null;
+function getVillagerGeometries() {
+  if (!sharedVillagerGeometries) {
+    const arm = new THREE.CylinderGeometry(0.045, 0.055, 0.55, 7);
+    arm.translate(0, -0.26, 0);
+    sharedVillagerGeometries = {
+      body: new THREE.CylinderGeometry(0.19, 0.31, 1.18, 9),
+      head: new THREE.SphereGeometry(0.16, 10, 8),
+      wrap: new THREE.CylinderGeometry(0.17, 0.18, 0.12, 9),
+      arm,
+      basket: new THREE.BoxGeometry(0.36, 0.3, 0.3),
+    };
+  }
+  return sharedVillagerGeometries;
+}
+
+function buildVillagerFigure(materials, index) {
+  const geos = getVillagerGeometries();
+  const robe = materials.villagerRobe[index % materials.villagerRobe.length];
+  const group = new THREE.Group();
+  group.name = `villager-${index}`;
+  const part = (geometry, material, position) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(...position);
+    mesh.castShadow = true;
+    mesh.userData.sharedGeometry = true;
+    group.add(mesh);
+    return mesh;
+  };
+  part(geos.body, robe, [0, 0.62, 0]);
+  part(geos.head, materials.villagerSkin, [0, 1.42, 0]);
+  const wrap = part(geos.wrap, robe, [0, 1.55, 0]);
+  wrap.rotation.z = 0.12;
+  wrap.castShadow = false;
+  const arms = [-1, 1].map((side) => part(geos.arm, robe, [side * 0.27, 1.18, 0]));
+  if (index % 3 === 0) part(geos.basket, materials.villagerDark, [0.4, 0.92, 0]);
+  return { group, arms };
+}
+
 /**
  * Streams detailed village/city meshes near the player. Registry descriptors
  * remain the complete inhabited roster; items contains loaded meshes only.
@@ -621,6 +664,10 @@ export class InhabitedSettlementField {
       cloneOverrides: this.cloneTextureOverrides,
     });
     this.materials = makeMaterials(this.textureLibrary, this.textureOverrides);
+    this.materials.villagerRobe = [0x7a5c42, 0x5d6b5a, 0x6b4a5a, 0x54606e]
+      .map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
+    this.materials.villagerSkin = new THREE.MeshStandardMaterial({ color: 0xc79b78, roughness: 0.85 });
+    this.materials.villagerDark = new THREE.MeshStandardMaterial({ color: 0x3d2f24, roughness: 0.9 });
     this.lastPosition = null;
     this.disposed = false;
     if (position) this.update(0, position, { instant: true });
@@ -641,7 +688,9 @@ export class InhabitedSettlementField {
       if (item.descriptor.settlementType === 'city') cities += 1;
       else villages += 1;
     }
-    return { loaded: this.items.size, villages, cities, buildings, roads, total: this.registry.size };
+    let villagers = 0;
+    for (const item of this.items.values()) villagers += item.villagers?.figures?.length || 0;
+    return { loaded: this.items.size, villages, cities, buildings, roads, villagers, total: this.registry.size };
   }
 
   setRenderRadius(radius) {
@@ -684,6 +733,18 @@ export class InhabitedSettlementField {
       heightSampler,
       roadPaths: blueprint.roads.map((road) => roadPath(road)),
     };
+    const graph = buildRoadGraph(item.roadPaths);
+    const walkerCount = Math.min(4, Math.max(2, Math.round(blueprint.buildings.length / 10)));
+    const walkers = createWalkers(graph, walkerCount, `${this.worldSeed}:${descriptor.id}`);
+    item.villagers = {
+      graph,
+      lastTime: null,
+      figures: walkers.map((walker, index) => {
+        const figure = buildVillagerFigure(this.materials, index);
+        group.add(figure.group);
+        return { walker, group: figure.group, arms: figure.arms };
+      }),
+    };
     this.group.add(group);
     this.items.set(descriptor.id, item);
     this.revision += 1;
@@ -724,6 +785,35 @@ export class InhabitedSettlementField {
       if (this._loadDescriptor(descriptor)) loaded += 1;
     }
     this._updateEmbeddedLights(position);
+    this._updateVillagers(time);
+  }
+
+  _updateVillagers(time) {
+    const now = Number.isFinite(time) ? time : 0;
+    for (const item of this.items.values()) {
+      const state = item.villagers;
+      if (!state?.figures?.length) continue;
+      const dt = state.lastTime === null
+        ? 0
+        : Math.max(0, Math.min(0.1, now - state.lastTime));
+      state.lastTime = now;
+      const origin = item.group.position;
+      for (const figure of state.figures) {
+        const { walker, group, arms } = figure;
+        advanceWalker(walker, state.graph, dt);
+        const moving = walker.pause <= 0;
+        const bob = moving ? Math.abs(Math.sin(walker.phase)) * 0.045 : 0;
+        group.position.set(
+          walker.x - origin.x,
+          item.heightSampler(walker.x, walker.z) - origin.y + 0.2 + bob,
+          walker.z - origin.z,
+        );
+        group.rotation.y = walker.heading;
+        const swing = moving ? Math.sin(walker.phase) * 0.45 : 0;
+        arms[0].rotation.x = swing;
+        arms[1].rotation.x = -swing;
+      }
+    }
   }
 
   _updateEmbeddedLights(position) {
