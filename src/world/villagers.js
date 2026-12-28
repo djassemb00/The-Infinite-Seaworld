@@ -13,6 +13,24 @@ import { seededRandom } from './random.js';
 
 const NODE_MERGE_DISTANCE = 0.75;
 
+/** Horizontal distance (m) at which a villager greets the player. */
+export const GREET_RADIUS = 3.4;
+
+export const VILLAGER_GREETINGS = [
+  'السلام عليك يا بحّار!',
+  'أهلاً وسهلاً بك في قريتنا.',
+  'الطريق سالك، تفضّل.',
+  'يومك سعيد إن شاء الله.',
+  'مرحباً! هل رأيت البحر اليوم؟',
+  'حيّاك الله بيننا.',
+];
+
+export function pickGreeting(rand) {
+  const value = typeof rand === 'function' ? rand() : Math.random();
+  const index = Math.floor(value * VILLAGER_GREETINGS.length) % VILLAGER_GREETINGS.length;
+  return VILLAGER_GREETINGS[index];
+}
+
 export function buildRoadGraph(roadPaths) {
   const nodes = [];
   const edges = [];
@@ -63,6 +81,8 @@ export function createWalkers(graph, count, seed = 1) {
       speed: 0.9 + rand() * 0.5,
       lane: (rand() < 0.5 ? -1 : 1) * (0.22 + rand() * 0.18),
       pause: 0,
+      greetCooldown: rand() * 6,
+      greetTimer: 0,
       phase: rand() * Math.PI * 2,
       x: 0,
       z: 0,

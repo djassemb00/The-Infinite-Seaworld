@@ -10,7 +10,7 @@ import {
   roadPath,
 } from './building-geometry.js';
 import { sampleHeight, sampleTerrain } from './terrain.js';
-import { advanceWalker, buildRoadGraph, createWalkers } from './villagers.js';
+import { GREET_RADIUS, advanceWalker, buildRoadGraph, createWalkers, pickGreeting } from './villagers.js';
 import { createBuildingTextureLibrary, disposeBuildingTextureLibrary } from './textures.js';
 import { createBuildingMaterialPalette, resolveBuildingPalette } from './building-materials.js';
 import { BuildingPartKit } from './building-kit.js';
@@ -843,6 +843,7 @@ export class SettlementField {
   _buildVillagers() {
     this.roadGraph = buildRoadGraph(this.roadPaths);
     this.walkers = [];
+    this.greetingQueue = [];
     this.villagerFigures = [];
     this._lastVillagerTime = null;
     const buildingCount = this.blueprint.settlement.buildings.length;
@@ -898,17 +899,40 @@ export class SettlementField {
       ? 0
       : Math.max(0, Math.min(0.1, now - this._lastVillagerTime));
     this._lastVillagerTime = now;
+    const playerX = this.viewPosition?.x;
+    const playerZ = this.viewPosition?.z;
+    const hasPlayer = Number.isFinite(playerX) && Number.isFinite(playerZ);
     for (const figure of this.villagerFigures) {
       const { walker, group, arms } = figure;
-      advanceWalker(walker, this.roadGraph, dt);
+      if (walker.greetCooldown > 0) walker.greetCooldown -= dt;
+      let greeting = false;
+      if (walker.greetTimer > 0) {
+        walker.greetTimer -= dt;
+        greeting = true;
+      } else {
+        advanceWalker(walker, this.roadGraph, dt);
+      }
+      if (!greeting && hasPlayer && walker.greetCooldown <= 0) {
+        const dx = playerX - walker.x;
+        const dz = playerZ - walker.z;
+        if (dx * dx + dz * dz < GREET_RADIUS * GREET_RADIUS) {
+          walker.greetTimer = 1.4;
+          walker.greetCooldown = 18 + walker.rand() * 12;
+          greeting = true;
+          this.greetingQueue.push({ text: pickGreeting(walker.rand), x: walker.x, z: walker.z });
+        }
+      }
       const groundY = sampleHeight(walker.x, walker.z, this.worldSeed);
-      const moving = walker.pause <= 0;
+      const moving = walker.pause <= 0 && !greeting;
       const bob = moving ? Math.abs(Math.sin(walker.phase)) * 0.045 : 0;
       group.position.set(walker.x, groundY + 0.2 + bob, walker.z);
-      group.rotation.y = walker.heading;
+      group.rotation.y = greeting && hasPlayer
+        ? Math.atan2(playerX - walker.x, playerZ - walker.z)
+        : walker.heading;
       const swing = moving ? Math.sin(walker.phase) * 0.45 : 0;
       arms[0].rotation.x = swing;
       arms[1].rotation.x = -swing;
+      arms[1].rotation.z = greeting ? -2.0 + Math.sin(now * 9 + walker.phase) * 0.35 : 0;
     }
   }
 

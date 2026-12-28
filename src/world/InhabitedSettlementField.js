@@ -42,7 +42,7 @@ import {
 import { clampToWorld } from './terrain.js';
 import { createBuildingTextureLibrary, disposeBuildingTextureLibrary } from './textures.js';
 import { createBuildingMaterialPalette, resolveBuildingPalette } from './building-materials.js';
-import { advanceWalker, buildRoadGraph, createWalkers } from './villagers.js';
+import { GREET_RADIUS, advanceWalker, buildRoadGraph, createWalkers, pickGreeting } from './villagers.js';
 
 const DEFAULT_RENDER_RADIUS = 8_000;
 
@@ -656,6 +656,7 @@ export class InhabitedSettlementField {
     this.scene.add(this.group);
     this.items = new Map();
     this.revision = 0;
+    this.greetingQueue = [];
     // Usually the caller passes one library shared with the spawn village
     // (generating the procedural canvas textures twice at boot is costly).
     // Without one, create the procedural library here; if an optional image
@@ -785,11 +786,14 @@ export class InhabitedSettlementField {
       if (this._loadDescriptor(descriptor)) loaded += 1;
     }
     this._updateEmbeddedLights(position);
-    this._updateVillagers(time);
+    this._updateVillagers(time, position);
   }
 
-  _updateVillagers(time) {
+  _updateVillagers(time, position) {
     const now = Number.isFinite(time) ? time : 0;
+    const playerX = position?.x;
+    const playerZ = position?.z;
+    const hasPlayer = Number.isFinite(playerX) && Number.isFinite(playerZ);
     for (const item of this.items.values()) {
       const state = item.villagers;
       if (!state?.figures?.length) continue;
@@ -800,18 +804,38 @@ export class InhabitedSettlementField {
       const origin = item.group.position;
       for (const figure of state.figures) {
         const { walker, group, arms } = figure;
-        advanceWalker(walker, state.graph, dt);
-        const moving = walker.pause <= 0;
+        if (walker.greetCooldown > 0) walker.greetCooldown -= dt;
+        let greeting = false;
+        if (walker.greetTimer > 0) {
+          walker.greetTimer -= dt;
+          greeting = true;
+        } else {
+          advanceWalker(walker, state.graph, dt);
+        }
+        if (!greeting && hasPlayer && walker.greetCooldown <= 0) {
+          const dx = playerX - walker.x;
+          const dz = playerZ - walker.z;
+          if (dx * dx + dz * dz < GREET_RADIUS * GREET_RADIUS) {
+            walker.greetTimer = 1.4;
+            walker.greetCooldown = 18 + walker.rand() * 12;
+            greeting = true;
+            this.greetingQueue.push({ text: pickGreeting(walker.rand), x: walker.x, z: walker.z });
+          }
+        }
+        const moving = walker.pause <= 0 && !greeting;
         const bob = moving ? Math.abs(Math.sin(walker.phase)) * 0.045 : 0;
         group.position.set(
           walker.x - origin.x,
           item.heightSampler(walker.x, walker.z) - origin.y + 0.2 + bob,
           walker.z - origin.z,
         );
-        group.rotation.y = walker.heading;
+        group.rotation.y = greeting && hasPlayer
+          ? Math.atan2(playerX - walker.x, playerZ - walker.z)
+          : walker.heading;
         const swing = moving ? Math.sin(walker.phase) * 0.45 : 0;
         arms[0].rotation.x = swing;
         arms[1].rotation.x = -swing;
+        arms[1].rotation.z = greeting ? -2.0 + Math.sin(now * 9 + walker.phase) * 0.35 : 0;
       }
     }
   }

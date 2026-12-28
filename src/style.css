@@ -121,6 +121,22 @@ h1 { font-size: 18px; line-height: 1.2; margin: 0 0 5px; letter-spacing: 0.2px; 
 .discovery p { color: #a9cbd2; font-size: 11px; line-height: 1.6; margin: 4px 0 0; }
 .discovery.discovered { border-color: rgba(119, 225, 220, 0.65); }
 
+.villager-greeting {
+  position: fixed;
+  z-index: 2;
+  top: 210px;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 270px;
+  padding: 10px 14px;
+  border-radius: 14px;
+}
+.villager-greeting[hidden] { display: none; }
+.villager-greeting-icon { font-size: 20px; }
+.villager-greeting p { color: #f3e2b8; font-size: 12.5px; line-height: 1.6; margin: 0; }
+
 .controls {
   position: fixed;
   z-index: 3;

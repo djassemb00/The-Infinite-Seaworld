@@ -198,3 +198,30 @@ test('player world collision blocks only positions reported as blocked', (contex
   player.update(0.2);
   assert.ok(player.position.x > 0, 'open positions must remain movable');
 });
+
+test('a nearby villager greets the player and waves', (context) => {
+  const scene = new THREE.Scene();
+  const field = new SettlementField(scene, 'SEA-2026');
+  context.after(() => field.dispose());
+  assert.ok(field.walkers.length > 0, 'spawn village has walkers');
+  assert.ok(Array.isArray(field.greetingQueue));
+
+  // Stand on top of the first walker with its greeting ready.
+  const walker = field.walkers[0];
+  walker.greetCooldown = 0;
+  walker.greetTimer = 0;
+  field.update(0, { x: walker.x, z: walker.z });
+  assert.equal(field.greetingQueue.length, 1, 'greeting queued on approach');
+  assert.equal(typeof field.greetingQueue[0].text, 'string');
+  assert.ok(field.greetingQueue[0].text.length > 0);
+  assert.ok(walker.greetTimer > 0, 'greeting pose is active');
+  assert.ok(walker.greetCooldown > 10, 'greeting goes on cooldown');
+
+  const figure = field.villagerFigures[0];
+  assert.ok(Math.abs(figure.arms[1].rotation.z) > 1, 'wave arm is raised');
+  assert.ok(Number.isFinite(figure.group.rotation.y));
+
+  // No repeat greetings while on cooldown, even standing still.
+  field.update(0.016, { x: walker.x, z: walker.z });
+  assert.equal(field.greetingQueue.length, 1, 'cooldown prevents greeting spam');
+});

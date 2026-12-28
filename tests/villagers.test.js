@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advanceWalker, buildRoadGraph, createWalkers } from '../src/world/villagers.js';
+import {
+  GREET_RADIUS,
+  VILLAGER_GREETINGS,
+  advanceWalker,
+  buildRoadGraph,
+  createWalkers,
+  pickGreeting,
+} from '../src/world/villagers.js';
 import { pointAtDistance } from '../src/world/building-geometry.js';
 
 // Three roads share a junction node; a fourth is isolated.
@@ -72,6 +79,23 @@ test('walkers cross junctions and bounce at dead ends', () => {
     }
   }
   assert.ok(visited.size >= 3, 'walkers traverse multiple connected roads');
+});
+
+test('greetings are picked from the pool and walkers start with cooldowns', () => {
+  assert.ok(VILLAGER_GREETINGS.length >= 4);
+  const rand = (values) => {
+    let index = 0;
+    return () => values[index++ % values.length];
+  };
+  assert.equal(pickGreeting(rand([0])), VILLAGER_GREETINGS[0]);
+  assert.equal(pickGreeting(rand([0.999])), VILLAGER_GREETINGS.at(-1));
+  assert.equal(pickGreeting(() => 2), VILLAGER_GREETINGS[0], 'out-of-range rolls wrap safely');
+  const graph = buildRoadGraph(ROADS);
+  for (const walker of createWalkers(graph, 8, 'greet-seed')) {
+    assert.ok(walker.greetCooldown >= 0 && walker.greetCooldown < 6, 'staggered initial cooldown');
+    assert.equal(walker.greetTimer, 0);
+  }
+  assert.ok(GREET_RADIUS >= 2 && GREET_RADIUS <= 6, 'greeting radius is conversational');
 });
 
 test('paused walkers stay put and report no movement', () => {

@@ -75,6 +75,8 @@ const chunkLabel = document.querySelector('#chunks');
 const inhabitedCount = document.querySelector('#inhabited-count');
 const loadedSettlements = document.querySelector('#loaded-settlements');
 const discovery = document.querySelector('#discovery');
+const villagerGreetingEl = document.querySelector('#villager-greeting');
+const villagerGreetingText = document.querySelector('#villager-greeting-text');
 const seedInput = document.querySelector('#seed-input');
 const seedForm = document.querySelector('#seed-form');
 const qualityButton = document.querySelector('#quality-button');
@@ -102,7 +104,27 @@ const mapLegendLand = document.querySelector('#map-legend-land');
 const mapLegendLandLabel = document.querySelector('#map-legend-land-label');
 const mapLegendFlying = document.querySelector('#map-legend-flying');
 const mapLegendFlyingLabel = document.querySelector('#map-legend-flying-label');
-const gameUi = [...document.querySelectorAll('.topbar, .status-panel, .discovery, .touch-controls, .controls')];
+const gameUi = [...document.querySelectorAll('.topbar, .status-panel, .discovery, .villager-greeting, .touch-controls, .controls')];
+
+let villagerGreetingTimer = null;
+function showVillagerGreeting(text) {
+  if (!villagerGreetingEl || !villagerGreetingText) return;
+  villagerGreetingText.textContent = text;
+  villagerGreetingEl.hidden = false;
+  if (villagerGreetingTimer) clearTimeout(villagerGreetingTimer);
+  villagerGreetingTimer = setTimeout(() => { villagerGreetingEl.hidden = true; }, 3200);
+}
+
+function drainVillagerGreetings() {
+  const queues = [settlements?.greetingQueue, inhabitedSettlements?.greetingQueue];
+  let latest = null;
+  for (const queue of queues) {
+    if (!Array.isArray(queue) || !queue.length) continue;
+    latest = queue[queue.length - 1];
+    queue.length = 0;
+  }
+  if (latest?.text) showVillagerGreeting(latest.text);
+}
 
 const params = new URLSearchParams(window.location.search);
 const worldSeed = (params.get('seed') || 'SEA-2026').slice(0, 48);
@@ -422,6 +444,7 @@ function animate() {
   }
   ocean.update(time, player.position, camera);
   if (!player.interiorMode) settlements.update(time, player.position);
+  if (!player.dungeonMode && !player.interiorMode) drainVillagerGreetings();
   setSceneMode(player.dungeonMode);
   updateEnvironment();
   updateHud(time);
