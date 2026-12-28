@@ -350,3 +350,32 @@ test('wind carries the flying player but not the grounded or indoor player', (co
   indoors.update(1);
   assert.ok(Math.abs(indoors.position.x) < 0.1, 'indoor player is sheltered');
 });
+
+test('lamp glows are built, driven by night glow, and lamps flicker', (context) => {
+  const scene = new THREE.Scene();
+  const field = new SettlementField(scene, 'SEA-2026');
+  context.after(() => field.dispose());
+  assert.ok(field._glowMaterial, 'glow material registered');
+  const spriteCount = field.embeddedLights.reduce((n, e) => n + (e.sprites?.length || 0), 0);
+  assert.ok(spriteCount > 0, `glow sprites built (${spriteCount})`);
+  assert.ok(field.embeddedLights.some((e) => e.sprites?.every((s) => !s.visible)), 'sprites start hidden in daylight gating');
+
+  // Stand next to a building so its lamps switch on, then sample flicker.
+  const entry = field.embeddedLights[0];
+  assert.ok(entry, 'embedded lamp entry exists');
+  field.update(1, { x: entry.x, z: entry.z });
+  const lit = entry.lights.map((light, i) => ({ light, sprite: entry.sprites?.[i] }))
+    .filter(({ light }) => light.visible);
+  assert.ok(lit.length > 0, 'lamps near the player are lit');
+  for (const { light, sprite } of lit) {
+    assert.ok(sprite?.visible, 'glow sprite follows lamp visibility');
+    assert.ok(light.userData.baseIntensity > 0, 'base intensity captured');
+  }
+  const samples = [1, 1.13, 1.71, 2.9].map((t) => {
+    field.update(t, { x: entry.x, z: entry.z });
+    return lit[0].light.intensity;
+  });
+  const base = lit[0].light.userData.baseIntensity;
+  assert.ok(Math.max(...samples) - Math.min(...samples) > base * 0.01, 'flame flicker varies intensity');
+  assert.ok(samples.every((v) => v >= base * 0.6 && v <= base * 1.15), 'flicker stays in a believable band');
+});

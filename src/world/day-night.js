@@ -30,6 +30,20 @@ function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
+/**
+ * Quantize a shadow-camera target to a coarse world grid. Recentering
+ * the 150 m shadow frustum only every few metres (instead of every
+ * frame) stops shadow swimming while the player walks — the frustum
+ * is far larger than the quantization cell. Returns [qx, qz].
+ */
+export function snapShadowTarget(x, z, cell = 3) {
+  const px = Number.isFinite(x) ? x : 0;
+  const pz = Number.isFinite(z) ? z : 0;
+  const size = Number.isFinite(cell) && cell > 0 ? cell : 3;
+  // `|| 0` also normalizes -0 (from negative inputs) to plain 0.
+  return [Math.round(px / size) * size || 0, Math.round(pz / size) * size || 0];
+}
+
 const SKY_DAY = new THREE.Color(0xa9c9d4);
 const SKY_DUSK = new THREE.Color(0xdd9a68);
 const SKY_NIGHT = new THREE.Color(0x0a1424);
@@ -120,6 +134,10 @@ export function sampleDayNight(phase, target = {}, moonPhase01 = 0.5, draconicPh
   hemiSky.copy(HEMI_SKY_NIGHT).lerp(HEMI_SKY_DAY, dayFactor);
   const hemiGround = target.hemiGroundColor || (target.hemiGroundColor = new THREE.Color());
   hemiGround.copy(HEMI_GROUND_NIGHT).lerp(HEMI_GROUND_DAY, dayFactor);
+  // Warm horizon bounce for the fill light: the dusk sky throws orange
+  // light back up into shadowed faces at sunrise/sunset.
+  const bounceColor = target.bounceColor || (target.bounceColor = new THREE.Color());
+  bounceColor.copy(hemiGround).lerp(SUN_DUSK, duskFactor * 0.45);
 
   // Eclipse dims the day sky toward night before intensities apply.
   if (eclipse > 0.001) {

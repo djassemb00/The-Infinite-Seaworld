@@ -387,11 +387,26 @@ export function registerBuildingMaterials(palette) {
   return palette;
 }
 
+const liveGlowMaterials = new Set();
+
+/** Register a shared glow-sprite material driven by updateBuildingGlow. */
+export function registerGlowMaterial(material) {
+  if (material) liveGlowMaterials.add(material);
+  return material;
+}
+
+export function unregisterGlowMaterial(material) {
+  liveGlowMaterials.delete(material);
+}
+
 /** Drive facade window glow and lantern emissive from the night factor. */
 export function updateBuildingGlow(nightFactor) {
   const glow = Math.max(0, Math.min(1, nightFactor));
   for (const palette of liveBuildingPalettes) {
     if (palette.windowLit) palette.windowLit.emissiveIntensity = glow * 1.35;
     if (palette.light) palette.light.emissiveIntensity = 0.35 + glow * 1.1;
+  }
+  for (const material of liveGlowMaterials) {
+    material.opacity = glow * 0.8;
   }
 }

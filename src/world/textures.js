@@ -100,6 +100,28 @@ function sampleDetail(u, v, x, y, seed, kind) {
   return { height, broad, middle, fine, grain };
 }
 
+/** Soft radial falloff texture for glow sprites (lamp halos, sun glow). */
+export function createRadialGlowTexture(size = 128) {
+  const data = new Uint8Array(size * size * 4);
+  const centre = (size - 1) / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const d = Math.hypot(x - centre, y - centre) / (size / 2);
+      const t = Math.max(0, Math.min(1, 1 - d));
+      const alpha = t * t * (3 - 2 * t);
+      const index = (y * size + x) * 4;
+      data[index] = 255;
+      data[index + 1] = 255;
+      data[index + 2] = 255;
+      data[index + 3] = Math.round(alpha * 255);
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.name = 'radial-glow';
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function makeTexture(data, size, name, { color = false } = {}) {
   const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
   texture.name = name;

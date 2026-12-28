@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBuildingMaterialPalette, resolveBuildingPalette } from '../src/world/building-materials.js';
+import {
+  createBuildingMaterialPalette,
+  registerGlowMaterial,
+  resolveBuildingPalette,
+  unregisterGlowMaterial,
+  updateBuildingGlow,
+} from '../src/world/building-materials.js';
 
 // Shared-instance stubs: hierarchy selection must return palette entries
 // themselves (no clones), so identity assertions pin the wiring.
@@ -127,4 +133,23 @@ test('material palette exposes alternate roof casts and the stone trim alias', (
   const resolved = resolveBuildingPalette(palette, building(), { slope: 0 });
   assert.ok(resolved.wall && resolved.roof && resolved.trim, 'real palette resolves fully');
   assert.notEqual(resolved.wallSecondary, undefined);
+});
+
+test('glow sprite materials follow the night factor until unregistered', () => {
+  const material = { opacity: 0 };
+  registerGlowMaterial(material);
+  updateBuildingGlow(1);
+  assert.ok(Math.abs(material.opacity - 0.8) < 1e-9, 'full night glow');
+  updateBuildingGlow(0.25);
+  assert.ok(Math.abs(material.opacity - 0.2) < 1e-9, 'quarter glow');
+  updateBuildingGlow(0);
+  assert.equal(material.opacity, 0, 'daylight hides halos');
+  unregisterGlowMaterial(material);
+  updateBuildingGlow(1);
+  assert.equal(material.opacity, 0, 'unregistered materials are left alone (disposed fields)');
+
+  // Registered glow materials coexist with window emissive driving.
+  const palette = createBuildingMaterialPalette(stubMaterials());
+  updateBuildingGlow(1);
+  assert.ok(palette.windowLit.emissiveIntensity > 1, 'windows still glow at night');
 });

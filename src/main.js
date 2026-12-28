@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import './style.css';
 import { Ocean } from './world/Ocean.js';
-import { DayNightCycle } from './world/day-night.js';
+import { DayNightCycle, snapShadowTarget } from './world/day-night.js';
 import { updateBuildingGlow } from './world/building-materials.js';
 import { DungeonField } from './world/DungeonField.js';
 import { EnvironmentField } from './world/Environment.js';
@@ -402,12 +402,15 @@ function updateEnvironment() {
   // mirrored moon path keeps faint shadows after sunset).
   if (sunLight && player) {
     const sd = cycleState.sunDir;
+    // Quantized frustum centre: the 150 m shadow box only recentres
+    // every few metres of travel, which stops shadow swimming.
+    const [shadowX, shadowZ] = snapShadowTarget(player.position.x, player.position.z, 3);
     sunLight.position.set(
-      player.position.x + sd.x * 108,
+      shadowX + sd.x * 108,
       player.position.y + Math.max(0.18, sd.y) * 108,
-      player.position.z + sd.z * 108,
+      shadowZ + sd.z * 108,
     );
-    sunLight.target.position.copy(player.position);
+    sunLight.target.position.set(shadowX, player.position.y, shadowZ);
     sunLight.target.updateMatrixWorld();
     sunLight.intensity = cycleState.sunIntensity;
     sunLight.color.copy(cycleState.sunColor);
@@ -417,6 +420,7 @@ function updateEnvironment() {
     fillLight.target.position.copy(player.position);
     fillLight.target.updateMatrixWorld();
     fillLight.intensity = cycleState.fillIntensity;
+    if (cycleState.bounceColor) fillLight.color.copy(cycleState.bounceColor);
   }
   if (hemiLight) {
     hemiLight.intensity = cycleState.hemiIntensity;
@@ -667,7 +671,9 @@ async function start() {
     sun.shadow.camera.near = 10;
     sun.shadow.camera.far = 280;
     sun.shadow.bias = -0.00035;
-    sun.shadow.normalBias = 0.45;
+    // ~2.5 shadow texels (150 m / 2048): enough to kill terrain acne
+    // without light leaking under eaves and thin walls.
+    sun.shadow.normalBias = 0.18;
     sun.position.set(-55, 85, 38);
     scene.add(sun);
     scene.add(sun.target);

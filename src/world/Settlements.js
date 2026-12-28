@@ -13,8 +13,8 @@ import { sampleHeight, sampleTerrain } from './terrain.js';
 import { GREET_RADIUS, advanceWalker, buildRoadGraph, createWalkers, pickGreeting } from './villagers.js';
 import { ChimneySmoke, chimneyEmitters } from './smoke.js';
 import { sampleWind } from './wind.js';
-import { createBuildingTextureLibrary, disposeBuildingTextureLibrary } from './textures.js';
-import { createBuildingMaterialPalette, resolveBuildingPalette } from './building-materials.js';
+import { createBuildingTextureLibrary, createRadialGlowTexture, disposeBuildingTextureLibrary } from './textures.js';
+import { createBuildingMaterialPalette, registerGlowMaterial, resolveBuildingPalette, unregisterGlowMaterial } from './building-materials.js';
 import { BuildingPartKit } from './building-kit.js';
 import { updateBuildingDetailVisibility } from './building-lod.js';
 import {
@@ -693,6 +693,7 @@ export class SettlementField {
     }
     this._buildVillagers(materials);
     this._buildSmoke();
+    this._buildLampGlows();
     for (const plaza of this.blueprint.settlement.plazas || []) {
       const plazaMesh = new THREE.Mesh(createPlazaGeometry(plaza, this.worldSeed), materials.plaza);
       plazaMesh.name = plaza.id;
@@ -806,6 +807,8 @@ export class SettlementField {
       entry.lights.forEach((light, index) => {
         const visible = lit && lampVisibleFactor(entry.keys?.[index]) === 1;
         if (light.visible !== visible) light.visible = visible;
+        const sprite = entry.sprites?.[index];
+        if (sprite && sprite.visible !== visible) sprite.visible = visible;
       });
     }
   }
@@ -900,6 +903,47 @@ export class SettlementField {
     this.walkers = walkers;
   }
 
+  // Additive halo sprites at embedded lamp positions; opacity is
+  // driven centrally by updateBuildingGlow (night factor).
+  _buildLampGlows() {
+    if (!this.embeddedLights?.length) return;
+    this._glowTexture = createRadialGlowTexture(128);
+    this._glowMaterial = registerGlowMaterial(new THREE.SpriteMaterial({
+      map: this._glowTexture,
+      color: 0xffb45c,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }));
+    for (const entry of this.embeddedLights) {
+      entry.sprites = (entry.lights || []).map((light) => {
+        const sprite = new THREE.Sprite(this._glowMaterial);
+        sprite.position.copy(light.position);
+        sprite.scale.set(2.4, 2.4, 1);
+        sprite.visible = false;
+        (light.parent || this.group).add(sprite);
+        return sprite;
+      });
+    }
+  }
+
+  _flickerEmbeddedLights(time) {
+    if (!this.embeddedLights?.length) return;
+    const t = Number.isFinite(time) ? time : 0;
+    for (const entry of this.embeddedLights) {
+      (entry.lights || []).forEach((light, index) => {
+        if (!light.visible) return;
+        if (light.userData.baseIntensity === undefined) light.userData.baseIntensity = light.intensity;
+        const phase = light.userData.flickerPhase
+          ??= index * 1.37 + (entry.x || 0) * 0.13 + (entry.z || 0) * 0.07;
+        const flicker = 0.88 + 0.10 * Math.sin(t * 11 + phase)
+          + 0.06 * Math.sin(t * 23.7 + phase * 1.7);
+        light.intensity = Math.max(0, light.userData.baseIntensity * flicker);
+      });
+    }
+  }
+
   _buildSmoke() {
     const emitters = chimneyEmitters(this.blueprint.settlement.buildings);
     this.smoke = emitters.length
@@ -970,6 +1014,7 @@ export class SettlementField {
       this.highQuality,
     );
     this._updateEmbeddedLights();
+    this._flickerEmbeddedLights(time);
     this._updateVillagers(time);
   }
 
@@ -1018,6 +1063,13 @@ export class SettlementField {
   dispose() {
     this.smoke?.dispose();
     this.smoke = null;
+    if (this._glowMaterial) {
+      unregisterGlowMaterial(this._glowMaterial);
+      this._glowMaterial.dispose();
+      this._glowMaterial = null;
+    }
+    this._glowTexture?.dispose();
+    this._glowTexture = null;
     disposeGroup(this.group, this.materials);
     this.buildingKit?.dispose();
     this.buildingKit = null;

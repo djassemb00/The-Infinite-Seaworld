@@ -263,7 +263,7 @@ export function disposeEnvironmentAssets(assets) {
   disposeEnvironmentTextures(assets.textures);
 }
 
-function addInstances(group, geometry, material, name, transforms) {
+function addInstances(group, geometry, material, name, transforms, { castShadow = false, receiveShadow = false } = {}) {
   if (transforms.length === 0) return;
   const mesh = new THREE.InstancedMesh(geometry, material, transforms.length);
   const dummy = new THREE.Object3D();
@@ -280,6 +280,8 @@ function addInstances(group, geometry, material, name, transforms) {
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   mesh.name = name;
+  mesh.castShadow = castShadow;
+  mesh.receiveShadow = receiveShadow;
   mesh.computeBoundingSphere();
   group.add(mesh);
 }
@@ -422,13 +424,13 @@ export function createEnvironmentChunk(
   for (let index = 0; index < CANDIDATES.outcrop; index += 1) addCandidate('outcrop', index);
   for (let index = 0; index < CANDIDATES.reef; index += 1) addCandidate('reef', index);
 
-  addInstances(group, environmentAssets.geometries.broadleaf, environmentAssets.materials.vegetation, 'broadleaf-trees', transforms.broadleaf);
-  addInstances(group, environmentAssets.geometries.conifer, environmentAssets.materials.vegetation, 'conifer-trees', transforms.conifer);
-  addInstances(group, environmentAssets.geometries.palm, environmentAssets.materials.vegetation, 'palm-trees', transforms.palm);
-  addInstances(group, environmentAssets.geometries.shrub, environmentAssets.materials.vegetation, 'shrubs', transforms.shrub);
+  addInstances(group, environmentAssets.geometries.broadleaf, environmentAssets.materials.vegetation, 'broadleaf-trees', transforms.broadleaf, { castShadow: true, receiveShadow: true });
+  addInstances(group, environmentAssets.geometries.conifer, environmentAssets.materials.vegetation, 'conifer-trees', transforms.conifer, { castShadow: true, receiveShadow: true });
+  addInstances(group, environmentAssets.geometries.palm, environmentAssets.materials.vegetation, 'palm-trees', transforms.palm, { castShadow: true, receiveShadow: true });
+  addInstances(group, environmentAssets.geometries.shrub, environmentAssets.materials.vegetation, 'shrubs', transforms.shrub, { castShadow: true, receiveShadow: true });
   addInstances(group, environmentAssets.geometries.grass, environmentAssets.materials.vegetation, 'grass', transforms.grass);
-  addInstances(group, environmentAssets.geometries.rock, environmentAssets.materials.rock, 'rocks', transforms.rock);
-  addInstances(group, environmentAssets.geometries.rock, environmentAssets.materials.rock, 'outcrops', transforms.outcrop);
+  addInstances(group, environmentAssets.geometries.rock, environmentAssets.materials.rock, 'rocks', transforms.rock, { castShadow: true, receiveShadow: true });
+  addInstances(group, environmentAssets.geometries.rock, environmentAssets.materials.rock, 'outcrops', transforms.outcrop, { castShadow: true, receiveShadow: true });
   addInstances(group, environmentAssets.geometries.coral, environmentAssets.materials.reef, 'coral-reefs', transforms.coral);
   addInstances(group, environmentAssets.geometries.kelp, environmentAssets.materials.reef, 'kelp-reefs', transforms.kelp);
   const treeCount = transforms.broadleaf.length + transforms.conifer.length + transforms.palm.length;

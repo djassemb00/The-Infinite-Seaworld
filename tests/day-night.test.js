@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as dayNightModule from '../src/world/day-night.js';
 import { DayNightCycle, sampleDayNight } from '../src/world/day-night.js';
 
 test('day/night: noon is fully lit with the original sun strength', () => {
@@ -132,4 +133,18 @@ test('day/night: absolute day count drives moon phase continuously', () => {
   cycle.setPhase(0.75);
   assert.ok(Math.abs(cycle.phase - 0.75) < 1e-9, 'setPhase keeps the day count, swaps the fraction');
   assert.ok(cycle.totalDays >= 100 && cycle.totalDays < 101, 'setPhase preserves the current day');
+});
+
+test('day/night: shadow target snaps to a coarse grid, bounce warms at dusk', () => {
+  const { snapShadowTarget } = dayNightModule;
+  assert.deepEqual(snapShadowTarget(1.4, -1.4), [0, 0]);
+  assert.deepEqual(snapShadowTarget(1.6, 4.4), [3, 3]);
+  assert.deepEqual(snapShadowTarget(-4.6, 7.6), [-6, 9]);
+  assert.deepEqual(snapShadowTarget(NaN, undefined), [0, 0], 'bad inputs fall back to origin');
+
+  const sunrise = sampleDayNight(0, {});
+  const noon = sampleDayNight(0.25, {});
+  const warm = (s) => s.bounceColor.r - s.bounceColor.g;
+  assert.ok(warm(sunrise) > warm(noon) + 0.05, 'dusk bounce is warmer than noon bounce');
+  assert.ok(sunrise.bounceColor.r > sunrise.bounceColor.b, 'bounce leans orange at sunrise');
 });

@@ -40,8 +40,8 @@ import {
   roadPath,
 } from './building-geometry.js';
 import { clampToWorld } from './terrain.js';
-import { createBuildingTextureLibrary, disposeBuildingTextureLibrary } from './textures.js';
-import { createBuildingMaterialPalette, resolveBuildingPalette } from './building-materials.js';
+import { createBuildingTextureLibrary, createRadialGlowTexture, disposeBuildingTextureLibrary } from './textures.js';
+import { createBuildingMaterialPalette, registerGlowMaterial, resolveBuildingPalette, unregisterGlowMaterial } from './building-materials.js';
 import { GREET_RADIUS, advanceWalker, buildRoadGraph, createWalkers, pickGreeting } from './villagers.js';
 import { ChimneySmoke, chimneyEmitters } from './smoke.js';
 import { sampleWind } from './wind.js';
@@ -752,10 +752,62 @@ export class InhabitedSettlementField {
     item.smoke = smokeEmitters.length
       ? new ChimneySmoke(group, smokeEmitters, { seed: `${this.worldSeed}:${descriptor.id}:smoke` })
       : null;
+    this._buildLampGlows(item);
     this.group.add(group);
     this.items.set(descriptor.id, item);
     this.revision += 1;
     return item;
+  }
+
+  _ensureGlowMaterial() {
+    if (this._glowMaterial) return this._glowMaterial;
+    this._glowTexture = createRadialGlowTexture(128);
+    this._glowMaterial = registerGlowMaterial(new THREE.SpriteMaterial({
+      map: this._glowTexture,
+      color: 0xffb45c,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }));
+    return this._glowMaterial;
+  }
+
+  // Additive halo sprites at embedded lamp positions; opacity is
+  // driven centrally by updateBuildingGlow (night factor).
+  _buildLampGlows(item) {
+    const entries = item.group?.userData.embeddedLights;
+    if (!entries?.size) return;
+    const material = this._ensureGlowMaterial();
+    for (const entry of entries.values()) {
+      entry.sprites = (entry.lights || []).map((light) => {
+        const sprite = new THREE.Sprite(material);
+        sprite.position.copy(light.position);
+        sprite.scale.set(2.4, 2.4, 1);
+        sprite.visible = false;
+        (light.parent || item.group).add(sprite);
+        return sprite;
+      });
+    }
+  }
+
+  _flickerEmbeddedLights(time) {
+    const t = Number.isFinite(time) ? time : 0;
+    for (const item of this.items.values()) {
+      const entries = item.group?.userData.embeddedLights;
+      if (!entries) continue;
+      for (const entry of entries.values()) {
+        (entry.lights || []).forEach((light, index) => {
+          if (!light.visible) return;
+          if (light.userData.baseIntensity === undefined) light.userData.baseIntensity = light.intensity;
+          const phase = light.userData.flickerPhase
+            ??= index * 1.37 + (entry.x || 0) * 0.13 + (entry.z || 0) * 0.07;
+          const flicker = 0.88 + 0.10 * Math.sin(t * 11 + phase)
+            + 0.06 * Math.sin(t * 23.7 + phase * 1.7);
+          light.intensity = Math.max(0, light.userData.baseIntensity * flicker);
+        });
+      }
+    }
   }
 
   _unloadDescriptor(id) {
@@ -794,6 +846,7 @@ export class InhabitedSettlementField {
       if (this._loadDescriptor(descriptor)) loaded += 1;
     }
     this._updateEmbeddedLights(position);
+    this._flickerEmbeddedLights(time);
     this._updateVillagers(time, position);
   }
 
@@ -872,6 +925,8 @@ export class InhabitedSettlementField {
         entry.lights.forEach((light, index) => {
           const visible = lit && lampVisibleFactor(entry.keys?.[index]) === 1;
           if (light.visible !== visible) light.visible = visible;
+          const sprite = entry.sprites?.[index];
+          if (sprite && sprite.visible !== visible) sprite.visible = visible;
         });
       }
     }
@@ -974,6 +1029,13 @@ export class InhabitedSettlementField {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    if (this._glowMaterial) {
+      unregisterGlowMaterial(this._glowMaterial);
+      this._glowMaterial.dispose();
+      this._glowMaterial = null;
+    }
+    this._glowTexture?.dispose();
+    this._glowTexture = null;
     for (const id of [...this.items.keys()]) this._unloadDescriptor(id);
     this.items.clear();
     this.scene.remove(this.group);
