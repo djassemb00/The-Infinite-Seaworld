@@ -474,6 +474,39 @@ function colorForHeight(height, target = new THREE.Color(), moisture = 0.5, slop
   return applyCurvatureShade(target, curvature);
 }
 
+/**
+ * How sandy the ground is at a world point (0..1), mirroring the colour
+ * weights in colorForHeight: the dry sand band above the waterline and
+ * the damp wet-sand band count most, steep rock counts least, and the
+ * shallow seabed keeps a partial sand share. Drives the sand
+ * simulation (wind drift + footstep puffs) in sand.js.
+ */
+export function sampleSandAmount(x, z, worldSeed) {
+  const height = sampleHeight(x, z, worldSeed);
+  if (!Number.isFinite(height)) return 0;
+  const step = 0.75;
+  const dzdx = sampleHeight(x + step, z, worldSeed) - sampleHeight(x - step, z, worldSeed);
+  const dzdz = sampleHeight(x, z + step, worldSeed) - sampleHeight(x, z - step, worldSeed);
+  const slope = Math.hypot(dzdx, dzdz) / (2 * step);
+  if (height < WATER_LEVEL) {
+    const depth = Math.max(0, WATER_LEVEL - height);
+    return (1 - smoothstepRange(0, 4, depth)) * 0.8 * (1 - smoothstepRange(0.3, 0.8, slope));
+  }
+  const drySand = (1 - smoothstepRange(0.2, 2.2, height))
+    * (1 - smoothstepRange(0.25, 0.65, slope));
+  const wetSand = (1 - smoothstepRange(0, 2, height))
+    * (1 - smoothstepRange(0.35, 0.85, slope));
+  return THREE.MathUtils.clamp(Math.max(drySand, wetSand), 0, 1);
+}
+
+// Shared clock for the animated shoreline ripple in the terrain shader;
+// one object referenced by every chunk material so they stay in sync.
+const sandTimeUniform = { value: 0 };
+
+export function updateSandTime(time) {
+  sandTimeUniform.value = Number.isFinite(time) ? time : 0;
+}
+
 export function createTerrainMaterial(terrainTextures, highQuality) {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -487,18 +520,22 @@ export function createTerrainMaterial(terrainTextures, highQuality) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSurfaceMap = { value: terrainTextures.surfaceMap ?? terrainTextures.map };
     shader.uniforms.uSurfaceBumpMap = { value: terrainTextures.surfaceBumpMap ?? terrainTextures.bumpMap };
+    shader.uniforms.uSandTime = sandTimeUniform;
     shader.vertexShader = `
       attribute vec2 surfaceWeights;
       varying vec2 vSurfaceWeights;
+      varying vec3 vSandWorldPos;
       ${shader.vertexShader}
     `;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\n  vSurfaceWeights = surfaceWeights;',
+      '#include <begin_vertex>\n  vSurfaceWeights = surfaceWeights;\n  vSandWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;',
     );
     shader.fragmentShader = `
       uniform sampler2D uSurfaceMap;
+      uniform float uSandTime;
       varying vec2 vSurfaceWeights;
+      varying vec3 vSandWorldPos;
       ${shader.fragmentShader}
     `;
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -513,7 +550,22 @@ export function createTerrainMaterial(terrainTextures, highQuality) {
         float grassMix = grassWeight / weightSum;
         vec3 surfaceColor = mix(vec3(surfaceDetail.r), vec3(surfaceDetail.g), grassMix);
         diffuseColor.rgb *= mix(baseDetail, surfaceColor, biomeWeight);
-      #endif`,
+      #endif
+      // Animated shoreline: soft laps of water darken the wet-sand band
+      // in travelling pulses as the sea breathes up the beach.
+      {
+        float sandSw = clamp(vSurfaceWeights.x, 0.0, 1.0);
+        float shoreBand = sandSw
+          * (1.0 - smoothstep(0.35, 1.8, vSandWorldPos.y))
+          * smoothstep(-1.3, 0.1, vSandWorldPos.y);
+        if (shoreBand > 0.001) {
+          float lapPhase = vSandWorldPos.y * 3.4 - uSandTime * 2.1
+            + sin(vSandWorldPos.x * 0.31 + vSandWorldPos.z * 0.23 + uSandTime * 0.35) * 1.6;
+          float lap = smoothstep(0.55, 1.0, sin(lapPhase) * 0.5 + 0.5);
+          float lap2 = smoothstep(0.7, 1.0, sin(lapPhase * 0.37 + 1.7) * 0.5 + 0.5);
+          diffuseColor.rgb *= 1.0 - shoreBand * (lap * 0.15 + lap2 * 0.09);
+        }
+      }`,
     );
     // Sample the base and packed height fields once, then differentiate the
     // resulting height in screen space. Three's stock bump chunk would sample
@@ -552,7 +604,7 @@ export function createTerrainMaterial(terrainTextures, highQuality) {
       #endif`,
     );
   };
-  material.customProgramCacheKey = () => 'terrain-surface-detail-v2';
+  material.customProgramCacheKey = () => 'terrain-surface-detail-v3';
   return material;
 }
 

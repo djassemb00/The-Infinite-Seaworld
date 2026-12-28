@@ -14,7 +14,8 @@ import { SettlementField } from './world/Settlements.js';
 import { UnderwaterField } from './world/UnderwaterField.js';
 import { World } from './world/World.js';
 import { WorldMap, formatMapCoordinate, formatMapScale } from './world/WorldMap.js';
-import { CHUNK_SEGMENTS, sampleHeight } from './world/terrain.js';
+import { CHUNK_SEGMENTS, sampleHeight, sampleSandAmount, updateSandTime } from './world/terrain.js';
+import { SandSimulation } from './world/sand.js';
 import { createBuildingTextureLibrary, loadDetailTextures } from './world/textures.js';
 import { loadBuildingAssetLibrary } from './world/building-assets.js';
 import { bindTouchControls } from './touch.js';
@@ -141,6 +142,8 @@ let inhabitedSettlements;
 let settlements;
 let environment;
 let underwater;
+let sandSim;
+let lastSandStep = null;
 let dungeon;
 let player;
 let sunLight = null;
@@ -452,6 +455,35 @@ function animate() {
     world.update(player.position);
     environment.update(player.position);
     underwater.update(player.position, { time });
+    // Sand simulation: wind drift + footstep puffs on sandy ground, and
+    // the animated shoreline ripple clock in the terrain shader.
+    updateSandTime(time);
+    if (sandSim) {
+      const onSurface = player.layer === 'surface';
+      const sandAmount = onSurface
+        ? sampleSandAmount(player.position.x, player.position.z, worldSeed)
+        : 0;
+      sandSim.group.visible = sandAmount > 0.04;
+      sandSim.update(delta, player.position, sandAmount);
+      if (sandAmount > 0.35) {
+        const groundY = sampleHeight(player.position.x, player.position.z, worldSeed);
+        const grounded = Math.abs(player.position.y - groundY) < 1.6;
+        if (!lastSandStep) lastSandStep = { x: player.position.x, z: player.position.z };
+        const stepped = Math.hypot(
+          player.position.x - lastSandStep.x,
+          player.position.z - lastSandStep.z,
+        );
+        if (grounded && stepped > 0.6) {
+          sandSim.spawnPuff(player.position.x, groundY + 0.06, player.position.z, 5);
+          lastSandStep = { x: player.position.x, z: player.position.z };
+        }
+      } else {
+        lastSandStep = null;
+      }
+    }
+  } else if (sandSim) {
+    sandSim.group.visible = false;
+    lastSandStep = null;
   }
   ocean.update(time, player.position, camera);
   if (!player.interiorMode) settlements.update(time, player.position);
@@ -638,6 +670,7 @@ async function start() {
       renderRadius: 1,
       environmentMaps: detailMaps,
     });
+    sandSim = new SandSimulation(scene, `${worldSeed}:sand`);
     player.setWorldCollision(buildingCollision);
     dungeon = new DungeonField(scene, worldSeed);
     try {
