@@ -101,12 +101,18 @@ export class SandSimulation {
     return count;
   }
 
-  update(dt, focus, sandAmount = 0) {
+  update(dt, focus, sandAmount = 0, wind = null) {
     const step = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0;
     this.elapsed += step;
     this.sandAmount = THREE.MathUtils.clamp(
       Number.isFinite(sandAmount) ? sandAmount : 0, 0, 1,
     );
+    // Grains ride the prevailing wind at a settling fraction of its
+    // speed; the built-in constants remain the calm-air fallback.
+    const windX = Number.isFinite(wind?.x) ? wind.x * 0.45 : WIND_X;
+    const windZ = Number.isFinite(wind?.z) ? wind.z * 0.45 : WIND_Z;
+    this._windX = windX;
+    this._windZ = windZ;
     const fx = focus?.x || 0;
     const fy = focus?.y || 0;
     const fz = focus?.z || 0;
@@ -116,8 +122,8 @@ export class SandSimulation {
     for (let i = 0; i < DRIFT_COUNT; i++) {
       const phase = this.driftPhases[i] + this.elapsed * 2.1;
       const gust = 0.75 + 0.25 * Math.sin(phase * 0.37 + i * 0.13);
-      let x = positions[i * 3] + (WIND_X * gust + Math.sin(phase * 1.7 + i) * 0.4) * step;
-      let z = positions[i * 3 + 2] + (WIND_Z * gust + Math.cos(phase * 1.3 + i * 0.7) * 0.4) * step;
+      let x = positions[i * 3] + (windX * gust + Math.sin(phase * 1.7 + i) * 0.4) * step;
+      let z = positions[i * 3 + 2] + (windZ * gust + Math.cos(phase * 1.3 + i * 0.7) * 0.4) * step;
       let y = positions[i * 3 + 1]
         + (0.12 + Math.sin(phase * 2.3 + i * 1.7) * 0.18) * step;
       x = fx + wrapRelative(x - fx, DRIFT_BOX);
@@ -141,9 +147,11 @@ export class SandSimulation {
         continue;
       }
       const drag = Math.max(0, 1 - 1.9 * step);
-      puffVelocities[i * 3] = puffVelocities[i * 3] * drag + WIND_X * 0.35 * step;
+      const puffWindX = this._windX ?? WIND_X;
+      const puffWindZ = this._windZ ?? WIND_Z;
+      puffVelocities[i * 3] = puffVelocities[i * 3] * drag + puffWindX * 0.35 * step;
       puffVelocities[i * 3 + 1] -= 1.5 * step;
-      puffVelocities[i * 3 + 2] = puffVelocities[i * 3 + 2] * drag + WIND_Z * 0.35 * step;
+      puffVelocities[i * 3 + 2] = puffVelocities[i * 3 + 2] * drag + puffWindZ * 0.35 * step;
       puffPositions[i * 3] += puffVelocities[i * 3] * step;
       puffPositions[i * 3 + 1] += puffVelocities[i * 3 + 1] * step;
       puffPositions[i * 3 + 2] += puffVelocities[i * 3 + 2] * step;

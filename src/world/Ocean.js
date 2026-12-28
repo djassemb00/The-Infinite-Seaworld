@@ -20,6 +20,8 @@ const depthShader = `
 
 const vertexShader = `
   uniform float uTime;
+  uniform vec2 uWindDir;
+  uniform float uWindSpeed;
   varying vec3 vWorldPosition;
   varying float vWave;
   #include <fog_pars_vertex>
@@ -28,10 +30,11 @@ const vertexShader = `
   // Long swells are resolved by the mesh. Smaller ripples are added in the
   // fragment shader so the horizon does not become a flat blue polygon.
   float oceanSwell(vec2 p, float t) {
-    float a = sin(dot(p, vec2(0.045, 0.028)) + t * 0.72) * 0.42;
-    float b = sin(dot(p, vec2(-0.028, 0.055)) + t * 0.61) * 0.28;
-    float c = sin(dot(p, vec2(0.075, -0.045)) + t * 1.03) * 0.14;
-    float d = sin(dot(p, vec2(0.12, 0.08)) + t * 1.35) * 0.06;
+    vec2 windPerp = vec2(-uWindDir.y, uWindDir.x);
+    float a = sin(dot(p, uWindDir * 0.053) + t * (0.72 + uWindSpeed * 0.45)) * 0.42;
+    float b = sin(dot(p, windPerp * 0.062) + t * 0.61) * 0.28;
+    float c = sin(dot(p, (uWindDir * 0.8 + windPerp * 0.6) * 0.088) + t * 1.03) * 0.14;
+    float d = sin(dot(p, (uWindDir * 0.6 - windPerp * 0.8) * 0.144) + t * 1.35) * 0.06;
     return a + b + c + d;
   }
 
@@ -61,6 +64,8 @@ const fragmentShader = `
   uniform vec3 uSkyColor;
   uniform vec3 uSunColor;
   uniform vec3 uSunDir;
+  uniform vec2 uWindDir;
+  uniform float uWindSpeed;
   uniform sampler2D uNormalMap;
   uniform vec3 uCameraPosition;
   uniform float uUnderwater;
@@ -72,20 +77,21 @@ const fragmentShader = `
 
   vec2 oceanRippleGradient(vec2 p, float t, float detail) {
     vec2 gradient = vec2(0.0);
-    vec2 k0 = vec2(0.045, 0.028);
-    vec2 k1 = vec2(-0.028, 0.055);
-    vec2 k2 = vec2(0.075, -0.045);
-    vec2 k3 = vec2(0.12, 0.08);
-    gradient += k0 * cos(dot(p, k0) + t * 0.72) * 0.42;
+    vec2 windPerp = vec2(-uWindDir.y, uWindDir.x);
+    vec2 k0 = uWindDir * 0.053;
+    vec2 k1 = windPerp * 0.062;
+    vec2 k2 = (uWindDir * 0.8 + windPerp * 0.6) * 0.088;
+    vec2 k3 = (uWindDir * 0.6 - windPerp * 0.8) * 0.144;
+    gradient += k0 * cos(dot(p, k0) + t * (0.72 + uWindSpeed * 0.45)) * 0.42;
     gradient += k1 * cos(dot(p, k1) + t * 0.61) * 0.28;
     gradient += k2 * cos(dot(p, k2) + t * 1.03) * 0.14;
     gradient += k3 * cos(dot(p, k3) + t * 1.35) * 0.06;
 
     // Medium waves are visible in the shading even between mesh vertices.
-    vec2 k4 = vec2(0.19, -0.11);
-    vec2 k5 = vec2(-0.16, 0.24);
+    vec2 k4 = uWindDir * 0.22;
+    vec2 k5 = windPerp * 0.29;
     float mediumDetail = 0.25 + detail * 0.75;
-    gradient += k4 * cos(dot(p, k4) + t * 1.55) * 0.045 * mediumDetail;
+    gradient += k4 * cos(dot(p, k4) + t * (1.55 + uWindSpeed * 0.6)) * 0.045 * mediumDetail;
     gradient += k5 * cos(dot(p, k5) + t * 1.85) * 0.025 * mediumDetail;
 
     // Warp only the fine ripples to avoid a regular interference pattern.
@@ -111,7 +117,8 @@ const fragmentShader = `
     float cameraDistance = length(uCameraPosition - vWorldPosition);
     float detail = 1.0 - smoothstep(90.0, 1200.0, cameraDistance);
     vec2 gradient = oceanRippleGradient(vWorldPosition.xz, uTime, detail);
-    vec2 detailUvA = vWorldPosition.xz / 28.0 + vec2(uTime * 0.012, uTime * 0.007);
+    vec2 detailUvA = vWorldPosition.xz / 28.0 + vec2(uTime * 0.012, uTime * 0.007)
+      + uWindDir * uTime * 0.004;
     vec2 detailUvB = vWorldPosition.xz / 53.0 + vec2(-uTime * 0.009, uTime * 0.014);
     vec4 detailA = texture2D(uNormalMap, detailUvA);
     vec4 detailB = texture2D(uNormalMap, detailUvB);
@@ -126,8 +133,8 @@ const fragmentShader = `
     // and troughs without requiring a dense mesh across the whole ocean.
     float mediumAttenuation = mix(0.20, 1.0, smoothstep(0.0, 4.0, depth));
     float waveHeight = vWave
-      + sin(dot(vWorldPosition.xz, vec2(0.19, -0.11)) + uTime * 1.55) * 0.045 * mediumAttenuation
-      + sin(dot(vWorldPosition.xz, vec2(-0.16, 0.24)) + uTime * 1.85) * 0.025 * mediumAttenuation;
+      + sin(dot(vWorldPosition.xz, uWindDir * 0.22) + uTime * (1.55 + uWindSpeed * 0.6)) * 0.045 * mediumAttenuation
+      + sin(dot(vWorldPosition.xz, vec2(-uWindDir.y, uWindDir.x) * 0.29) + uTime * 1.85) * 0.025 * mediumAttenuation;
     float crest = smoothstep(0.12, 0.58, waveHeight);
     float trough = smoothstep(0.12, 0.58, -waveHeight);
     float fresnel = pow(1.0 - max(dot(normal, viewDirection), 0.0), 3.0);
@@ -154,7 +161,7 @@ const fragmentShader = `
     // shoreline instead of forming a regular pattern across open water.
     float foamNoise = detailA.a * 0.65 + detailB.a * 0.35;
     float foamDepth = 0.85 + 0.35 * sin(
-      uTime * 1.30 + dot(vWorldPosition.xz, vec2(0.08, 0.11))
+      uTime * 1.30 + dot(vWorldPosition.xz, uWindDir * 0.08 + vec2(-uWindDir.y, uWindDir.x) * 0.05)
     );
     float foamBand = 1.0 - smoothstep(0.0, 0.48, abs(depth - foamDepth));
     float foamEdge = 1.0 - smoothstep(0.0, 2.2, depth);
@@ -194,6 +201,8 @@ export class Ocean {
         uSkyColor: { value: new THREE.Color(0x8fc5d2) },
         uSunColor: { value: new THREE.Color(0xffe0a3) },
         uSunDir: { value: new THREE.Vector3(-0.45, 0.78, 0.35) },
+        uWindDir: { value: new THREE.Vector2(0.865, -0.501) },
+        uWindSpeed: { value: 0.5 },
         uNormalMap: { value: null },
         uTerrainHeightMap: { value: null },
         uDepthCenter: { value: new THREE.Vector2() },

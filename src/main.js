@@ -16,6 +16,7 @@ import { World } from './world/World.js';
 import { WorldMap, formatMapCoordinate, formatMapScale } from './world/WorldMap.js';
 import { CHUNK_SEGMENTS, sampleHeight, sampleSandAmount, updateSandTime } from './world/terrain.js';
 import { SandSimulation } from './world/sand.js';
+import { WindStream, compassName, sampleWind } from './world/wind.js';
 import { createBuildingTextureLibrary, loadDetailTextures } from './world/textures.js';
 import { loadBuildingAssetLibrary } from './world/building-assets.js';
 import { bindTouchControls } from './touch.js';
@@ -71,6 +72,7 @@ const loading = document.querySelector('#loading');
 const errorPanel = document.querySelector('#error');
 const coordinates = document.querySelector('#coordinates');
 const layerLabel = document.querySelector('#layer');
+const windLabel = document.querySelector('#wind');
 const altitude = document.querySelector('#altitude');
 const chunkLabel = document.querySelector('#chunks');
 const inhabitedCount = document.querySelector('#inhabited-count');
@@ -144,6 +146,8 @@ let environment;
 let underwater;
 let sandSim;
 let lastSandStep = null;
+let windStream;
+let currentWind = null;
 let dungeon;
 let player;
 let sunLight = null;
@@ -402,6 +406,9 @@ function updateHud(time) {
   chunkLabel.textContent = String(world.loadedChunkCount);
   const labels = { underwater: 'تحت الماء', surface: 'سطح الماء', sky: 'السماء', dungeon: 'دنجون', interior: 'داخل مبنى' };
   layerLabel.textContent = labels[player.layer];
+  if (windLabel && currentWind) {
+    windLabel.textContent = `${compassName(currentWind.x, currentWind.z)} · ${currentWind.speed.toFixed(0)} م/ث`;
+  }
 
   if (player.dungeonMode) {
     const collected = dungeon.getLootSnapshot().length;
@@ -438,6 +445,14 @@ function animate() {
   }
 
   player.update(delta);
+  // One wind sample per frame drives the ocean waves, sand drift,
+  // visible streaks and the HUD readout so they all agree.
+  currentWind = sampleWind(player.position.x, player.position.y, player.position.z, time, worldSeed);
+  if (ocean?.uniforms?.uWindDir) {
+    const windLen = Math.max(0.01, currentWind.speed);
+    ocean.uniforms.uWindDir.value.set(currentWind.x / windLen, currentWind.z / windLen);
+    ocean.uniforms.uWindSpeed.value = Math.min(1.6, currentWind.speed / 10);
+  }
   updateGtaDoorTransitions();
   updateDoorPivots(delta);
   updateInteraction();
@@ -464,7 +479,7 @@ function animate() {
         ? sampleSandAmount(player.position.x, player.position.z, worldSeed)
         : 0;
       sandSim.group.visible = sandAmount > 0.04;
-      sandSim.update(delta, player.position, sandAmount);
+      sandSim.update(delta, player.position, sandAmount, currentWind);
       if (sandAmount > 0.35) {
         const groundY = sampleHeight(player.position.x, player.position.z, worldSeed);
         const grounded = Math.abs(player.position.y - groundY) < 1.6;
@@ -481,8 +496,14 @@ function animate() {
         lastSandStep = null;
       }
     }
-  } else if (sandSim) {
-    sandSim.group.visible = false;
+    if (windStream) {
+      const showWind = player.layer !== 'underwater';
+      windStream.group.visible = showWind;
+      if (showWind) windStream.update(delta, player.position, time);
+    }
+  } else {
+    if (sandSim) sandSim.group.visible = false;
+    if (windStream) windStream.group.visible = false;
     lastSandStep = null;
   }
   ocean.update(time, player.position, camera);
@@ -671,6 +692,7 @@ async function start() {
       environmentMaps: detailMaps,
     });
     sandSim = new SandSimulation(scene, `${worldSeed}:sand`);
+    windStream = new WindStream(scene, worldSeed);
     player.setWorldCollision(buildingCollision);
     dungeon = new DungeonField(scene, worldSeed);
     try {

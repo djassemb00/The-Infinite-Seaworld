@@ -1,0 +1,167 @@
+import * as THREE from 'three';
+import { valueNoise2D, noiseSeed } from './noise.js';
+import { seededRandom } from './random.js';
+import { sampleHeight } from './terrain.js';
+
+/**
+ * Wind simulation: a deterministic, slowly veering base flow with
+ * travelling gust noise, stronger with altitude. sampleWind is pure
+ * (x, y, z, time, seed) so the sand drift, ocean waves, HUD readout
+ * and the visible streamer streaks all agree on the same air.
+ */
+
+const seedCache = new Map();
+
+function seedInt(seed) {
+  const key = String(seed ?? 'wind');
+  if (!seedCache.has(key)) seedCache.set(key, noiseSeed(key));
+  return seedCache.get(key);
+}
+
+/** Prevailing direction (radians, x = sin, z = cos), veering over time. */
+export function baseWindAngle(time, seed = 'wind') {
+  const t = Number.isFinite(time) ? time : 0;
+  const base = (seedInt(seed) / 4294967295) * Math.PI * 2;
+  return base
+    + Math.sin(t * 0.011 + base) * 0.55
+    + Math.sin(t * 0.0031 + base * 1.7) * 0.35;
+}
+
+/**
+ * Wind vector at a point: { x, z, speed, angle, gust } in m/s.
+ * Gusts travel with the flow (noise sampled in a frame sliding along
+ * the prevailing direction); speed grows with altitude above the sea
+ * and is shelved by the gust noise, never negative.
+ */
+export function sampleWind(x, y, z, time, seed = 'wind') {
+  const t = Number.isFinite(time) ? time : 0;
+  const angle = baseWindAngle(t, seed);
+  const dirX = Math.sin(angle);
+  const dirZ = Math.cos(angle);
+  const slide = t * 0.045;
+  const gust = valueNoise2D(
+    x * 0.006 - dirX * slide,
+    z * 0.006 - dirZ * slide,
+    seedInt(`${seed}:gust`),
+  );
+  const altitude = 1 + Math.min(1.4, Math.max(0, y || 0) / 500);
+  const speed = Math.max(0, (3.2 + gust * 6.8) * altitude);
+  return { x: dirX * speed, z: dirZ * speed, speed, angle, gust };
+}
+
+const COMPASS_NAMES = [
+  'شمالية', 'شمالية شرقية', 'شرقية', 'جنوبية شرقية',
+  'جنوبية', 'جنوبية غربية', 'غربية', 'شمالية غربية',
+];
+
+/** Arabic 8-point compass name for the direction the wind blows toward. */
+export function compassName(vx, vz) {
+  if (!Number.isFinite(vx) || !Number.isFinite(vz) || (vx === 0 && vz === 0)) return '—';
+  const angle = Math.atan2(vx, vz);
+  const index = ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
+  return COMPASS_NAMES[index];
+}
+
+const STREAK_COUNT = 130;
+const STREAM_BOX = 44;
+
+/**
+ * Visible airflow: short line streaks advected through the wind field
+ * around the focus point, respawning upwind and clamped above the
+ * terrain. Streak tails point back along the local wind vector.
+ */
+export class WindStream {
+  constructor(scene, worldSeed = 'SEA-2026') {
+    this.worldSeed = String(worldSeed);
+    this.seed = `${this.worldSeed}:wind`;
+    this.rand = seededRandom(this.seed);
+    this.group = new THREE.Group();
+    this.group.name = 'wind-stream';
+    scene?.add(this.group);
+    this.positions = new Float32Array(STREAK_COUNT * 6);
+    this.particles = [];
+    for (let i = 0; i < STREAK_COUNT; i++) {
+      const particle = { x: 0, y: -9999, z: 0, age: 0, life: 1, factor: 1, phase: 0 };
+      this.particles.push(particle);
+      this._respawn(particle, { x: 0, y: 0, z: 0 }, 0);
+      particle.age = this.rand() * particle.life;
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
+    this.material = new THREE.LineBasicMaterial({
+      color: 0xe8f2f7,
+      transparent: true,
+      opacity: 0.25,
+      depthWrite: false,
+    });
+    this.lines = new THREE.LineSegments(geometry, this.material);
+    this.lines.frustumCulled = false;
+    this.lines.name = 'wind-streaks';
+    this.group.add(this.lines);
+    this.elapsed = 0;
+  }
+
+  _respawn(particle, focus, time) {
+    const wind = sampleWind(focus.x, focus.y, focus.z, time, this.seed);
+    const length = Math.max(1, wind.speed);
+    const dirX = wind.x / length;
+    const dirZ = wind.z / length;
+    const back = STREAM_BOX * (0.2 + this.rand() * 0.3);
+    const side = (this.rand() - 0.5) * STREAM_BOX;
+    particle.x = focus.x - dirX * back - dirZ * side;
+    particle.z = focus.z - dirZ * back + dirX * side;
+    const ground = sampleHeight(particle.x, particle.z, this.worldSeed);
+    let y = focus.y + (this.rand() - 0.5) * 11;
+    if (Number.isFinite(ground)) y = Math.max(y, ground + 0.45);
+    particle.y = y;
+    particle.age = 0;
+    particle.life = 3 + this.rand() * 4;
+    particle.factor = 0.75 + this.rand() * 0.5;
+    particle.phase = this.rand() * Math.PI * 2;
+  }
+
+  update(dt, focus, time) {
+    const step = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0;
+    const t = Number.isFinite(time) ? time : 0;
+    this.elapsed += step;
+    const fx = focus?.x || 0;
+    const fy = focus?.y || 0;
+    const fz = focus?.z || 0;
+    const focusWind = sampleWind(fx, fy, fz, t, this.seed);
+    this.material.opacity = 0.14 + Math.min(1, focusWind.speed / 14) * 0.22;
+    const positions = this.positions;
+    for (let i = 0; i < STREAK_COUNT; i++) {
+      const particle = this.particles[i];
+      particle.age += step;
+      const dx = particle.x - fx;
+      const dz = particle.z - fz;
+      if (particle.age > particle.life || dx * dx + dz * dz > STREAM_BOX * STREAM_BOX) {
+        this._respawn(particle, { x: fx, y: fy, z: fz }, t);
+      }
+      const wind = sampleWind(particle.x, particle.y, particle.z, t, this.seed);
+      particle.x += wind.x * particle.factor * step;
+      particle.z += wind.z * particle.factor * step;
+      particle.y += Math.sin(t * 2 + particle.phase) * 0.35 * step;
+      const speed = Math.max(0.01, wind.speed);
+      const len = THREE.MathUtils.clamp(speed * 0.22, 0.7, 3.2);
+      const head = i * 6;
+      positions[head] = particle.x;
+      positions[head + 1] = particle.y;
+      positions[head + 2] = particle.z;
+      positions[head + 3] = particle.x - (wind.x / speed) * len;
+      positions[head + 4] = particle.y;
+      positions[head + 5] = particle.z - (wind.z / speed) * len;
+    }
+    this.lines.geometry.getAttribute('position').needsUpdate = true;
+  }
+
+  dispose() {
+    this.group.traverse((object) => {
+      if (object.isLineSegments) {
+        object.geometry?.dispose();
+        object.material?.dispose();
+      }
+    });
+    this.group.removeFromParent();
+  }
+}
