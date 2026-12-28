@@ -88,3 +88,48 @@ test('day/night: sampling reuses the caller target without allocation drift', ()
   assert.equal(second.sunDir, dir, 'direction vector reused');
   assert.ok(second.sunDir.y > first.sunDir.y - 1, 'values updated in place');
 });
+
+test('day/night: moon illumination follows the synodic phase', () => {
+  const at = (moonPhase) => sampleDayNight(0.75, {}, moonPhase, 0);
+  assert.ok(at(0).moonIllumination < 0.01, 'new moon is dark');
+  assert.ok(Math.abs(at(0.25).moonIllumination - 0.5) < 1e-9, 'first quarter is half lit');
+  assert.ok(at(0.5).moonIllumination > 0.99, 'full moon is fully lit');
+  assert.ok(Math.abs(at(0.75).moonIllumination - 0.5) < 1e-9, 'last quarter is half lit');
+  // A dark new-moon night is much darker than a full-moon night.
+  assert.ok(at(0).sunIntensity < at(0.5).sunIntensity * 0.5, 'new-moon midnight is darker');
+  assert.ok(at(0.5).moonVec.y > 0.85, 'full moon culminates at midnight');
+  assert.ok(sampleDayNight(0.25, {}, 0.5, 0).moonVec.y < -0.8, 'full moon is down at noon');
+});
+
+test('day/night: a new moon at the node eclipses the noon sun', () => {
+  const eclipse = sampleDayNight(0.25, {}, 0, 0);
+  assert.ok(eclipse.eclipse > 0.9, `total eclipse at noon (got ${eclipse.eclipse})`);
+  assert.ok(eclipse.sunIntensity < 0.35, 'sunlight collapses during totality');
+  assert.ok(eclipse.windowGlow > 0.6, 'windows glow during the eclipse');
+  assert.ok(eclipse.skyColor.getHex().toString(16).length > 0);
+  assert.ok(eclipse.nightFactor < 0.2, 'eclipse is a daytime event, not phase night');
+
+  // Same new moon far from the node: the moon passes ~6° off the sun.
+  const miss = sampleDayNight(0.25, {}, 0, 0.25);
+  assert.ok(miss.eclipse < 0.2, `off-node new moon misses (got ${miss.eclipse})`);
+  assert.ok(miss.sunIntensity > 2.2, 'full daylight when the eclipse misses');
+
+  // A full moon can never eclipse the sun.
+  assert.equal(sampleDayNight(0.25, {}, 0.5, 0).eclipse, 0);
+});
+
+test('day/night: absolute day count drives moon phase continuously', () => {
+  const cycle = new DayNightCycle({ dayLengthSeconds: 480, phase: 0.3 });
+  const startMoon = cycle.state.moonPhase;
+  cycle.update(480 * 29.530589);
+  assert.ok(Math.abs(cycle.phase - 0.830589) < 1e-6, 'phase wraps over the elapsed days');
+  assert.ok(Math.abs(cycle.state.moonPhase - startMoon) < 0.01, 'same moon phase one synodic month on');
+  assert.ok(Math.abs(cycle.totalDays - 29.830589) < 1e-6, 'absolute days accumulate');
+
+  cycle.setAbsoluteDays(100.25);
+  assert.ok(Math.abs(cycle.phase - 0.25) < 1e-9, 'setAbsoluteDays sets time of day');
+  assert.equal(cycle.state.dayFactor, 1, 'noon after restore');
+  cycle.setPhase(0.75);
+  assert.ok(Math.abs(cycle.phase - 0.75) < 1e-9, 'setPhase keeps the day count, swaps the fraction');
+  assert.ok(cycle.totalDays >= 100 && cycle.totalDays < 101, 'setPhase preserves the current day');
+});

@@ -156,6 +156,10 @@ let fillLight = null;
 let hemiLight = null;
 let starPoints = null;
 let starMaterial = null;
+let sunGlowSprite = null;
+let moonCtx = null;
+let moonTexture = null;
+let lastMoonPhaseDrawn = -1;
 let moonMesh = null;
 let sunDiscMesh = null;
 const dayCycle = new DayNightCycle();
@@ -297,6 +301,66 @@ function syncInhabitedEnvironment() {
   lastSettlementRevision = revision;
 }
 
+/** Paint the moon disc for a synodic phase (0 = new, 0.5 = full). */
+function drawMoonPhase(phase01) {
+  if (!moonCtx || !moonTexture) return;
+  const size = moonCtx.canvas.width;
+  const c = size / 2;
+  const r = size * 0.44;
+  const ctx = moonCtx;
+  ctx.clearRect(0, 0, size, size);
+  ctx.globalCompositeOperation = 'source-over';
+  // Faint earthshine disc peeking through the dark side.
+  ctx.fillStyle = 'rgba(185, 198, 216, 0.18)';
+  ctx.beginPath();
+  ctx.arc(c, c, r, 0, Math.PI * 2);
+  ctx.fill();
+  const waxing = phase01 < 0.5;
+  const cosP = Math.cos(phase01 * Math.PI * 2);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(c, c, r, 0, Math.PI * 2);
+  ctx.clip();
+  // Lit half-disc (right for waxing, left for waning).
+  ctx.fillStyle = '#e9edf3';
+  ctx.beginPath();
+  if (waxing) ctx.arc(c, c, r, -Math.PI / 2, Math.PI / 2);
+  else ctx.arc(c, c, r, Math.PI / 2, Math.PI * 1.5);
+  ctx.closePath();
+  ctx.fill();
+  // Sparse craters on the lit face.
+  ctx.fillStyle = 'rgba(150, 162, 182, 0.16)';
+  let craterSeed = 1234567;
+  const craterRand = () => {
+    craterSeed = (craterSeed * 1664525 + 1013904223) >>> 0;
+    return craterSeed / 4294967296;
+  };
+  for (let i = 0; i < 16; i++) {
+    const a = craterRand() * Math.PI * 2;
+    const d = Math.sqrt(craterRand()) * r * 0.82;
+    ctx.beginPath();
+    ctx.arc(c + Math.cos(a) * d, c + Math.sin(a) * d, r * (0.03 + craterRand() * 0.05), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Terminator: erase the lit fill inside the phase ellipse, leaving a
+  // crescent near new moon and a gibbous bulge near full.
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.beginPath();
+  ctx.ellipse(c, c, Math.max(0.001, Math.abs(cosP) * r), r, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.globalCompositeOperation = 'source-over';
+  moonTexture.needsUpdate = true;
+  lastMoonPhaseDrawn = phase01;
+}
+
+function updateMoonTexture(phase01) {
+  if (!moonTexture || !Number.isFinite(phase01)) return;
+  const delta = Math.abs(phase01 - lastMoonPhaseDrawn);
+  const wrapped = Math.min(delta, 1 - delta);
+  if (wrapped > 0.004) drawMoonPhase(phase01);
+}
+
 function updateEnvironment() {
   // Keep the ocean and nearby terrain visible when the player is hundreds of
   // kilometres above or below sea level, while retaining the original view at
@@ -315,6 +379,7 @@ function updateEnvironment() {
     if (starPoints) starPoints.visible = false;
     if (moonMesh) moonMesh.visible = false;
     if (sunDiscMesh) sunDiscMesh.visible = false;
+    if (sunGlowSprite) sunGlowSprite.visible = false;
     return;
   }
   const underwater = camera.position.y < 0;
@@ -369,16 +434,32 @@ function updateEnvironment() {
     starPoints.visible = !underwater;
     moonMesh.visible = !underwater;
     sunDiscMesh.visible = !underwater;
+    if (sunGlowSprite) sunGlowSprite.visible = !underwater;
     if (!underwater) {
+      const eclipse = cycleState.eclipse || 0;
       starPoints.position.copy(camera.position);
-      starMaterial.opacity = cycleState.nightFactor * 0.95;
-      moonMesh.position.copy(camera.position).addScaledVector(cycleState.sunDir, 1650);
+      starMaterial.opacity = Math.min(1, cycleState.nightFactor + eclipse * 0.85) * 0.95;
+      // The real moon: follows its own vector, lit by phase.
+      moonMesh.position.copy(camera.position).addScaledVector(cycleState.moonVec, 1650);
       moonMesh.lookAt(camera.position);
-      moonMesh.material.opacity = cycleState.nightFactor * 0.95;
+      const moonUp = Math.max(0, Math.min(1, (cycleState.moonVec.y + 0.05) / 0.1));
+      moonMesh.material.opacity = moonUp * (0.3 + 0.7 * (cycleState.moonIllumination ?? 1));
+      updateMoonTexture(cycleState.moonPhase ?? 0.5);
       sunDiscMesh.position.copy(camera.position).addScaledVector(cycleState.sunVec, 1650);
       sunDiscMesh.lookAt(camera.position);
       sunDiscMesh.material.color.copy(cycleState.sunColor);
-      sunDiscMesh.material.opacity = Math.max(0, Math.min(1, (cycleState.elevation + 0.04) / 0.1)) * 0.95;
+      const sunUp = Math.max(0, Math.min(1, (cycleState.elevation + 0.04) / 0.1));
+      sunDiscMesh.material.opacity = sunUp * 0.95 * (1 - eclipse * 0.94);
+      if (sunGlowSprite) {
+        // Halo around the disc; during totality it becomes the corona.
+        sunGlowSprite.position.copy(sunDiscMesh.position);
+        const glow = Math.max(0, Math.min(1, (cycleState.elevation + 0.05) / 0.14));
+        sunGlowSprite.material.opacity = Math.min(1, glow * 0.55 + eclipse * 0.8);
+        sunGlowSprite.material.color.copy(cycleState.sunColor);
+        const glowSize = 520 + eclipse * 300;
+        sunGlowSprite.scale.set(glowSize, glowSize, 1);
+        sunGlowSprite.visible = glow > 0.02 || eclipse > 0.02;
+      }
     }
   }
 }
@@ -623,9 +704,17 @@ async function start() {
       starPoints = new THREE.Points(starGeo, starMaterial);
       starPoints.frustumCulled = false;
       scene.add(starPoints);
+      // Moon disc painted per synodic phase (canvas texture, redrawn
+      // only when the phase moved enough to see).
+      const moonCanvas = document.createElement('canvas');
+      moonCanvas.width = 256;
+      moonCanvas.height = 256;
+      moonCtx = moonCanvas.getContext('2d');
+      moonTexture = new THREE.CanvasTexture(moonCanvas);
+      drawMoonPhase(0.5);
       moonMesh = new THREE.Mesh(
         new THREE.CircleGeometry(52, 32),
-        new THREE.MeshBasicMaterial({ color: 0xe9eff5, transparent: true, opacity: 0, fog: false, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ map: moonTexture, transparent: true, opacity: 0, fog: false, depthWrite: false }),
       );
       moonMesh.frustumCulled = false;
       scene.add(moonMesh);
@@ -635,6 +724,26 @@ async function start() {
       );
       sunDiscMesh.frustumCulled = false;
       scene.add(sunDiscMesh);
+      // Sun halo/c corona: radial-gradient sprite tracked to the disc.
+      const glowCanvas = document.createElement('canvas');
+      glowCanvas.width = 256;
+      glowCanvas.height = 256;
+      const glowCtx = glowCanvas.getContext('2d');
+      const gradient = glowCtx.createRadialGradient(128, 128, 0, 128, 128, 128);
+      gradient.addColorStop(0, 'rgba(255,255,255,0.9)');
+      gradient.addColorStop(0.25, 'rgba(255,255,255,0.38)');
+      gradient.addColorStop(0.6, 'rgba(255,255,255,0.12)');
+      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+      glowCtx.fillStyle = gradient;
+      glowCtx.fillRect(0, 0, 256, 256);
+      const glowTexture = new THREE.CanvasTexture(glowCanvas);
+      sunGlowSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTexture, color: 0xffe9b0, transparent: true, opacity: 0,
+        fog: false, depthWrite: false,
+      }));
+      sunGlowSprite.scale.set(520, 520, 1);
+      sunGlowSprite.frustumCulled = false;
+      scene.add(sunGlowSprite);
     }
 
     player = new PlayerController(camera, canvas, worldSeed);
@@ -1269,6 +1378,7 @@ function saveGame() {
       doors: getDoorStatesSnapshot(),
       lamps: getLampStatesSnapshot(),
       dayPhase: dayCycle.phase,
+      dayTotal: dayCycle.totalDays,
       furniture: {
         inventory: Object.fromEntries(furnitureInventory),
         coins: furnitureCoins,
@@ -1315,7 +1425,9 @@ function loadGame() {
     });
     restoreDoorStates(document.doors);
     restoreLampStates(document.lamps);
-    if (document.dayPhase !== null && document.dayPhase !== undefined) {
+    if (document.dayTotal !== null && document.dayTotal !== undefined) {
+      dayCycle.setAbsoluteDays(document.dayTotal);
+    } else if (document.dayPhase !== null && document.dayPhase !== undefined) {
       dayCycle.setPhase(document.dayPhase);
     }
     furnitureCoins = document.furniture.coins;

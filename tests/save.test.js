@@ -211,3 +211,21 @@ test('save documents carry the day phase and tolerate its absence', () => {
     worldSeed: 'SEA-2026', player: overworldPlayer, dayPhase: 'night',
   }), /dayPhase/);
 });
+
+test('save stores absolute day count for moon-phase continuity', () => {
+  const withTotal = createSaveDocument({
+    worldSeed: 'SEA-2026', player: overworldPlayer, dayPhase: 0.25, dayTotal: 41.25,
+    savedAt: '2026-12-18T12:00:00.000Z',
+  });
+  assert.equal(withTotal.dayTotal, 41.25);
+  assert.deepEqual(parseSaveDocument(JSON.stringify(withTotal)), withTotal);
+  const legacy = JSON.parse(JSON.stringify(withTotal));
+  delete legacy.dayTotal;
+  assert.equal(parseSaveDocument(JSON.stringify(legacy)).dayTotal, null, 'older saves load with null dayTotal');
+  assert.throws(() => createSaveDocument({
+    worldSeed: 'SEA-2026', player: overworldPlayer, dayTotal: -1,
+  }), /dayTotal/);
+  assert.throws(() => createSaveDocument({
+    worldSeed: 'SEA-2026', player: overworldPlayer, dayTotal: 'many',
+  }), /dayTotal/);
+});

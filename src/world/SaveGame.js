@@ -126,6 +126,7 @@ function normalizeDocument(value) {
     lamps: normalizeDoors(value.lamps),
     furniture: normalizeFurniture(value.furniture),
     dayPhase: normalizeDayPhase(value.dayPhase),
+    dayTotal: normalizeDayTotal(value.dayTotal),
   };
 }
 
@@ -134,6 +135,17 @@ function normalizeDayPhase(value) {
   if (value === undefined || value === null) return null;
   const phase = finiteNumber(value, 'dayPhase');
   return ((phase % 1) + 1) % 1;
+}
+
+/**
+ * Absolute elapsed days (keeps the moon phase continuous across
+ * sessions); older saves without it load as null.
+ */
+function normalizeDayTotal(value) {
+  if (value === undefined || value === null) return null;
+  const days = finiteNumber(value, 'dayTotal');
+  if (days < 0) throw new Error('Invalid save: dayTotal must be >= 0');
+  return days;
 }
 
 function normalizeDoors(value) {
@@ -221,6 +233,7 @@ export function createSaveDocument({
   lamps = {},
   furniture = { inventory: {}, coins: 0, lootCounter: 0, placed: {} },
   dayPhase = null,
+  dayTotal = null,
   savedAt = new Date().toISOString(),
 }) {
   return normalizeDocument({
@@ -235,6 +248,7 @@ export function createSaveDocument({
     lamps,
     furniture,
     dayPhase,
+    dayTotal,
   });
 }
 
