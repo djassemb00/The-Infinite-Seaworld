@@ -18,6 +18,7 @@ import { sampleWind } from './wind.js';
 import { createBuildingTextureLibrary, createRadialGlowTexture, disposeBuildingTextureLibrary } from './textures.js';
 import { createBuildingMaterialPalette, registerGlowMaterial, resolveBuildingPalette, unregisterGlowMaterial } from './building-materials.js';
 import { BuildingPartKit } from './building-kit.js';
+import { shellPartsFor } from './building-models.js';
 import { updateBuildingDetailVisibility } from './building-lod.js';
 import {
   addBuildingInterior,
@@ -559,65 +560,74 @@ export class SettlementField {
     );
 
     const wallMaterial = palette.wall;
-    if (building.type === 'courtyard' || building.type === 'manor') {
-      addCourtyardWalls(group, building, wallMaterial, palette.roof, detailMaterials);
-    } else if (building.variant === 'lighthouse') {
-      wallMaterial.side = THREE.DoubleSide;
-      for (const inner of [false, true]) {
-        const wall = new THREE.Mesh(createLighthouseWallGeometry(building, inner), wallMaterial);
-        wall.name = `${building.id}-lighthouse-${inner ? 'inner' : 'outer'}`;
-        wall.position.y = building.height / 2;
-        group.add(wall);
-      }
-    } else {
-      for (const wall of getWallRects(building)) {
-        addBox(
-          group,
-          wallMaterial,
-          [wall.w, wall.maxY - wall.minY, wall.d],
-          [wall.x, (wall.minY + wall.maxY) / 2, wall.z],
-          `${building.id}-wall`,
-        );
-      }
-      if (building.type === 'spire' && palette.roofStyle === 'hip') {
-        this.buildingKit.spireCap(group, building, palette.roof, palette.trim);
-      } else if (palette.roofStyle === 'hip') {
-        this.buildingKit.hipRoof(group, building, palette.roof);
-      } else if (palette.roofStyle === 'gable') {
-        this.buildingKit.gableRoof(group, building, palette.roof, wallMaterial, detailMaterials);
-      } else if (palette.roofStyle === 'spire') {
-        this.buildingKit.spireRoof(group, building, palette.roof);
-      } else if (palette.roofStyle === 'pagoda') {
-        this.buildingKit.pagodaRoof(group, building, palette.roof);
-      } else if (palette.roofStyle === 'sweep') {
-        this.buildingKit.sweepRoof(group, building, palette.roof, palette.trim);
-      } else if (palette.roofStyle === 'jagged') {
-        this.buildingKit.jaggedRoof(group, building, palette.roof);
-      } else if (palette.roofStyle === 'onion') {
-        this.buildingKit.onionRoof(group, building, palette.dome, palette.trim);
+    // Civilization GLB shell (KayKit massing) replaces the procedural
+    // walls/roof/details when the asset library carries the model; the
+    // interior and collision specs are unchanged and entrance steps
+    // still dress the threshold. Missing parts fall back to procedural.
+    const shellPartIds = shellPartsFor(building);
+    const shelled = shellPartIds.length > 0
+      && this.buildingKit.shell(group, building, shellPartIds, detailMaterials);
+    if (!shelled) {
+      if (building.type === 'courtyard' || building.type === 'manor') {
+        addCourtyardWalls(group, building, wallMaterial, palette.roof, detailMaterials);
+      } else if (building.variant === 'lighthouse') {
+        wallMaterial.side = THREE.DoubleSide;
+        for (const inner of [false, true]) {
+          const wall = new THREE.Mesh(createLighthouseWallGeometry(building, inner), wallMaterial);
+          wall.name = `${building.id}-lighthouse-${inner ? 'inner' : 'outer'}`;
+          wall.position.y = building.height / 2;
+          group.add(wall);
+        }
       } else {
-        addBox(group, palette.roof, [building.width + 0.34, 0.14, building.depth + 0.34], [0, building.height + 0.07, 0]);
-        addParapets(group, building, wallMaterial);
+        for (const wall of getWallRects(building)) {
+          addBox(
+            group,
+            wallMaterial,
+            [wall.w, wall.maxY - wall.minY, wall.d],
+            [wall.x, (wall.minY + wall.maxY) / 2, wall.z],
+            `${building.id}-wall`,
+          );
+        }
+        if (building.type === 'spire' && palette.roofStyle === 'hip') {
+          this.buildingKit.spireCap(group, building, palette.roof, palette.trim);
+        } else if (palette.roofStyle === 'hip') {
+          this.buildingKit.hipRoof(group, building, palette.roof);
+        } else if (palette.roofStyle === 'gable') {
+          this.buildingKit.gableRoof(group, building, palette.roof, wallMaterial, detailMaterials);
+        } else if (palette.roofStyle === 'spire') {
+          this.buildingKit.spireRoof(group, building, palette.roof);
+        } else if (palette.roofStyle === 'pagoda') {
+          this.buildingKit.pagodaRoof(group, building, palette.roof);
+        } else if (palette.roofStyle === 'sweep') {
+          this.buildingKit.sweepRoof(group, building, palette.roof, palette.trim);
+        } else if (palette.roofStyle === 'jagged') {
+          this.buildingKit.jaggedRoof(group, building, palette.roof);
+        } else if (palette.roofStyle === 'onion') {
+          this.buildingKit.onionRoof(group, building, palette.dome, palette.trim);
+        } else {
+          addBox(group, palette.roof, [building.width + 0.34, 0.14, building.depth + 0.34], [0, building.height + 0.07, 0]);
+          addParapets(group, building, wallMaterial);
+        }
       }
-    }
 
-    if (building.type === 'dome' && building.variant !== 'observatory' && palette.roofStyle !== 'onion') {
-      const radius = building.domeRadius || Math.min(building.width, building.depth) * 0.3;
-      const drum = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.35, 32), palette.roof);
-      scaleGeometryUVs(drum.geometry, 4, 1);
-      drum.position.y = building.height + 0.25;
-      group.add(drum);
-      const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(radius, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-        palette.dome,
-      );
-      scaleGeometryUVs(dome.geometry, 4, 2);
-      dome.scale.y = 0.8;
-      dome.position.y = building.height + 0.4;
-      group.add(dome);
-    }
+      if (building.type === 'dome' && building.variant !== 'observatory' && palette.roofStyle !== 'onion') {
+        const radius = building.domeRadius || Math.min(building.width, building.depth) * 0.3;
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.35, 32), palette.roof);
+        scaleGeometryUVs(drum.geometry, 4, 1);
+        drum.position.y = building.height + 0.25;
+        group.add(drum);
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(radius, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+          palette.dome,
+        );
+        scaleGeometryUVs(dome.geometry, 4, 2);
+        dome.scale.y = 0.8;
+        dome.position.y = building.height + 0.4;
+        group.add(dome);
+      }
 
-    this.buildingKit.addDetails(group, building, detailMaterials);
+      this.buildingKit.addDetails(group, building, detailMaterials);
+    }
     this.group.add(group);
     // Walk-in buildings (courtyard, lighthouse, observatory) carry real
     // warm point lights at their fixtures, gated by player distance in

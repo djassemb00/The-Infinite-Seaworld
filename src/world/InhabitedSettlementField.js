@@ -9,6 +9,7 @@ import {
   scaleBoxUVs,
   scaleGeometryUVs,
 } from './building-kit.js';
+import { shellPartsFor } from './building-models.js';
 import { updateBuildingDetailVisibility } from './building-lod.js';
 import { hashUnit } from './random.js';
 import {
@@ -330,128 +331,152 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
   const foundationHeight = Math.max(0.35, foundationTop - foundationBottom);
   box(buckets.foundation, [building.width + 0.3, foundationHeight, building.depth + 0.3], [0, (foundationTop + foundationBottom) / 2, 0], matrix);
 
-  if (building.type === 'courtyard' || building.type === 'manor') {
-    // Shell walls mirror getCourtyardWallRects: hollow enterable wing
-    // rooms or solid blocks for undersized wings (glass added below).
-    for (const wallRect of getCourtyardWallRects(building)) {
-      box(
-        wall,
-        [wallRect.w, wallRect.maxY - wallRect.minY, wallRect.d],
-        [wallRect.x, (wallRect.minY + wallRect.maxY) / 2, wallRect.z],
-        matrix,
-      );
+  // Civilization GLB shells (KayKit) replace walls/roofs/details when
+  // the model is loaded; the shell meshes merge into material buckets
+  // exactly like kit details, and interiors/collision keep their specs.
+  let shelled = false;
+  let shellGroup = null;
+  if (buildingKit) {
+    const shellDetailMaterials = {
+      ...materials,
+      ...palette,
+      walls: [palette.wall],
+      roofStyle: building.variant === 'lighthouse' ? 'flat' : palette.roofStyle,
+      lotHeightSampler: heightSampler,
+    };
+    if (!building.gtaInterior) {
+      shellDetailMaterials.window = shellDetailMaterials.windowClear || shellDetailMaterials.window;
     }
-  } else if (building.variant === 'lighthouse') {
-    for (const inner of [false, true]) {
-      addGeometry(wall, createLighthouseWallGeometry(building, inner), matrix.clone().multiply(localMatrix([0, building.height / 2, 0])));
-    }
-  } else {
-    for (const wallRect of getWallRects(building)) {
-      box(
-        wall,
-        [wallRect.w, wallRect.maxY - wallRect.minY, wallRect.d],
-        [wallRect.x, (wallRect.minY + wallRect.maxY) / 2, wallRect.z],
-        matrix,
-      );
-    }
+    shellGroup = new THREE.Group();
+    shelled = buildingKit.shell(shellGroup, building, shellPartsFor(building), shellDetailMaterials);
   }
 
-  if (building.variant === 'lighthouse') {
-    // The lighthouse kit adds its own lantern, cap, and beacon above the tower.
-  } else if (building.roofStyle === 'onion') {
-    // Sacred onion dome: squashed sphere over a drum, tipped in trim.
-    const radius = Math.min(building.width, building.depth) * 0.34;
-    cylinder(buckets.dome, [radius, radius], 0.45, 24, [0, building.height + 0.3, 0], matrix);
-    const onionGeo = new THREE.SphereGeometry(radius, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
-    addGeometry(buckets.dome, onionGeo, matrix.clone().multiply(localMatrix([0, building.height + 0.52, 0], null, [1, 1.3, 1])));
-    cylinder(roof, [0.03, radius * 0.38], radius * 1.15, 12,
-      [0, building.height + 0.52 + radius * 1.3 + radius * 0.5, 0], matrix);
-  } else if (building.roofStyle === 'spire') {
-    const width = building.width + 0.36;
-    const depth = building.depth + 0.36;
-    const height = Math.max(0.8, building.roofHeight || 1.2);
-    addGeometry(roof, makeSpireGeometry(width, depth, height),
-      matrix.clone().multiply(localMatrix([0, building.height + 0.08, 0])));
-  } else if (building.roofStyle === 'pagoda') {
-    const total = Math.max(0.9, building.roofHeight || 1.1);
-    const tiers = [[1, 0.52], [0.72, 0.3], [0.46, 0.18]];
-    let tierY = building.height + 0.08;
-    for (const [tierScale, heightFrac] of tiers) {
-      const tierH = Math.max(0.3, total * heightFrac);
-      addGeometry(roof, makeHipGeometry((building.width + 0.36) * tierScale, (building.depth + 0.36) * tierScale, tierH),
-        matrix.clone().multiply(localMatrix([0, tierY, 0])));
-      tierY += tierH * 0.8;
-    }
-  } else if (building.roofStyle === 'sweep') {
-    const width = building.width + 0.36;
-    const depth = building.depth + 0.36;
-    const height = Math.max(0.65, building.roofHeight || 0.9);
-    addGeometry(roof, makeHipGeometry(width, depth, height),
-      matrix.clone().multiply(localMatrix([0, building.height + 0.08, 0])));
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        cylinder(roof, [0.03, 0.16], 0.8, 8,
-          [sx * (width / 2 - 0.02), building.height + 0.38, sz * (depth / 2 - 0.02)],
-          matrix, new THREE.Euler(sz * 0.85, 0, -sx * 0.85));
+  if (!shelled) {
+
+    if (building.type === 'courtyard' || building.type === 'manor') {
+      // Shell walls mirror getCourtyardWallRects: hollow enterable wing
+      // rooms or solid blocks for undersized wings (glass added below).
+      for (const wallRect of getCourtyardWallRects(building)) {
+        box(
+          wall,
+          [wallRect.w, wallRect.maxY - wallRect.minY, wallRect.d],
+          [wallRect.x, (wallRect.minY + wallRect.maxY) / 2, wallRect.z],
+          matrix,
+        );
+      }
+    } else if (building.variant === 'lighthouse') {
+      for (const inner of [false, true]) {
+        addGeometry(wall, createLighthouseWallGeometry(building, inner), matrix.clone().multiply(localMatrix([0, building.height / 2, 0])));
+      }
+    } else {
+      for (const wallRect of getWallRects(building)) {
+        box(
+          wall,
+          [wallRect.w, wallRect.maxY - wallRect.minY, wallRect.d],
+          [wallRect.x, (wallRect.minY + wallRect.maxY) / 2, wallRect.z],
+          matrix,
+        );
       }
     }
-  } else if (building.roofStyle === 'jagged') {
-    const width = building.width + 0.36;
-    const depth = building.depth + 0.36;
-    const baseH = Math.max(0.35, (building.roofHeight || 0.9) * 0.45);
-    addGeometry(roof, makeHipGeometry(width, depth, baseH),
-      matrix.clone().multiply(localMatrix([0, building.height + 0.08, 0])));
-    const spikes = 3 + (hashUnit(building.id, 'civ-jagged-v1') * 3 | 0);
-    for (let i = 0; i < spikes; i += 1) {
-      const r = (n) => hashUnit(building.id, 'civ-jagged-v1', i, n);
-      const spikeH = 0.9 + r(0) * 1.6;
-      cylinder(roof, [0.02, 0.2 + r(1) * 0.22], spikeH, 7,
-        [(r(2) - 0.5) * building.width * 0.62, building.height + baseH * 0.7 + spikeH / 2, (r(3) - 0.5) * building.depth * 0.62],
-        matrix, new THREE.Euler((r(4) - 0.5) * 0.35, 0, (r(5) - 0.5) * 0.35));
+
+    if (building.variant === 'lighthouse') {
+      // The lighthouse kit adds its own lantern, cap, and beacon above the tower.
+    } else if (building.roofStyle === 'onion') {
+      // Sacred onion dome: squashed sphere over a drum, tipped in trim.
+      const radius = Math.min(building.width, building.depth) * 0.34;
+      cylinder(buckets.dome, [radius, radius], 0.45, 24, [0, building.height + 0.3, 0], matrix);
+      const onionGeo = new THREE.SphereGeometry(radius, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+      addGeometry(buckets.dome, onionGeo, matrix.clone().multiply(localMatrix([0, building.height + 0.52, 0], null, [1, 1.3, 1])));
+      cylinder(roof, [0.03, radius * 0.38], radius * 1.15, 12,
+        [0, building.height + 0.52 + radius * 1.3 + radius * 0.5, 0], matrix);
+    } else if (building.roofStyle === 'spire') {
+      const width = building.width + 0.36;
+      const depth = building.depth + 0.36;
+      const height = Math.max(0.8, building.roofHeight || 1.2);
+      addGeometry(roof, makeSpireGeometry(width, depth, height),
+        matrix.clone().multiply(localMatrix([0, building.height + 0.08, 0])));
+    } else if (building.roofStyle === 'pagoda') {
+      const total = Math.max(0.9, building.roofHeight || 1.1);
+      const tiers = [[1, 0.52], [0.72, 0.3], [0.46, 0.18]];
+      let tierY = building.height + 0.08;
+      for (const [tierScale, heightFrac] of tiers) {
+        const tierH = Math.max(0.3, total * heightFrac);
+        addGeometry(roof, makeHipGeometry((building.width + 0.36) * tierScale, (building.depth + 0.36) * tierScale, tierH),
+          matrix.clone().multiply(localMatrix([0, tierY, 0])));
+        tierY += tierH * 0.8;
+      }
+    } else if (building.roofStyle === 'sweep') {
+      const width = building.width + 0.36;
+      const depth = building.depth + 0.36;
+      const height = Math.max(0.65, building.roofHeight || 0.9);
+      addGeometry(roof, makeHipGeometry(width, depth, height),
+        matrix.clone().multiply(localMatrix([0, building.height + 0.08, 0])));
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          cylinder(roof, [0.03, 0.16], 0.8, 8,
+            [sx * (width / 2 - 0.02), building.height + 0.38, sz * (depth / 2 - 0.02)],
+            matrix, new THREE.Euler(sz * 0.85, 0, -sx * 0.85));
+        }
+      }
+    } else if (building.roofStyle === 'jagged') {
+      const width = building.width + 0.36;
+      const depth = building.depth + 0.36;
+      const baseH = Math.max(0.35, (building.roofHeight || 0.9) * 0.45);
+      addGeometry(roof, makeHipGeometry(width, depth, baseH),
+        matrix.clone().multiply(localMatrix([0, building.height + 0.08, 0])));
+      const spikes = 3 + (hashUnit(building.id, 'civ-jagged-v1') * 3 | 0);
+      for (let i = 0; i < spikes; i += 1) {
+        const r = (n) => hashUnit(building.id, 'civ-jagged-v1', i, n);
+        const spikeH = 0.9 + r(0) * 1.6;
+        cylinder(roof, [0.02, 0.2 + r(1) * 0.22], spikeH, 7,
+          [(r(2) - 0.5) * building.width * 0.62, building.height + baseH * 0.7 + spikeH / 2, (r(3) - 0.5) * building.depth * 0.62],
+          matrix, new THREE.Euler((r(4) - 0.5) * 0.35, 0, (r(5) - 0.5) * 0.35));
+      }
+    } else if ((building.roofStyle === 'dome' || building.type === 'dome') && building.variant !== 'observatory') {
+      const radius = building.domeRadius || Math.min(building.width, building.depth) * 0.3;
+      cylinder(buckets.dome, [radius, radius], 0.35, 32, [0, building.height + 0.25, 0], matrix);
+      const geometry = new THREE.SphereGeometry(radius, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+      addGeometry(buckets.dome, geometry, matrix.clone().multiply(localMatrix([0, building.height + 0.4, 0], null, [1, 0.8, 1])));
+    } else if (building.type === 'spire' && building.roofStyle === 'hip') {
+      // Tier spire: monumental pyramid cap with a finial ball, matching
+      // the spawn renderer's spireCap silhouette.
+      const width = building.width + 0.36;
+      const depth = building.depth + 0.36;
+      const height = Math.max(0.8, building.roofHeight || 1.2);
+      addGeometry(roof, makeSpireGeometry(width, depth, height),
+        matrix.clone().multiply(localMatrix([0, building.height + 0.08, 0])));
+      addGeometry(roof, new THREE.SphereGeometry(0.16, 10, 8),
+        matrix.clone().multiply(localMatrix([0, building.height + 0.08 + height, 0])));
+    } else if (building.roofStyle === 'hip') {
+      // Use the same hip geometry as BuildingPartKit rather than a four-sided
+      // cone, so rectangular buildings keep a real ridge in streamed islands.
+      const width = building.width + 0.36;
+      const depth = building.depth + 0.36;
+      const height = Math.max(0.65, building.roofHeight || 0.9);
+      const geometry = makeHipGeometry(width, depth, height);
+      addGeometry(roof, geometry, matrix.clone().multiply(localMatrix([0, building.height + 0.08, 0])));
+    } else if (building.roofStyle === 'gable') {
+      const width = building.width + 0.36;
+      const depth = building.depth + 0.36;
+      const roofHeight = Math.max(0.65, building.roofHeight || 0.9);
+      const baseY = building.height + 0.08;
+      const slope = Math.hypot(roofHeight, depth / 2);
+      const angle = Math.atan2(roofHeight, depth / 2);
+      for (const side of [-1, 1]) {
+        box(roof, [width + 0.30, 0.12, slope], [0, baseY + roofHeight / 2, side * depth / 4], matrix, new THREE.Euler(side * angle, 0, 0));
+      }
+      const ends = makeGableEndGeometry(width, depth, roofHeight);
+      addGeometry(wall, ends, matrix.clone().multiply(localMatrix([0, baseY, 0])));
+    } else {
+      box(roof, [building.width + 0.34, 0.14, building.depth + 0.34], [0, building.height + 0.07, 0], matrix);
+      // Match the spawn village's flat-roof parapets exactly.
+      const parapetY = building.height + 0.34;
+      for (const side of [-1, 1]) {
+        box(wall, [0.16, 0.48, building.depth + 0.2], [side * building.width / 2, parapetY, 0], matrix);
+        box(wall, [building.width + 0.2, 0.48, 0.16], [0, parapetY, side * building.depth / 2], matrix);
+      }
     }
-  } else if ((building.roofStyle === 'dome' || building.type === 'dome') && building.variant !== 'observatory') {
-    const radius = building.domeRadius || Math.min(building.width, building.depth) * 0.3;
-    cylinder(buckets.dome, [radius, radius], 0.35, 32, [0, building.height + 0.25, 0], matrix);
-    const geometry = new THREE.SphereGeometry(radius, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
-    addGeometry(buckets.dome, geometry, matrix.clone().multiply(localMatrix([0, building.height + 0.4, 0], null, [1, 0.8, 1])));
-  } else if (building.type === 'spire' && building.roofStyle === 'hip') {
-    // Tier spire: monumental pyramid cap with a finial ball, matching
-    // the spawn renderer's spireCap silhouette.
-    const width = building.width + 0.36;
-    const depth = building.depth + 0.36;
-    const height = Math.max(0.8, building.roofHeight || 1.2);
-    addGeometry(roof, makeSpireGeometry(width, depth, height),
-      matrix.clone().multiply(localMatrix([0, building.height + 0.08, 0])));
-    addGeometry(roof, new THREE.SphereGeometry(0.16, 10, 8),
-      matrix.clone().multiply(localMatrix([0, building.height + 0.08 + height, 0])));
-  } else if (building.roofStyle === 'hip') {
-    // Use the same hip geometry as BuildingPartKit rather than a four-sided
-    // cone, so rectangular buildings keep a real ridge in streamed islands.
-    const width = building.width + 0.36;
-    const depth = building.depth + 0.36;
-    const height = Math.max(0.65, building.roofHeight || 0.9);
-    const geometry = makeHipGeometry(width, depth, height);
-    addGeometry(roof, geometry, matrix.clone().multiply(localMatrix([0, building.height + 0.08, 0])));
-  } else if (building.roofStyle === 'gable') {
-    const width = building.width + 0.36;
-    const depth = building.depth + 0.36;
-    const roofHeight = Math.max(0.65, building.roofHeight || 0.9);
-    const baseY = building.height + 0.08;
-    const slope = Math.hypot(roofHeight, depth / 2);
-    const angle = Math.atan2(roofHeight, depth / 2);
-    for (const side of [-1, 1]) {
-      box(roof, [width + 0.30, 0.12, slope], [0, baseY + roofHeight / 2, side * depth / 4], matrix, new THREE.Euler(side * angle, 0, 0));
-    }
-    const ends = makeGableEndGeometry(width, depth, roofHeight);
-    addGeometry(wall, ends, matrix.clone().multiply(localMatrix([0, baseY, 0])));
-  } else {
-    box(roof, [building.width + 0.34, 0.14, building.depth + 0.34], [0, building.height + 0.07, 0], matrix);
-    // Match the spawn village's flat-roof parapets exactly.
-    const parapetY = building.height + 0.34;
-    for (const side of [-1, 1]) {
-      box(wall, [0.16, 0.48, building.depth + 0.2], [side * building.width / 2, parapetY, 0], matrix);
-      box(wall, [building.width + 0.2, 0.48, 0.16], [0, parapetY, side * building.depth / 2], matrix);
-    }
+
   }
 
   if (buildingKit) {
@@ -491,10 +516,10 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
         addGeometry(bucket, mesh.geometry.clone(), baseMatrix.clone().multiply(mesh.matrix));
       }
     };
-    const variantGroup = new THREE.Group();
-    buildingKit.addDetails(variantGroup, building, detailMaterials);
+    const variantGroup = shellGroup || new THREE.Group();
+    if (!shelled) buildingKit.addDetails(variantGroup, building, detailMaterials);
     mergeKitGroup(variantGroup, building, matrix);
-    if (building.type === 'courtyard' || building.type === 'manor') {
+    if (!shelled && (building.type === 'courtyard' || building.type === 'manor')) {
       // Wing window glass in the exterior scope, from the shared spec.
       const wingSpec = getCourtyardWingSpec(building);
       if (wingSpec?.windows.length) {

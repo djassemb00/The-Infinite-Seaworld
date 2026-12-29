@@ -5,7 +5,7 @@ import { addBuildingVariantDetails } from './building-variants.js';
 import { addExteriorDoorDress, courtyardDimensions, getAnnexSpec, getAnnexWallRects, getBalconySpec, getBaySpec, getChimneySpec, getDoorSpec, getDoorStepSpec, getPenthouseSpec, getWindowSpecs, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
 import { localToWorld } from './building-geometry.js';
 
-export const BUILDING_KIT_VERSION = 16;
+export const BUILDING_KIT_VERSION = 17;
 
 function rounded(value) {
   return Number(Number(value).toFixed(4));
@@ -747,6 +747,87 @@ export class BuildingPartKit {
     }
   }
 
+  /**
+   * Ground-level dressing shared by procedural facades and GLB shells:
+   * even-riser entrance steps bridging the threshold down to the
+   * terrain the toes land on (profiled along the door ray).
+   */
+  addGroundDetails(group, building, materials) {
+    const id = building.id;
+    const trim = materials.trim || materials.plinth || materials.foundation;
+    // Entrance steps: on a downhill frontage the threshold (building
+    // base = highest corner) floats above the road; stone treads
+    // bridge from the door down to the terrain the toes land on.
+    if (materials.lotHeightSampler && building.position && building.variant !== 'lighthouse') {
+      const doorSpec = getDoorSpec(building);
+      // Terrain profile along the door's facing ray (building-local
+      // heights): even risers are sized to the ground at the wall
+      // and at the toes, not one sample 2.5m ahead.
+      const groundAtLocal = (localZ) => {
+        const world = localToWorld(building, doorSpec.x, localZ);
+        const y = materials.lotHeightSampler(world.x, world.z);
+        return Number.isFinite(y) ? y - building.position.y : NaN;
+      };
+      const stepSpec = getDoorStepSpec(building, groundAtLocal);
+      if (stepSpec) {
+          const stepMat = materials.foundation || trim;
+          for (let i = 0; i < stepSpec.steps.length; i += 1) {
+            const step = stepSpec.steps[i];
+            this.box(group, stepMat, [step.w, step.h, step.d], [step.x, step.y, step.z],
+              `${id}-door-step-${i}`, 'base', 'door-steps');
+          }
+      }
+    }
+  }
+
+  /**
+   * Place a civilization GLB shell (whole-building model) scaled to the
+   * footprint: the manifest pivot lands the model's doorway on the
+   * building origin, so the collision/interior door (centered by the
+   * layout for shell civilizations) meets the model's own opening.
+   * Falls back through the part chain; returns false when no listed
+   * part is loaded, leaving the caller on the procedural path. Ground
+   * details (entrance steps) still dress the model's threshold.
+   */
+  shell(group, building, partIds, materials) {
+    const ids = Array.isArray(partIds) ? partIds : [partIds];
+    for (const partId of ids) {
+      if (!partId) continue;
+      const source = this.assetLibrary?.parts?.get(partId);
+      if (!source?.scene) continue;
+      const yaw = Number.isFinite(source.yaw) ? source.yaw : 0;
+      // A quarter-turn yaw swaps the model's width/depth axes: the size
+      // request is expressed in source axes, so swap the targets too.
+      const quarterTurn = Math.abs(Math.round(yaw / (Math.PI / 2))) % 2 === 1;
+      const footprintScale = 1.14;
+      const targetHeight = building.height + Math.max(0.65, building.roofHeight || 0.9);
+      const size = quarterTurn
+        ? [building.depth * footprintScale, targetHeight, building.width * footprintScale]
+        : [building.width * footprintScale, targetHeight, building.depth * footprintScale];
+      const placed = this.asset(group, partId, {
+        position: [0, 0, 0],
+        rotation: [0, yaw, 0],
+        size,
+        name: `${building.id}-shell`,
+        detail: 'base',
+        part: 'shell',
+        materials,
+      });
+      if (!placed) continue;
+      group.userData.buildingKitVersion = BUILDING_KIT_VERSION;
+      group.userData.buildingKitModular = true;
+      const previousMaterials = this.detailMaterials;
+      this.detailMaterials = materials;
+      try {
+        this.addGroundDetails(group, building, materials);
+      } finally {
+        this.detailMaterials = previousMaterials;
+      }
+      return true;
+    }
+    return false;
+  }
+
   _addDetails(group, building, materials) {
     group.userData.buildingKitVersion = BUILDING_KIT_VERSION;
     group.userData.buildingKitModular = true;
@@ -809,29 +890,7 @@ export class BuildingPartKit {
       }
     }
 
-    // Entrance steps: on a downhill frontage the threshold (building
-    // base = highest corner) floats above the road; stone treads
-    // bridge from the door down to the terrain the toes land on.
-    if (materials.lotHeightSampler && building.position && building.variant !== 'lighthouse') {
-      const doorSpec = getDoorSpec(building);
-      // Terrain profile along the door's facing ray (building-local
-      // heights): even risers are sized to the ground at the wall
-      // and at the toes, not one sample 2.5m ahead.
-      const groundAtLocal = (localZ) => {
-        const world = localToWorld(building, doorSpec.x, localZ);
-        const y = materials.lotHeightSampler(world.x, world.z);
-        return Number.isFinite(y) ? y - building.position.y : NaN;
-      };
-      const stepSpec = getDoorStepSpec(building, groundAtLocal);
-      if (stepSpec) {
-          const stepMat = materials.foundation || trim;
-          for (let i = 0; i < stepSpec.steps.length; i += 1) {
-            const step = stepSpec.steps[i];
-            this.box(group, stepMat, [step.w, step.h, step.d], [step.x, step.y, step.z],
-              `${id}-door-step-${i}`, 'base', 'door-steps');
-          }
-      }
-    }
+    this.addGroundDetails(group, building, materials);
 
     if (!isCourtyard && building.variant !== 'lighthouse' && building.height > 2.5) {
       const drainMaterial = materials.metal || materials.trunk || trim;

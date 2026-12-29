@@ -1,0 +1,262 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import {
+  CIVILIZATION_SHELLS,
+  civilizationHasShells,
+  shellPartFor,
+  shellPartsFor,
+} from '../src/world/building-models.js';
+import { BuildingPartKit } from '../src/world/building-kit.js';
+import { parseBuildingAssetLibrary } from '../src/world/building-assets.js';
+import { createOrganicSettlementLayout } from '../src/world/settlement-layout.js';
+import { SettlementField } from '../src/world/Settlements.js';
+import { IslandCatalog } from '../src/world/IslandCatalog.js';
+import { InhabitedIslandRegistry } from '../src/world/InhabitedIslands.js';
+import { InhabitedSettlementField } from '../src/world/InhabitedSettlementField.js';
+import { hash32, seededRandom } from '../src/world/random.js';
+import { installNodeGLTFImageShim } from './helpers/node-gltf.js';
+
+const MODELS_DIR = fileURLToPath(new URL('../public/models/buildings/', import.meta.url));
+const manifest = JSON.parse(readFileSync(`${MODELS_DIR}manifest.json`, 'utf8'));
+const STRUCTURAL_TYPES = ['flat', 'courtyard', 'hall', 'tower', 'dome', 'terrace', 'spire', 'manor'];
+
+test('four civilizations carry GLB shell sets; xianxia keeps its procedural pagoda architecture', () => {
+  for (const civ of ['demon', 'sacred', 'magic', 'tech']) {
+    assert.ok(civilizationHasShells(civ), `${civ} has shells`);
+    for (const type of STRUCTURAL_TYPES) {
+      assert.ok(shellPartFor({ civilization: civ, type }), `${civ} ${type} slot filled`);
+    }
+  }
+  assert.ok(!civilizationHasShells('xianxia'), 'xianxia documented without shells');
+  assert.deepEqual(shellPartsFor({ civilization: 'xianxia', type: 'flat' }), []);
+  assert.deepEqual(shellPartsFor({ civilization: null, type: 'flat' }), []);
+  assert.equal(shellPartFor({ civilization: 'demon', type: 'dome' }), 'shell-demon-blacksmith');
+  assert.equal(shellPartFor({ civilization: 'sacred', type: 'dome' }), 'shell-sacred-church');
+  assert.equal(shellPartFor({ civilization: 'tech', type: 'dome' }), 'shell-tech-hab-e');
+});
+
+test('variant overrides lead the fallback chain; embedded architectures stay procedural', () => {
+  assert.deepEqual(
+    shellPartsFor({ civilization: 'demon', type: 'flat', variant: 'shop' }),
+    ['shell-demon-market', 'shell-demon-home_a'],
+  );
+  assert.deepEqual(
+    shellPartsFor({ civilization: 'tech', type: 'flat', variant: 'workshop' }),
+    ['shell-tech-garage', 'shell-tech-building-a'],
+  );
+  // Lighthouse/observatory silhouettes are the architecture itself.
+  assert.deepEqual(shellPartsFor({ civilization: 'demon', type: 'tower', variant: 'lighthouse' }), []);
+  assert.deepEqual(shellPartsFor({ civilization: 'magic', type: 'tower', variant: 'observatory' }), []);
+  // Enterable annex/bay/penthouse massing cannot hide under a footprint shell.
+  assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'rear-annex' } }), []);
+  assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'penthouse' } }), []);
+  assert.ok(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'turret' } }).length > 0);
+});
+
+test('every registry shell exists in the manifest as a CC0 GLB on disk', () => {
+  const byId = new Map(manifest.parts.map((part) => [part.id, part]));
+  const referenced = new Set();
+  for (const profile of Object.values(CIVILIZATION_SHELLS)) {
+    for (const model of [...Object.values(profile.types), ...Object.values(profile.variants)]) {
+      for (const civ of Object.keys(CIVILIZATION_SHELLS)) {
+        const id = `shell-${civ}-${model}`;
+        if (byId.has(id)) referenced.add(id);
+      }
+    }
+  }
+  // Every type slot across the shell civilizations must resolve.
+  for (const civ of ['demon', 'sacred', 'magic', 'tech']) {
+    for (const type of STRUCTURAL_TYPES) {
+      const id = shellPartFor({ civilization: civ, type });
+      assert.ok(byId.has(id), `${id} in manifest`);
+      referenced.add(id);
+    }
+  }
+  for (const id of referenced) {
+    const part = byId.get(id);
+    assert.equal(part.kind, 'shell', `${id} kind`);
+    assert.equal(part.source?.license, 'CC0-1.0', `${id} CC0 licensed`);
+    assert.ok(part.canonical?.pivot?.length === 3, `${id} carries a door pivot`);
+    const file = `${MODELS_DIR}${part.file}`;
+    assert.ok(existsSync(file), `${part.file} exists`);
+    const bytes = readFileSync(file);
+    assert.equal(bytes.toString('ascii', 0, 4), 'glTF', `${part.file} is a GLB`);
+    assert.equal(bytes.readUInt32LE(4), 2, `${part.file} is glTF 2.0`);
+  }
+});
+
+test('shell-dressing layouts center every door on the model pivot', () => {
+  const makeLayout = (id, options) => createOrganicSettlementLayout(
+    'SEA-2026', id, { x: 0, z: 0 }, 'island',
+    seededRandom(hash32('SEA-2026', id)),
+    { targetBuildings: 36, heightSampler: () => 5, ...options },
+  );
+  for (const civ of ['demon', 'sacred', 'magic', 'tech']) {
+    const layout = makeLayout(`shell-door-${civ}`, { civilization: civ, settlementType: 'city', settlementTier: 'large-city' });
+    const flats = layout.buildings.filter((b) => b.type === 'flat' || b.type === 'tower' || b.type === 'terrace');
+    assert.ok(flats.length > 0, `${civ} layout has plain types`);
+    for (const building of flats) {
+      assert.equal(building.doorOffset, 0, `${civ} ${building.id} door centered for its shell`);
+    }
+  }
+  const plain = makeLayout('shell-door-plain', {});
+  assert.ok(
+    plain.buildings.some((b) => (b.doorOffset || 0) !== 0),
+    'unlisted civilizations keep rolled door offsets',
+  );
+});
+
+test('kit.shell walks the fallback chain and swaps axes on quarter-turn yaw', () => {
+  const scene = new THREE.Group();
+  const chunk = new THREE.Mesh(
+    new THREE.BoxGeometry(2, 3, 1),
+    new THREE.MeshBasicMaterial(),
+  );
+  chunk.name = 'chunk';
+  scene.add(chunk);
+  const library = {
+    parts: new Map([['shell-fake', {
+      scene,
+      yaw: Math.PI / 2,
+      canonical: { anchor: 'center-bottom', pivot: [0, -1.5, 0] },
+    }]]),
+    manifest: { parts: [] },
+  };
+  const kit = new BuildingPartKit(library);
+  const group = new THREE.Group();
+  const material = new THREE.MeshBasicMaterial();
+  const building = {
+    id: 'fake-1', width: 4, depth: 2, height: 3, roofHeight: 1,
+    position: { x: 0, y: 0, z: 0 }, doorOffset: 0, variant: 'house', type: 'flat',
+  };
+  const placed = kit.shell(group, building, ['shell-missing', 'shell-fake'], {
+    trim: material, foundation: material,
+  });
+  assert.equal(placed, true);
+  assert.equal(kit.partCounts.shell, 1);
+  assert.ok(group.children.some((child) => child.name.startsWith('fake-1-shell-')), 'shell mesh named');
+  assert.equal(kit.shell(new THREE.Group(), building, ['shell-missing'], { trim: material }), false);
+});
+
+// GLTFLoader reaches for self/document when building texture images;
+// reuse the shared Node shim (geometry-only) and add a minimal canvas
+// so painted sign materials can cache their (never-uploaded) textures.
+function fakeCanvas() {
+  const ctx = {
+    fillStyle: '', strokeStyle: '', lineWidth: 0, font: '', textAlign: '', textBaseline: '',
+    fillRect() {}, strokeRect() {}, fillText() {},
+  };
+  return { width: 0, height: 0, getContext: () => ctx, toDataURL: () => 'data:,' };
+}
+
+test('spawn village renders real KayKit shells when the library carries them', async (context) => {
+  const uninstall = installNodeGLTFImageShim();
+  context.after(uninstall);
+  globalThis.document.createElement = (tag) => {
+    if (tag === 'canvas') return fakeCanvas();
+    throw new Error(`Unexpected createElement(${tag}) in Node shim`);
+  };
+
+  const wanted = [
+    'shell-demon-home_a', 'shell-demon-home_b', 'shell-demon-tavern',
+    'shell-demon-tower_a', 'shell-demon-tower_b', 'shell-demon-barracks',
+    'shell-demon-castle', 'shell-demon-blacksmith',
+  ];
+  const subManifest = {
+    ...manifest,
+    parts: manifest.parts.filter((part) => wanted.includes(part.id)),
+  };
+  const files = new Map(wanted.map((id) => [id, readFileSync(`${MODELS_DIR}${id}.glb`)]));
+  const library = await parseBuildingAssetLibrary({ manifest: subManifest, files });
+  assert.equal(library.parts.size, wanted.length, 'all subset shells parsed');
+
+  const scene = new THREE.Scene();
+  const field = new SettlementField(scene, 'SEA-2026', {}, { assetLibrary: library });
+  context.after(() => { field.dispose(); library.dispose(); });
+  let shellMeshes = 0;
+  let foundations = 0;
+  scene.traverse((object) => {
+    if (object.name?.includes('-shell-')) shellMeshes += 1;
+    if (object.name?.endsWith('-foundation')) foundations += 1;
+  });
+  assert.ok(shellMeshes > 0, 'spawn facades wear GLB shells');
+  assert.equal(foundations, field.blueprint.settlement.buildings.length, 'foundations intact under shells');
+
+  // Without the library the same village renders procedurally (fallback).
+  const plainScene = new THREE.Scene();
+  const plainField = new SettlementField(plainScene, 'SEA-2026', {}, {});
+  context.after(() => plainField.dispose());
+  let plainShells = 0;
+  plainScene.traverse((object) => { if (object.name?.includes('-shell-')) plainShells += 1; });
+  assert.equal(plainShells, 0, 'no shells without the asset library');
+});
+
+test('streamed settlements wear civilization shells merged into their batches', async (context) => {
+  const uninstall = installNodeGLTFImageShim();
+  context.after(uninstall);
+  globalThis.document.createElement = (tag) => {
+    if (tag === 'canvas') return fakeCanvas();
+    throw new Error(`Unexpected createElement(${tag}) in Node shim`);
+  };
+
+  const wanted = [
+    'shell-demon-home_a', 'shell-demon-home_b', 'shell-demon-tavern',
+    'shell-demon-tower_a', 'shell-demon-tower_b', 'shell-demon-barracks',
+    'shell-demon-castle', 'shell-demon-blacksmith',
+    'shell-tech-building-a', 'shell-tech-building-b', 'shell-tech-building-c',
+    'shell-tech-building-d', 'shell-tech-building-e', 'shell-tech-building-f',
+    'shell-tech-building-g', 'shell-tech-building-h', 'shell-tech-hab-e',
+  ];
+  const subManifest = {
+    ...manifest,
+    parts: manifest.parts.filter((part) => wanted.includes(part.id)),
+  };
+  const files = new Map(wanted.map((id) => [id, readFileSync(`${MODELS_DIR}${id}.glb`)]));
+  const library = await parseBuildingAssetLibrary({ manifest: subManifest, files });
+  context.after(() => library.dispose());
+
+  const catalog = new IslandCatalog('SEA-2026', { includeFlying: false });
+  const registry = new InhabitedIslandRegistry('SEA-2026', catalog);
+  const demonVillage = registry.descriptors.find(
+    (d) => d.settlementType === 'village' && d.civilization === 'demon',
+  );
+  const techCapital = registry.descriptors.find(
+    (d) => d.tier === 'capital' && d.civilization === 'tech',
+  );
+  assert.ok(demonVillage && techCapital, 'fixture settlements exist');
+
+  const scene = new THREE.Scene();
+  const field = new InhabitedSettlementField(scene, 'SEA-2026', {
+    registry,
+    catalog,
+    position: demonVillage,
+    renderRadius: 100,
+    maxLoaded: 1,
+    assetLibrary: library,
+  });
+  context.after(() => { field.dispose(); registry.dispose(); catalog.dispose(); });
+
+  const materialNamesOf = (group) => {
+    const names = new Set();
+    group.traverse((object) => { if (object.isMesh) names.add(object.material?.name); });
+    return names;
+  };
+  const villageItem = field.items.get(demonVillage.id);
+  assert.ok(villageItem, 'demon village streamed in');
+  assert.ok(
+    materialNamesOf(villageItem.group).has('hexagons_medieval'),
+    'demon village batches carry the KayKit atlas material',
+  );
+
+  field.update(1, techCapital, { instant: true });
+  const cityItem = field.items.get(techCapital.id);
+  assert.ok(cityItem, 'tech capital streamed in');
+  const cityMaterials = materialNamesOf(cityItem.group);
+  assert.ok(
+    cityMaterials.has('citybits_texture') || cityMaterials.has('spacebits_texture'),
+    'tech capital wears KayKit city/space shells',
+  );
+});

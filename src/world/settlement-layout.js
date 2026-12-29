@@ -13,6 +13,7 @@ import { civilizationProfile, pickCivilizationRoof } from './civilizations.js';
 import { hashUnit } from './random.js';
 import { applyBuildingSize, sizeClassFor } from './building-sizes.js';
 import { settlementTierFor, TIER_TYPE_CYCLES } from './settlement-tiers.js';
+import { shellPartFor } from './building-models.js';
 
 const BUILDING_GAP = 0.05;
 /**
@@ -396,6 +397,11 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
   // cycle brick-for-brick; streamed plans draw types by tier.
   const typeCycle = options.preserveStructure ? TYPE_CYCLE : (TIER_TYPE_CYCLES[tier] || TYPE_CYCLE);
   const towerAllowed = typeCycle.includes('tower');
+  // GLB shell civilizations (KayKit houses/city blocks) have their
+  // doorway at the model's front-center pivot; center the generated
+  // door to meet it. The RNG roll is always consumed so placement
+  // streams stay identical for every other plan.
+  const doorOffsetFor = (type, roll) => (shellPartFor({ civilization: civId, type }) ? 0 : roll);
   const civProfile = options.preserveStructure ? null : civilizationProfile(civId);
   const civRoofProfile = civilizationProfile(civId);
   const heightSampler = options.heightSampler ?? ((x, z) => sampleHeight(x, z, worldSeed));
@@ -457,7 +463,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
         sizeClass,
         type,
         wallTone: Math.floor(random() * 3),
-        doorOffset: (random() - 0.5) * dimensions.width * 0.25,
+        doorOffset: doorOffsetFor(type, (random() - 0.5) * dimensions.width * 0.25),
         roofAccess: type !== 'dome' && random() > 0.78,
         frontageRoadId: null,
         frontagePlazaId: plaza.id,
@@ -512,7 +518,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
         const normalZ = point.dx;
         const baseSetback = road.width / 2 + minFrontage + random() * 0.45;
         const wallTone = Math.floor(random() * 3);
-        const doorOffset = (random() - 0.5) * dimensions.width * 0.32;
+        const doorOffset = doorOffsetFor(type, (random() - 0.5) * dimensions.width * 0.32);
         const roofAccess = type !== 'dome' && random() > 0.72;
         let accepted = null;
 
@@ -629,7 +635,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
       const directionZ = -normalZ * side;
       const baseSetback = road.width / 2 + minFrontage + random() * 0.45;
       const wallTone = Math.floor(random() * 3);
-      const doorOffset = (random() - 0.5) * dimensions.width * 0.32;
+      const doorOffset = doorOffsetFor(type, (random() - 0.5) * dimensions.width * 0.32);
       const roofAccess = type !== 'dome' && random() > 0.72;
       let accepted = null;
       for (let retry = 0; retry < 8 && !accepted; retry += 1) {

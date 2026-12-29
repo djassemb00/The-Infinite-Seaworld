@@ -51,7 +51,7 @@ test('local GLB building parts are finite and can be baked into a kit', async (c
     kit.dispose();
     disposeLibrary(library);
   });
-  assert.equal(library.parts.size, 200);
+  assert.equal(library.parts.size, 249); // 200 detail parts + 49 civilization shells
   assert.equal(kit.asset(group, 'door', { position: [1, 2, 3], scale: [0.8, 1.1, 1] }), true);
   assert.equal(kit.asset(group, 'drill-press', { position: [0, 0, 0], size: [0.56, 1.4, 0.92] }), true);
   assert.equal(kit.asset(group, 'spinning-wheel', { position: [0, 0, 0], size: [0.56, 1.11, 1.18] }), true);
@@ -127,6 +127,7 @@ test('settlement GLB details preserve the enterable doorway and collision', asyn
   });
   let assetMeshes = 0;
   let roofAssets = 0;
+  let shellMeshes = 0;
   let interiorAssetBatches = 0;
   field.group.traverse((object) => {
     if (!object.isMesh) return;
@@ -140,6 +141,7 @@ test('settlement GLB details preserve the enterable doorway and collision', asyn
     const positions = object.geometry.getAttribute('position');
     assert.ok(positions, `${object.name} needs baked positions`);
     for (const value of positions.array) assert.ok(Number.isFinite(value), `${object.name} has finite vertices`);
+    if (parts.some((part) => part.startsWith('shell-'))) shellMeshes += 1;
     if (!parts.includes('roof-tile')) return;
     roofAssets += 1;
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
@@ -148,7 +150,9 @@ test('settlement GLB details preserve the enterable doorway and collision', asyn
   });
   assert.ok(assetMeshes > 0, 'the settlement must contain baked GLB detail meshes');
   assert.ok(interiorAssetBatches > 0, 'interior GLB batches retain asset and building metadata');
-  assert.ok(roofAssets > 0, 'gable roofs must use the GLB tile kit');
+  // Demon spawn facades now wear KayKit shells; any roof that stays
+  // procedural (massing exclusions) must still use the GLB tile kit.
+  assert.ok(roofAssets > 0 || shellMeshes > 0, 'facades use GLB tile roofs or civilization shells');
   const building = field.blueprint.settlement.buildings.find((item) => item.variant === 'house');
   const door = getDoorSpec(building);
   const inside = localToWorld(building, door.x, door.z - 0.4);
