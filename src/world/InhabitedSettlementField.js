@@ -36,6 +36,8 @@ import {
 import {
   buildingCorners,
   buildingContains,
+  extendRoadPath,
+  findRoadJunctions,
   nearestPointOnPath,
   pathLength,
   pointAtDistance,
@@ -134,8 +136,8 @@ function cylinder(bucket, radii, height, segments, position, matrix, rotation = 
   addGeometry(bucket, geometry, matrix ? matrix.clone().multiply(localMatrix(position, rotation)) : localMatrix(position, rotation));
 }
 
-function createRoadGeometry(road, heightSampler, origin = { x: 0, y: 0, z: 0 }) {
-  const path = roadPath(road);
+function createRoadGeometry(road, heightSampler, origin = { x: 0, y: 0, z: 0 }, pathOverride = null) {
+  const path = pathOverride || roadPath(road);
   const length = pathLength(path);
   const segments = Math.max(4, Math.ceil(length / 1.5));
   const points = Array.from({ length: segments + 1 }, (_, index) => {
@@ -177,6 +179,57 @@ function createRoadGeometry(road, heightSampler, origin = { x: 0, y: 0, z: 0 }) 
     const c = a + 2;
     const d = a + 3;
     indices.push(a, c, b, b, c, d);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function createJunctionPadGeometry(pad, heightSampler, origin = { x: 0, y: 0, z: 0 }) {
+  const segments = 24;
+  const rings = 3;
+  const positions = [
+    pad.x - origin.x,
+    heightSampler(pad.x, pad.z) - origin.y + 0.26,
+    pad.z - origin.z,
+  ];
+  const uvs = [0, 0];
+  const indices = [];
+  for (let ring = 1; ring <= rings; ring += 1) {
+    const radius = pad.radius * (ring / rings);
+    for (let index = 0; index < segments; index += 1) {
+      const angle = (index / segments) * Math.PI * 2;
+      const worldX = pad.x + Math.cos(angle) * radius;
+      const worldZ = pad.z + Math.sin(angle) * radius;
+      positions.push(
+        worldX - origin.x,
+        heightSampler(worldX, worldZ) - origin.y + 0.26,
+        worldZ - origin.z,
+      );
+      uvs.push(
+        Math.cos(angle) * radius / 4,
+        Math.sin(angle) * radius / 4,
+      );
+    }
+  }
+  for (let index = 0; index < segments; index += 1) {
+    const next = (index + 1) % segments;
+    indices.push(0, 1 + next, 1 + index);
+  }
+  for (let ring = 1; ring < rings; ring += 1) {
+    const inner = 1 + (ring - 1) * segments;
+    const outer = 1 + ring * segments;
+    for (let index = 0; index < segments; index += 1) {
+      const next = (index + 1) % segments;
+      const a = inner + index;
+      const b = inner + next;
+      const c = outer + index;
+      const d = outer + next;
+      indices.push(a, b, c, b, d, c);
+    }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -585,7 +638,20 @@ function createSettlementGroup(blueprint, heightSampler, materials, buildingKit,
     addBuilding(named, building, heightSampler, city, origin, materials, buildingKit, buckets, interiorLights, embeddedLights);
     buildingVariants.add(building.variant || 'house');
   }
-  for (const road of blueprint.roads) addGeometry(named.road, createRoadGeometry(road, heightSampler, origin));
+  // Same junction treatment as the spawn field: overshoot ends
+  // bury under crossing surfaces, pads skin the meeting cores.
+  const junctions = findRoadJunctions(blueprint.roads, blueprint.plazas || []);
+  blueprint.roads.forEach((road, roadIndex) => {
+    const path = extendRoadPath(
+      roadPath(road),
+      junctions.endExtensions.get(`${roadIndex}:start`) || 0,
+      junctions.endExtensions.get(`${roadIndex}:end`) || 0,
+    );
+    addGeometry(named.road, createRoadGeometry(road, heightSampler, origin, path));
+  });
+  for (const pad of junctions.pads) {
+    addGeometry(pad.kind === 'plaza' ? named.plaza : named.road, createJunctionPadGeometry(pad, heightSampler, origin));
+  }
   for (const plaza of blueprint.plazas || []) addGeometry(named.plaza, createPlazaGeometry(plaza, heightSampler, origin));
 
   const group = new THREE.Group();

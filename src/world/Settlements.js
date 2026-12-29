@@ -4,6 +4,8 @@ import { createSpawnVerticalSlice } from './blueprints.js';
 import {
   buildingCorners,
   buildingContains,
+  extendRoadPath,
+  findRoadJunctions,
   nearestPointOnPath,
   pathLength,
   pointAtDistance,
@@ -94,10 +96,14 @@ export function sampleRoad(road, worldSeed, segments = 16) {
   });
 }
 
-function createRoadGeometry(road, worldSeed) {
-  const length = pathLength(roadPath(road));
+function createRoadGeometry(road, worldSeed, pathOverride = null) {
+  const path = pathOverride || roadPath(road);
+  const length = pathLength(path);
   const segments = Math.max(16, Math.ceil(length / 1.5));
-  const points = sampleRoad(road, worldSeed, segments);
+  const points = Array.from({ length: segments + 1 }, (_, index) => {
+    const point = pointAtDistance(path, length * (index / segments));
+    return { x: point.x, z: point.z };
+  });
   const positions = [];
   const uvs = [];
   const indices = [];
@@ -131,6 +137,49 @@ function createRoadGeometry(road, worldSeed) {
     const d = a + 3;
     indices.push(a, c, b, b, c, d);
   }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+function createJunctionPadGeometry(pad, worldSeed) {
+  const segments = 24;
+  const rings = 3;
+  const positions = [pad.x, sampleHeight(pad.x, pad.z, worldSeed) + 0.26, pad.z];
+  const uvs = [0, 0];
+  const indices = [];
+
+  for (let ring = 1; ring <= rings; ring += 1) {
+    const radius = pad.radius * (ring / rings);
+    for (let index = 0; index < segments; index += 1) {
+      const angle = (index / segments) * Math.PI * 2;
+      const x = pad.x + Math.cos(angle) * radius;
+      const z = pad.z + Math.sin(angle) * radius;
+      positions.push(x, sampleHeight(x, z, worldSeed) + 0.26, z);
+      uvs.push(Math.cos(angle) * radius / 4, Math.sin(angle) * radius / 4);
+    }
+  }
+  for (let index = 0; index < segments; index += 1) {
+    const next = (index + 1) % segments;
+    indices.push(0, 1 + next, 1 + index);
+  }
+  for (let ring = 1; ring < rings; ring += 1) {
+    const inner = 1 + (ring - 1) * segments;
+    const outer = 1 + ring * segments;
+    for (let index = 0; index < segments; index += 1) {
+      const next = (index + 1) % segments;
+      const a = inner + index;
+      const b = inner + next;
+      const c = outer + index;
+      const d = outer + next;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
@@ -697,8 +746,17 @@ export class SettlementField {
 
     for (const building of this.blueprint.settlement.buildings) this.buildBuilding(building, materials);
     mergeSettlementBuildingParts(this.group);
-    for (const road of this.blueprint.settlement.roads) {
-      const geometry = createRoadGeometry(road, this.worldSeed);
+    // Junction treatment: terminating ends overshoot into the
+    // crossing surface and a sampled pad skins the meeting core, so
+    // no wedge notches, seam cracks, or rim steps show at meetings.
+    const junctions = findRoadJunctions(this.blueprint.settlement.roads, this.blueprint.settlement.plazas || []);
+    for (const [roadIndex, road] of this.blueprint.settlement.roads.entries()) {
+      const path = extendRoadPath(
+        roadPath(road),
+        junctions.endExtensions.get(`${roadIndex}:start`) || 0,
+        junctions.endExtensions.get(`${roadIndex}:end`) || 0,
+      );
+      const geometry = createRoadGeometry(road, this.worldSeed, path);
       const roadMesh = new THREE.Mesh(geometry, road.kind === 'alley' ? materials.alleyRoad : materials.road);
       roadMesh.name = road.id;
       roadMesh.userData.road = true;
@@ -707,6 +765,16 @@ export class SettlementField {
       roadMesh.renderOrder = 1;
       this.group.add(roadMesh);
     }
+    junctions.pads.forEach((pad, padIndex) => {
+      const padMesh = new THREE.Mesh(
+        createJunctionPadGeometry(pad, this.worldSeed),
+        pad.kind === 'plaza' ? materials.plaza : materials.road,
+      );
+      padMesh.name = `junction-pad-${padIndex}`;
+      padMesh.userData.junctionPad = true;
+      padMesh.renderOrder = 3;
+      this.group.add(padMesh);
+    });
     this._buildVillagers(materials);
     this._buildSmoke();
     this._buildLampGlows();
