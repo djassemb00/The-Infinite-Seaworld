@@ -14,6 +14,16 @@ import { hashUnit } from './random.js';
 import { applyBuildingSize, sizeClassFor } from './building-sizes.js';
 
 const BUILDING_GAP = 0.05;
+/**
+ * Minimum distance from a facade to the edge of the road/plaza it
+ * fronts (before the small organic jitter above it). The lot in
+ * front of a door must hold the entrance steps (up to ~1.9m of
+ * treads for a 1.2m drop), the door path apron, and a breath of
+ * front yard; the old 0.18-0.4m planting left facades sitting on
+ * the asphalt with nowhere for a doorstep to stand. Scaled by
+ * buildingScale at use, so tiny-island houses keep tiny yards.
+ */
+export const MIN_FRONTAGE_SETBACK = 1.8;
 const PLAN_SCALE = 1.45;
 const TARGET_BUILDINGS = 54;
 const MAX_PER_SIDE = 20;
@@ -178,18 +188,95 @@ function finalizeBuildingRoof(building, style, civProfile = null) {
   return building;
 }
 
+function toBuildingLocal(building, x, z) {
+  const dx = x - building.position.x;
+  const dz = z - building.position.z;
+  const cosine = Math.cos(building.rotation || 0);
+  const sine = Math.sin(building.rotation || 0);
+  return { x: dx * cosine - dz * sine, z: dx * sine + dz * cosine };
+}
+
+function pointToLocalRectDistance(lx, lz, hw, hd) {
+  return Math.hypot(Math.max(0, Math.abs(lx) - hw), Math.max(0, Math.abs(lz) - hd));
+}
+
+function segmentCrossesLocalRect(ax, az, bx, bz, hw, hd) {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = bx - ax;
+  const dz = bz - az;
+  if (Math.abs(dx) < 1e-12) {
+    if (ax < -hw || ax > hw) return false;
+  } else {
+    let ta = (-hw - ax) / dx;
+    let tb = (hw - ax) / dx;
+    if (ta > tb) [ta, tb] = [tb, ta];
+    t0 = Math.max(t0, ta);
+    t1 = Math.min(t1, tb);
+    if (t0 > t1) return false;
+  }
+  if (Math.abs(dz) < 1e-12) {
+    if (az < -hd || az > hd) return false;
+  } else {
+    let ta = (-hd - az) / dz;
+    let tb = (hd - az) / dz;
+    if (ta > tb) [ta, tb] = [tb, ta];
+    t0 = Math.max(t0, ta);
+    t1 = Math.min(t1, tb);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+function pointSegmentDistance(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  let t = ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1e-9);
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+}
+
+/** Exact segment-to-footprint distance (0 when the lane clips the house). */
+function segmentBuildingDistance(building, a, b) {
+  const la = toBuildingLocal(building, a.x, a.z);
+  const lb = toBuildingLocal(building, b.x, b.z);
+  const hw = building.width / 2;
+  const hd = building.depth / 2;
+  if (segmentCrossesLocalRect(la.x, la.z, lb.x, lb.z, hw, hd)) return 0;
+  let d = Math.min(
+    pointToLocalRectDistance(la.x, la.z, hw, hd),
+    pointToLocalRectDistance(lb.x, lb.z, hw, hd),
+  );
+  for (const [cx, cz] of [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]]) {
+    d = Math.min(d, pointSegmentDistance(cx, cz, la.x, la.z, lb.x, lb.z));
+  }
+  return d;
+}
+
+// Segment-exact lane clearance: the old point-sampled test let
+// corners slip between path points on bends and graze the roadway.
 function intersectsRoad(building, roads, paths) {
+  const guard = Math.hypot(building.width, building.depth) / 2;
   return roads.some((road, index) => {
     const clearance = road.width / 2 + 0.18;
-    return paths[index].some((point) => distanceToBuilding(building, point.x, point.z) < clearance);
+    const path = paths[index];
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i];
+      const b = path[i + 1];
+      const midX = (a.x + b.x) / 2 - building.position.x;
+      const midZ = (a.z + b.z) / 2 - building.position.z;
+      const halfSeg = Math.hypot(b.x - a.x, b.z - a.z) / 2;
+      if (Math.hypot(midX, midZ) > clearance + guard + halfSeg) continue;
+      if (segmentBuildingDistance(building, a, b) < clearance) return true;
+    }
+    return false;
   });
 }
 
+// Rect-to-circle plaza clearance: a footprint corner must never dip
+// into the square, whichever plaza it was fitted to.
 function intersectsPlaza(building, plazas) {
-  const radius = Math.hypot(building.width, building.depth) / 2;
-  return plazas.some((plaza) => (
-    Math.hypot(building.position.x - plaza.x, building.position.z - plaza.z) < plaza.radius + radius + 0.2
-  ));
+  return plazas.some((plaza) => distanceToBuilding(building, plaza.x, plaza.z) < plaza.radius + 0.12);
 }
 
 function validLand(
@@ -250,6 +337,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
   const roadScale = Number.isFinite(options.roadScale) ? Math.max(0.2, options.roadScale) : 1;
   const plazaScale = Number.isFinite(options.plazaScale) ? Math.max(0.2, options.plazaScale) : planScale;
   const islandRadius = Number.isFinite(options.islandRadius) ? Math.max(1, options.islandRadius) : null;
+  const minFrontage = MIN_FRONTAGE_SETBACK * buildingScale;
   const city = options.settlementType === 'city';
   // Civilizations shape structure (tower bias, floors) and skin (roofs,
   // palette, ornaments). preserveStructure keeps brick-for-brick plans
@@ -277,7 +365,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
     // the ring fills around road entries instead of starving on the
     // fixed angular scan; the curated spawn plan keeps its scan.
     const streamedPlaza = Boolean(islandRadius);
-    const attempts = targetCount * (streamedPlaza ? 10 : 3);
+    const attempts = targetCount * (streamedPlaza ? 10 : 8);
     for (let attempt = 0; attempt < attempts && placed < targetCount && buildings.length < targetBuildings; attempt += 1) {
       let type = TYPE_CYCLE[(attempt + plazas.indexOf(plaza) * 4) % TYPE_CYCLE.length];
       const candidateKey = `${id}-plaza-${plazas.indexOf(plaza)}-attempt-${attempt}`;
@@ -292,7 +380,11 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
         ? (attempt * 2.399963 + random() * 0.35) % (Math.PI * 2)
         : (attempt / attempts) * Math.PI * 2 + random() * 0.1;
       const radialJitter = streamedPlaza ? (random() - 0.5) * 1.2 : 0;
-      const radial = plaza.radius + (0.22 + random() * 0.25) * buildingScale + dimensions.depth / 2 + radialJitter;
+      const plazaGap = Math.max(
+        minFrontage * 0.6,
+        minFrontage + random() * 0.25 * buildingScale + radialJitter,
+      );
+      const radial = plaza.radius + plazaGap + dimensions.depth / 2;
       const x = plaza.x + Math.cos(angle) * radial;
       const z = plaza.z + Math.sin(angle) * radial;
       const directionX = -Math.cos(angle);
@@ -321,6 +413,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
       const cornerHeights = buildingCorners(building).map((corner) => heightSampler(corner.x, corner.z));
       building.position.y = Math.max(heightSampler(x, z), ...cornerHeights);
       const valid = validLand(building, worldSeed, heightSampler, island)
+        && !intersectsPlaza(building, plazas)
         && !intersectsRoad(building, roads, paths)
         && !buildings.some((existing) => buildingFootprintsOverlap(existing, building, BUILDING_GAP / 2));
       if (valid) {
@@ -349,7 +442,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
       let cursor = (2.5 + random() * 1) * buildingScale;
       let attempts = 0;
 
-      while (sidePlaced < MAX_PER_SIDE && cursor < length - 1.5 * buildingScale && attempts < 24 && buildings.length < targetBuildings) {
+      while (sidePlaced < MAX_PER_SIDE && cursor < length - 1.5 * buildingScale && attempts < 90 && buildings.length < targetBuildings) {
         let type = TYPE_CYCLE[(buildings.length + roadIndex * 3 + sidePlaced) % TYPE_CYCLE.length];
         const candidateKey = `${id}-road-${roadIndex}-side-${side}-attempt-${attempts}`;
         if (civProfile && type === 'flat' && hashUnit(candidateKey, 'civ-tower-v1') < civProfile.towerBias) type = 'tower';
@@ -364,16 +457,21 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
         const point = pointAtDistance(path, centerDistance);
         const normalX = -point.dz;
         const normalZ = point.dx;
-        const baseSetback = road.width / 2 + 0.18 + random() * 0.22;
+        const baseSetback = road.width / 2 + minFrontage + random() * 0.45;
         const wallTone = Math.floor(random() * 3);
         const doorOffset = (random() - 0.5) * dimensions.width * 0.32;
         const roofAccess = type !== 'dome' && random() > 0.72;
         let accepted = null;
 
         // On a bend, a facade can meet a later part of the same lane. Try a
-        // small additional setback instead of rejecting the whole row.
-        for (let retry = 0; retry < 4 && !accepted; retry += 1) {
-          const offset = baseSetback + retry * 0.4 * buildingScale + dimensions.depth / 2;
+        // small additional setback instead of rejecting the whole row;
+        // the last retry relaxes toward the minimum frontage (still
+        // over a metre of yard) when the deep offsets land in the
+        // next row's back garden.
+        for (let retry = 0; retry < 8 && !accepted; retry += 1) {
+          const offset = (retry === 7
+            ? road.width / 2 + minFrontage * 0.55
+            : baseSetback + retry * 0.4 * buildingScale) + dimensions.depth / 2;
           const x = point.x + normalX * side * offset;
           const z = point.z + normalZ * side * offset;
           const directionX = -normalX * side;
@@ -400,7 +498,29 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
           finalizeBuildingRoof(building, style, civRoofProfile);
           const cornerHeights = buildingCorners(building).map((corner) => heightSampler(corner.x, corner.z));
           building.position.y = Math.max(heightSampler(x, z), ...cornerHeights);
+          const doorWorld = localToWorld(building, doorOffset, dimensions.depth / 2);
+          let nearestDist = Infinity;
+          let nearestPoint = path[0];
+          for (let i = 0; i < path.length - 1; i++) {
+            const a = path[i];
+            const b = path[i + 1];
+            const dx = b.x - a.x;
+            const dz = b.z - a.z;
+            let t = ((doorWorld.x - a.x) * dx + (doorWorld.z - a.z) * dz) / (dx * dx + dz * dz || 1e-9);
+            t = Math.max(0, Math.min(1, t));
+            const px = a.x + dx * t;
+            const pz = a.z + dz * t;
+            const dist = Math.hypot(doorWorld.x - px, doorWorld.z - pz);
+            if (dist < nearestDist) {
+              nearestDist = dist;
+              nearestPoint = { x: px, z: pz };
+            }
+          }
+          const toRoadLen = Math.hypot(nearestPoint.x - doorWorld.x, nearestPoint.z - doorWorld.z) || 1;
+          const facingDot = ((nearestPoint.x - doorWorld.x) * directionX
+            + (nearestPoint.z - doorWorld.z) * directionZ) / toRoadLen;
           const valid = validLand(building, worldSeed, heightSampler, island)
+            && facingDot >= 0.75
             && !intersectsPlaza(building, plazas)
             && !intersectsRoad(building, roads, paths)
             && !buildings.some((existing) => buildingFootprintsOverlap(existing, building, BUILDING_GAP / 2));
@@ -418,6 +538,104 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
         }
         attempts += 1;
       }
+    }
+  }
+
+  // Fill pass: the fitted rows above stop at bend conflicts, attempt
+  // caps, and the deeper setbacks, which can leave a plan short of
+  // its target (the curated spawn roster, a streamed settlement's
+  // descriptor count). Scatter infill candidates along the lanes
+  // under exactly the same validation until the target is met or
+  // the attempt budget runs out. Deterministic: runs only when the
+  // main fitting underfilled, drawing from the same stream.
+  {
+    let fillAttempts = 0;
+    const maxFillAttempts = Math.max(160, (targetBuildings - buildings.length) * 14);
+    while (buildings.length < targetBuildings && fillAttempts < maxFillAttempts) {
+      fillAttempts += 1;
+      const roadIndex = Math.min(roads.length - 1, Math.floor(random() * roads.length));
+      const road = roads[roadIndex];
+      const path = paths[roadIndex];
+      const length = pathLength(path);
+      if (length < 6 * buildingScale) continue;
+      const side = random() < 0.5 ? -1 : 1;
+      const along = 2 * buildingScale + random() * Math.max(0.5, length - 4 * buildingScale);
+      let type = TYPE_CYCLE[Math.floor(random() * TYPE_CYCLE.length)];
+      const candidateKey = `${id}-fill-${fillAttempts}`;
+      if (civProfile && type === 'flat' && hashUnit(candidateKey, 'civ-tower-v1') < civProfile.towerBias) type = 'tower';
+      const sizeClass = sizeClassFor(candidateKey, type);
+      const dimensions = applyBuildingSize(
+        dimensionsForType(type, random, style, buildingScale, city, civProfile),
+        sizeClass,
+        type,
+      );
+      const point = pointAtDistance(path, along);
+      const normalX = -point.dz;
+      const normalZ = point.dx;
+      const directionX = -normalX * side;
+      const directionZ = -normalZ * side;
+      const baseSetback = road.width / 2 + minFrontage + random() * 0.45;
+      const wallTone = Math.floor(random() * 3);
+      const doorOffset = (random() - 0.5) * dimensions.width * 0.32;
+      const roofAccess = type !== 'dome' && random() > 0.72;
+      let accepted = null;
+      for (let retry = 0; retry < 8 && !accepted; retry += 1) {
+        const offset = (retry === 7
+          ? road.width / 2 + minFrontage * 0.55
+          : baseSetback + retry * 0.4 * buildingScale) + dimensions.depth / 2;
+        const x = point.x + normalX * side * offset;
+        const z = point.z + normalZ * side * offset;
+        const building = {
+          id: `${id}-building-${buildings.length + 1}`,
+          position: { x, y: heightSampler(x, z), z },
+          width: dimensions.width,
+          depth: dimensions.depth,
+          height: dimensions.floors * (type === 'tower' ? 3.4 : 3.2),
+          roofHeight: dimensions.roofHeight,
+          domeRadius: dimensions.domeRadius || 0,
+          rotation: Math.atan2(directionX, directionZ),
+          style,
+          civilization: civId,
+          floors: dimensions.floors,
+          sizeClass,
+          type,
+          wallTone,
+          doorOffset,
+          roofAccess,
+          frontageRoadId: road.id,
+        };
+        finalizeBuildingRoof(building, style, civRoofProfile);
+        const cornerHeights = buildingCorners(building).map((corner) => heightSampler(corner.x, corner.z));
+        building.position.y = Math.max(heightSampler(x, z), ...cornerHeights);
+        const doorWorld = localToWorld(building, doorOffset, dimensions.depth / 2);
+        let nearestDist = Infinity;
+        let nearestPoint = path[0];
+        for (let i = 0; i < path.length - 1; i++) {
+          const a = path[i];
+          const b = path[i + 1];
+          const dx = b.x - a.x;
+          const dz = b.z - a.z;
+          let t = ((doorWorld.x - a.x) * dx + (doorWorld.z - a.z) * dz) / (dx * dx + dz * dz || 1e-9);
+          t = Math.max(0, Math.min(1, t));
+          const px = a.x + dx * t;
+          const pz = a.z + dz * t;
+          const dist = Math.hypot(doorWorld.x - px, doorWorld.z - pz);
+          if (dist < nearestDist) {
+            nearestDist = dist;
+            nearestPoint = { x: px, z: pz };
+          }
+        }
+        const toRoadLen = Math.hypot(nearestPoint.x - doorWorld.x, nearestPoint.z - doorWorld.z) || 1;
+        const facingDot = ((nearestPoint.x - doorWorld.x) * directionX
+          + (nearestPoint.z - doorWorld.z) * directionZ) / toRoadLen;
+        const valid = validLand(building, worldSeed, heightSampler, island)
+          && facingDot >= 0.75
+          && !intersectsPlaza(building, plazas)
+          && !intersectsRoad(building, roads, paths)
+          && !buildings.some((existing) => buildingFootprintsOverlap(existing, building, BUILDING_GAP / 2));
+        if (valid) accepted = building;
+      }
+      if (accepted) buildings.push(accepted);
     }
   }
 

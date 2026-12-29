@@ -105,11 +105,62 @@ export function buildingVariantFor(building, { style = 'island', settlementType 
   return 'house';
 }
 
+/**
+ * The authored village is a showcase: its signature roles must exist
+ * by design, not by hash luck over placement-order ids (a plan
+ * change reshuffles ids and the observatory/factory rolls vanish).
+ * preserveStructure plans (the spawn village) convert the largest
+ * plain houses into any missing showcase role, respecting the same
+ * type/size eligibility the rolls use, before clearances, massing,
+ * and interiors are derived from the final variants.
+ */
+const SHOWCASE_ROLES = Object.freeze([
+  'shop', 'workshop', 'villa', 'bathhouse', 'boathouse', 'watchtower',
+  'tavern', 'granary', 'inn', 'factory', 'observatory', 'castle',
+]);
+
+function showcaseEligible(building, role) {
+  const large = isLargeBuilding(building);
+  switch (role) {
+    case 'observatory':
+      return building.type === 'dome' || (large && building.type === 'tower');
+    case 'factory':
+      return large && building.type !== 'tower';
+    case 'watchtower':
+      return building.type === 'tower';
+    case 'bathhouse':
+      return building.type === 'dome' || building.type === 'courtyard';
+    case 'castle':
+      return large && building.type === 'tower';
+    default:
+      return true;
+  }
+}
+
+function ensureShowcaseRoles(buildings) {
+  const counts = new Map();
+  for (const building of buildings) {
+    counts.set(building.variant, (counts.get(building.variant) || 0) + 1);
+  }
+  const byFootprint = (a, b) => (b.width * b.depth) - (a.width * a.depth)
+    || String(a.id).localeCompare(String(b.id));
+  for (const role of SHOWCASE_ROLES) {
+    if (counts.get(role)) continue;
+    const donors = buildings.filter((building) => building.variant === 'house').sort(byFootprint);
+    const pick = donors.find((building) => showcaseEligible(building, role)) || donors[0];
+    if (!pick) continue;
+    pick.variant = role;
+    counts.set('house', (counts.get('house') || 0) - 1);
+    counts.set(role, 1);
+  }
+}
+
 /** Add deterministic visual roles after placement, so frontage RNG is unchanged. */
 export function assignBuildingVariants(buildings, options = {}) {
   for (const building of buildings) {
     building.variant = buildingVariantFor(building, options);
   }
+  if (options.preserveStructure) ensureShowcaseRoles(buildings);
   assignLotClearances(buildings);
   assignBuildingMassing(buildings, options);
   assignGtaInteriors(buildings, options.origin);

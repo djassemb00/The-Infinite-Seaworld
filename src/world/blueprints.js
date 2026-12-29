@@ -190,7 +190,10 @@ export function createSpawnVerticalSlice(worldSeed) {
     { x: 0, z: 0 },
     'island',
     'medieval',
-    { civilization: spawnCivilization, preserveStructure: true },
+    // The curated roster is an explicit target now: the fitted rows
+    // stop where the deeper frontages conflict, and the layout fill
+    // pass guarantees the count without shrinking the yards.
+    { civilization: spawnCivilization, preserveStructure: true, targetBuildings: 49 },
   );
   const dungeon = createDungeonBlueprint(worldSeed, 'spawn-dungeon');
   return { version: BLUEPRINT_VERSION, settlement, dungeon };
