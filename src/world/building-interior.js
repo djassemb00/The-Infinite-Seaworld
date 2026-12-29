@@ -3450,7 +3450,6 @@ export function getLotSpec(building) {
   // Door path: from the threshold out past the plot edge toward the road.
   const doorX = building.type === 'courtyard' ? 0 : (building.doorOffset || 0);
   const pathWidth = 0.85;
-  const pathLength = Math.min(front + 0.5, 2.8) + 0.55;
   const massing = building.massing || null;
   let pathZ0 = depth / 2;
   if (massing?.kind === 'bay-front') {
@@ -3461,6 +3460,14 @@ export function getLotSpec(building) {
     if (Math.abs(doorX - bayX) < (bayW + pathWidth) / 2 + 0.1) {
       pathZ0 = depth / 2 + (massing.extension || 0.85);
     }
+  }
+
+  // Reach the street it serves: the layout measured the door-to-edge
+  // distance (frontageGap); end the path a touch past the edge so the
+  // apron merges with the road/plaza ribbon instead of dying on grass.
+  let pathLength = Math.min(front + 0.5, 2.8) + 0.55;
+  if (Number.isFinite(building.frontageGap)) {
+    pathLength = Math.max(0.55, building.frontageGap + 0.3 - (pathZ0 - depth / 2));
   }
 
   // A side annex uses one strip itself, so planting skips that side.

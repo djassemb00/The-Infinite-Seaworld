@@ -2,6 +2,7 @@ import {
   buildingCorners,
   buildingFootprintsOverlap,
   distanceToBuilding,
+  localToWorld,
   pathLength,
   pointAtDistance,
   roadPath,
@@ -272,7 +273,11 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
 
   const addPlazaHouses = (plaza, targetCount) => {
     let placed = 0;
-    const attempts = targetCount * 3;
+    // Streamed islands scatter plaza candidates at the golden angle so
+    // the ring fills around road entries instead of starving on the
+    // fixed angular scan; the curated spawn plan keeps its scan.
+    const streamedPlaza = Boolean(islandRadius);
+    const attempts = targetCount * (streamedPlaza ? 10 : 3);
     for (let attempt = 0; attempt < attempts && placed < targetCount && buildings.length < targetBuildings; attempt += 1) {
       let type = TYPE_CYCLE[(attempt + plazas.indexOf(plaza) * 4) % TYPE_CYCLE.length];
       const candidateKey = `${id}-plaza-${plazas.indexOf(plaza)}-attempt-${attempt}`;
@@ -283,8 +288,11 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
         sizeClass,
         type,
       );
-      const angle = (attempt / attempts) * Math.PI * 2 + random() * 0.1;
-      const radial = plaza.radius + (0.22 + random() * 0.25) * buildingScale + dimensions.depth / 2;
+      const angle = streamedPlaza
+        ? (attempt * 2.399963 + random() * 0.35) % (Math.PI * 2)
+        : (attempt / attempts) * Math.PI * 2 + random() * 0.1;
+      const radialJitter = streamedPlaza ? (random() - 0.5) * 1.2 : 0;
+      const radial = plaza.radius + (0.22 + random() * 0.25) * buildingScale + dimensions.depth / 2 + radialJitter;
       const x = plaza.x + Math.cos(angle) * radial;
       const z = plaza.z + Math.sin(angle) * radial;
       const directionX = -Math.cos(angle);
@@ -411,6 +419,40 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
         attempts += 1;
       }
     }
+  }
+
+  // Door-path reach: distance from each door to the edge of the
+  // frontage it serves (its road's edge or its plaza's rim), so the
+  // lot path ends exactly at the street instead of stubbing short
+  // on the grass or stabbing across the road.
+  for (const building of buildings) {
+    const doorWorld = localToWorld(
+      building,
+      building.type === 'courtyard' ? 0 : (building.doorOffset || 0),
+      building.depth / 2,
+    );
+    let gap = null;
+    if (building.frontageRoadId) {
+      const roadIndex = roads.findIndex((road) => road.id === building.frontageRoadId);
+      if (roadIndex >= 0) {
+        let best = Infinity;
+        const path = paths[roadIndex];
+        for (let i = 0; i < path.length - 1; i += 1) {
+          const a = path[i];
+          const c = path[i + 1];
+          const dx = c.x - a.x;
+          const dz = c.z - a.z;
+          let t = ((doorWorld.x - a.x) * dx + (doorWorld.z - a.z) * dz) / (dx * dx + dz * dz || 1e-9);
+          t = Math.max(0, Math.min(1, t));
+          best = Math.min(best, Math.hypot(doorWorld.x - (a.x + dx * t), doorWorld.z - (a.z + dz * t)));
+        }
+        gap = best - roads[roadIndex].width / 2;
+      }
+    } else if (building.frontagePlazaId) {
+      const plaza = plazas.find((candidate) => candidate.id === building.frontagePlazaId);
+      if (plaza) gap = Math.hypot(doorWorld.x - plaza.x, doorWorld.z - plaza.z) - plaza.radius;
+    }
+    building.frontageGap = gap == null ? null : Math.max(0, gap);
   }
 
   assignBuildingVariants(buildings, {
