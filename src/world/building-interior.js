@@ -52,9 +52,29 @@ export function getDoorStepSpec(building, groundLocalY) {
   if (!building || !Number.isFinite(groundLocalY) || groundLocalY >= -0.08) return null;
   const door = getDoorSpec(building);
   const drop = -groundLocalY;
-  const count = Math.min(8, Math.max(1, Math.ceil((drop - 0.08) / 0.26)));
+  let count = Math.min(8, Math.max(1, Math.ceil((drop - 0.08) / 0.26)));
   const width = Math.min(Math.max(door.width + 0.5, 1.1), Math.max(0.6, building.width - 0.3));
-  const frontZ = building.depth / 2 + 0.11;
+  let frontZ = building.depth / 2 + 0.11;
+  // Entrance steps belong to the lot, never to the street: the toe
+  // must stop a margin inside the road edge / plaza rim the door
+  // serves (frontageGap, measured door-to-edge in the layout).
+  // Unmeasured buildings keep the legacy reach. When no full tread
+  // fits past the facade offset, one threshold stone sits flush
+  // with the front wall, as deep as the lot allows; when the facade
+  // is effectively at the street edge, the plinth alone grounds the
+  // door and no step is projected at all.
+  let treadD = 0.38;
+  if (Number.isFinite(building.frontageGap)) {
+    const toeRoom = building.frontageGap - 0.25;
+    if (toeRoom < 0.05) return null;
+    const fit = Math.floor((toeRoom - 0.11) / 0.38);
+    if (fit >= 1 && fit < count) count = fit;
+    else if (fit < 1) {
+      count = 1;
+      treadD = toeRoom;
+      frontZ = building.depth / 2;
+    }
+  }
   const bottomY = groundLocalY - 0.3;
   const steps = [];
   for (let i = 0; i < count; i += 1) {
@@ -63,14 +83,14 @@ export function getDoorStepSpec(building, groundLocalY) {
     steps.push({
       w: width,
       h,
-      d: 0.38,
+      d: treadD,
       x: door.x,
       y: topY - h / 2,
-      z: frontZ + 0.19 + i * 0.38,
+      z: frontZ + treadD / 2 + i * treadD,
       topY,
     });
   }
-  return { steps, run: 0.38 * count, groundLocalY };
+  return { steps, run: treadD * count, groundLocalY };
 }
 
 export function getDoorSpec(building) {

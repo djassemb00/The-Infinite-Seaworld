@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { getDoorStepSpec } from '../src/world/building-interior.js';
+import { getDoorSpec, getDoorStepSpec } from '../src/world/building-interior.js';
 import { BuildingPartKit } from '../src/world/building-kit.js';
 import { SettlementField } from '../src/world/Settlements.js';
+import { sampleHeight } from '../src/world/terrain.js';
+import { roadPath, localToWorld } from '../src/world/building-geometry.js';
 
 const building = (overrides = {}) => ({
   id: 'steps-test', type: 'flat', variant: 'house', width: 6, depth: 5,
@@ -47,7 +49,7 @@ test('kit builds entrance steps only when the ground falls away', (context) => {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff });
   context.after(() => mat.dispose());
 
-  const spec = { ...field.blueprint.settlement.buildings[0] };
+  const spec = { ...field.blueprint.settlement.buildings[0], frontageGap: 9 };
   const stepNames = (sampler) => {
     const group = new THREE.Group();
     kit.addDetails(group, spec, {
@@ -73,5 +75,75 @@ test('spawn village downhill doors all receive entrance steps', (context) => {
   const field = new SettlementField(new THREE.Scene(), 'SEA-2026');
   context.after(() => field.dispose());
   const stepBuilds = field.buildingKit.stats.parts['door-steps'] || 0;
-  assert.ok(stepBuilds > 20, `live field built entrance steps (${stepBuilds} parts)`);
+  assert.ok(stepBuilds > 0, `live field built entrance steps (${stepBuilds} parts)`);
+});
+
+function segmentDistance(px, pz, a, b) {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  let t = ((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1e-9);
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (a.x + dx * t), pz - (a.z + dz * t));
+}
+
+// Regression for "door steps corrupt the road": treads used to march
+// up to 3m past the facade regardless of the street, stone slabs
+// sitting in the roadway. The toe must now stop inside the edge of
+// the road/plaza the door serves (frontageGap clamp in the spec).
+test('spawn entrance steps never cross the road edge or plaza rim', (context) => {
+  const field = new SettlementField(new THREE.Scene(), 'SEA-2026');
+  context.after(() => field.dispose());
+  const blueprint = field.blueprint.settlement;
+  const paths = blueprint.roads.map((road) => ({ path: roadPath(road), half: road.width / 2 }));
+  let stepped = 0;
+  for (const building of blueprint.buildings) {
+    if (building.variant === 'lighthouse' || building.type === 'courtyard') continue;
+    const doorX = getDoorSpec(building).x;
+    const foot = localToWorld(building, doorX, building.depth / 2 + 2.5);
+    const spec = getDoorStepSpec(building, sampleHeight(foot.x, foot.z, 'SEA-2026') - building.position.y);
+    if (!spec) continue;
+    stepped++;
+    const w = spec.steps[0].w;
+    const lastStep = spec.steps[spec.steps.length - 1];
+    const toeZ = lastStep.z + lastStep.d / 2;
+    const toeFromFacade = toeZ - building.depth / 2;
+    assert.ok(toeFromFacade <= (building.frontageGap ?? Infinity) - 0.25 + 0.02,
+      `${building.id} toe ${toeFromFacade.toFixed(2)}m past facade vs frontage ${building.frontageGap}`);
+    for (const lx of [doorX - w / 2, doorX, doorX + w / 2]) {
+      const point = localToWorld(building, lx, toeZ);
+      for (const { path, half } of paths) {
+        for (let i = 0; i < path.length - 1; i++) {
+          const gap = segmentDistance(point.x, point.z, path[i], path[i + 1]) - half;
+          assert.ok(gap >= -0.001, `${building.id} step toe ${gap.toFixed(2)}m into a road`);
+        }
+      }
+      for (const plaza of blueprint.plazas) {
+        const gap = Math.hypot(point.x - plaza.x, point.z - plaza.z) - plaza.radius;
+        assert.ok(gap >= -0.001, `${building.id} step toe ${gap.toFixed(2)}m into a plaza`);
+      }
+    }
+  }
+  assert.ok(stepped > 0, 'spawn village still gets entrance steps where the lot allows');
+});
+
+test('door steps clamp to the lot frontage: treads, lip, or nothing', () => {
+  const toeFromFacade = (spec, b) => {
+    const last = spec.steps[spec.steps.length - 1];
+    return last.z + last.d / 2 - b.depth / 2;
+  };
+  // Room for four treads before the street edge margin.
+  const roomy = building({ frontageGap: 2.0 });
+  const clamped = getDoorStepSpec(roomy, -1.2);
+  assert.equal(clamped.steps.length, 4, 'five wanted treads clamp to the four that fit');
+  assert.ok(toeFromFacade(clamped, roomy) <= 2.0 - 0.25 + 1e-9, 'toe stops inside the edge margin');
+  // A sliver of frontage: one threshold stone flush with the wall.
+  const tight = building({ frontageGap: 0.45 });
+  const lip = getDoorStepSpec(tight, -1.2);
+  assert.equal(lip.steps.length, 1, 'tight frontage keeps a single threshold stone');
+  assert.ok(Math.abs(lip.steps[0].z - lip.steps[0].d / 2 - tight.depth / 2) < 1e-9, 'lip sits flush with the facade');
+  assert.ok(Math.abs(lip.steps[0].topY - -0.02) < 1e-9, 'lip top at the threshold');
+  assert.ok(toeFromFacade(lip, tight) <= 0.45 - 0.25 + 1e-9, 'lip toe inside the edge margin');
+  // Facade effectively at the street edge: project nothing.
+  assert.equal(getDoorStepSpec(building({ frontageGap: 0.24 }), -1.2), null);
+  assert.equal(getDoorStepSpec(building({ frontageGap: 0 }), -1.2), null);
 });
