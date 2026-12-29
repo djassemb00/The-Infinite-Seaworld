@@ -560,7 +560,7 @@ export class SettlementField {
     );
 
     const wallMaterial = palette.wall;
-    // Civilization GLB shell (realistic church/tech massing) replaces the procedural
+    // Civilization GLB shell replaces the procedural
     // walls/roof/details when the asset library carries the model; the
     // interior and collision specs are unchanged and entrance steps
     // still dress the threshold. Missing parts fall back to procedural.

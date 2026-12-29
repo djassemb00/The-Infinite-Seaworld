@@ -9517,6 +9517,1215 @@
         "page": "https://github.com/BabylonJS/Assets/tree/master/meshes/RomanesqueChurch",
         "license": "CC0-1.0"
       }
+    },
+    {
+      "id": "shell-demon-courtyard",
+      "file": "shell-demon-courtyard.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.6,
+        "height": 10.76,
+        "depth": 9.7,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.8,
+          0,
+          -4.3
+        ],
+        "max": [
+          5.8,
+          10.76,
+          5.4
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon courtyard shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-dome",
+      "file": "shell-demon-dome.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.2,
+        "height": 11.7,
+        "depth": 10.7,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.9,
+          0,
+          -4.3
+        ],
+        "max": [
+          5.3,
+          11.7,
+          6.4
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon dome shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-flat",
+      "file": "shell-demon-flat.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 9.6,
+        "height": 10.76,
+        "depth": 8.9,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.8,
+          0,
+          -4.3
+        ],
+        "max": [
+          4.8,
+          10.76,
+          4.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon flat shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-hall",
+      "file": "shell-demon-hall.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 14.6,
+        "height": 9.8,
+        "depth": 10.9,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -7.3,
+          0,
+          -5.3
+        ],
+        "max": [
+          7.3,
+          9.8,
+          5.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon hall shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-manor",
+      "file": "shell-demon-manor.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 16.3,
+        "height": 15.62,
+        "depth": 12.8692,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -8.15,
+          0,
+          -5.8
+        ],
+        "max": [
+          8.15,
+          15.62,
+          7.0692
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon manor shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-spire",
+      "file": "shell-demon-spire.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.3994,
+        "height": 17.8,
+        "depth": 10.3994,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.1997,
+          0,
+          -5.1997
+        ],
+        "max": [
+          5.1997,
+          17.8,
+          5.1997
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon spire shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-terrace",
+      "file": "shell-demon-terrace.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.26,
+        "height": 9.15,
+        "depth": 8.48,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.63,
+          0,
+          -4.13
+        ],
+        "max": [
+          5.63,
+          9.15,
+          4.35
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon terrace shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-tower",
+      "file": "shell-demon-tower.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 9.6924,
+        "height": 20.575,
+        "depth": 9.6924,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.8462,
+          0,
+          -4.8462
+        ],
+        "max": [
+          4.8462,
+          20.575,
+          4.8462
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon tower shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-courtyard",
+      "file": "shell-magic-courtyard.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.6,
+        "height": 11.6008,
+        "depth": 9.7,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.8,
+          0,
+          -4.3
+        ],
+        "max": [
+          5.8,
+          11.6008,
+          5.4
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic courtyard shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-dome",
+      "file": "shell-magic-dome.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.68,
+        "height": 14.771,
+        "depth": 10.6066,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.68,
+          0,
+          -4.68
+        ],
+        "max": [
+          6,
+          14.771,
+          5.9266
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic dome shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-flat",
+      "file": "shell-magic-flat.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 9.6,
+        "height": 11.6008,
+        "depth": 8.9,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.8,
+          0,
+          -4.3
+        ],
+        "max": [
+          4.8,
+          11.6008,
+          4.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic flat shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-hall",
+      "file": "shell-magic-hall.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 14.6,
+        "height": 9.8,
+        "depth": 10.9,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -7.3,
+          0,
+          -5.3
+        ],
+        "max": [
+          7.3,
+          9.8,
+          5.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic hall shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-manor",
+      "file": "shell-magic-manor.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 16.3,
+        "height": 16.0736,
+        "depth": 12.8692,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -8.15,
+          0,
+          -5.8
+        ],
+        "max": [
+          8.15,
+          16.0736,
+          7.0692
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic manor shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-spire",
+      "file": "shell-magic-spire.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 7.36,
+        "height": 16.233,
+        "depth": 7.78,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -3.68,
+          0,
+          -3.68
+        ],
+        "max": [
+          3.68,
+          16.233,
+          4.1
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic spire shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-terrace",
+      "file": "shell-magic-terrace.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.26,
+        "height": 10.184,
+        "depth": 8.48,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.63,
+          0,
+          -4.13
+        ],
+        "max": [
+          5.63,
+          10.184,
+          4.35
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic terrace shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-tower",
+      "file": "shell-magic-tower.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 9.8924,
+        "height": 18.0881,
+        "depth": 9.8924,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.9462,
+          0,
+          -4.9462
+        ],
+        "max": [
+          4.9462,
+          18.0881,
+          4.9462
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic tower shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-courtyard",
+      "file": "shell-sacred-courtyard.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.76,
+        "height": 10.4152,
+        "depth": 9.86,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.88,
+          0,
+          -4.38
+        ],
+        "max": [
+          5.88,
+          10.4152,
+          5.48
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred courtyard shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-flat",
+      "file": "shell-sacred-flat.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 9.76,
+        "height": 10.4152,
+        "depth": 8.98,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.88,
+          0,
+          -4.38
+        ],
+        "max": [
+          4.88,
+          10.4152,
+          4.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred flat shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-hall",
+      "file": "shell-sacred-hall.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 14.76,
+        "height": 8.4,
+        "depth": 10.98,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -7.38,
+          0,
+          -5.38
+        ],
+        "max": [
+          7.38,
+          8.4,
+          5.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred hall shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-manor",
+      "file": "shell-sacred-manor.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 16.3,
+        "height": 14.0312,
+        "depth": 12.9492,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -8.15,
+          0,
+          -5.88
+        ],
+        "max": [
+          8.15,
+          14.0312,
+          7.0692
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred manor shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-spire",
+      "file": "shell-sacred-spire.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.3994,
+        "height": 16.9,
+        "depth": 10.3994,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.1997,
+          0,
+          -5.1997
+        ],
+        "max": [
+          5.1997,
+          16.9,
+          5.1997
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred spire shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-terrace",
+      "file": "shell-sacred-terrace.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.26,
+        "height": 9.984,
+        "depth": 8.48,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.63,
+          0,
+          -4.13
+        ],
+        "max": [
+          5.63,
+          9.984,
+          4.35
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred terrace shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-tower",
+      "file": "shell-sacred-tower.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 9.8924,
+        "height": 17.6881,
+        "depth": 9.8924,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.9462,
+          0,
+          -4.9462
+        ],
+        "max": [
+          4.9462,
+          17.6881,
+          4.9462
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred tower shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-courtyard",
+      "file": "shell-xianxia-courtyard.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 12.7236,
+        "height": 12.296,
+        "depth": 10.8236,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -6.3618,
+          0,
+          -4.8618
+        ],
+        "max": [
+          6.3618,
+          12.296,
+          5.9618
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia courtyard shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-dome",
+      "file": "shell-xianxia-dome.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 12.7236,
+        "height": 12.818,
+        "depth": 10.8118,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -6.3618,
+          0,
+          -5.3618
+        ],
+        "max": [
+          6.3618,
+          12.818,
+          5.45
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia dome shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-flat",
+      "file": "shell-xianxia-flat.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.7236,
+        "height": 12.296,
+        "depth": 9.7236,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.3618,
+          0,
+          -4.8618
+        ],
+        "max": [
+          5.3618,
+          12.296,
+          4.8618
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia flat shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-hall",
+      "file": "shell-xianxia-hall.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 15.7236,
+        "height": 10.74,
+        "depth": 11.8118,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -7.8618,
+          0,
+          -5.8618
+        ],
+        "max": [
+          7.8618,
+          10.74,
+          5.95
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia hall shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-manor",
+      "file": "shell-xianxia-manor.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 14.8436,
+        "height": 17.062,
+        "depth": 12.8118,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -7.4218,
+          0,
+          -6.3618
+        ],
+        "max": [
+          7.4218,
+          17.062,
+          6.45
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia manor shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-spire",
+      "file": "shell-xianxia-spire.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 8.7236,
+        "height": 14.3298,
+        "depth": 8.7236,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.3618,
+          0,
+          -4.3618
+        ],
+        "max": [
+          4.3618,
+          14.3298,
+          4.3618
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia spire shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-terrace",
+      "file": "shell-xianxia-terrace.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 12.2236,
+        "height": 12.035,
+        "depth": 9.2236,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -6.1118,
+          0,
+          -4.6118
+        ],
+        "max": [
+          6.1118,
+          12.035,
+          4.6118
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia terrace shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-tower",
+      "file": "shell-xianxia-tower.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 8.2236,
+        "height": 17.913,
+        "depth": 8.2236,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.1118,
+          0,
+          -4.1118
+        ],
+        "max": [
+          4.1118,
+          17.913,
+          4.1118
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia tower shell: procedurally assembled photo-textured building (walls with real window/door openings, glass panes, eaves, chimneys) using the game's CC0 building textures (plaster/stone/masonry/wood/roof colour+normal)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
     }
   ]
 }

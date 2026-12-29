@@ -2970,3 +2970,19 @@ Converted by `tools/build-bulk-assets.mjs` from the curated selection in `tools/
 - Asset: https://polyhaven.com/a/modular_urban_apartments_facade
 - License: CC0 1.0 (see licenses/polyhaven-modular-urban-facade-cc0.txt)
 - Normalization: kit pieces (3m bays) reassembled into complete four-sided buildings — window/door facade pieces with corner piers, base/cornice/crown band rows (with kit corner pieces), parapet roof and interior floor slabs; glass units registered in the window holes (door leaves omitted, doorways open); welded, simplified (ratio 0.35), pruned; 1k PBR maps downscaled to 512px JPEG. Bounds (metres, centred, base y=0): building-a 10.148x7.7x10.148, building-d 13.148x10.9x10.148, building-e 7.148x14.1x7.148, building-f 13.148x10.9x13.148, building-h 10.148x17.3x7.148, garage 9.888x3.95x9.888, cargodepot 12.888x7.15x9.888.
+
+### shell-{sacred,demon,magic,xianxia}-* — generated photo-textured shells
+
+- License: CC0 1.0. Geometry is generated in-repo (no external model);
+  the embedded colour/normal maps are the CC0 building textures credited
+  in `public/textures/buildings/CREDITS.md` (plaster, stone, masonry,
+  wood and roof sets, AmbientCG/Poly Haven), re-encoded as JPEG.
+- Normalization: assembled from wall-with-openings boxes (segmented
+  columns, sills/lintels, frames, recessed glass panes, door openings),
+  gable/hip/cone/spire/onion/pagoda roofs, finials, chimneys, steps,
+  turrets and balconies per civilization style; world-space UVs at
+  2 m (walls) / 1.25 m (roofs); centred at the footprint origin with
+  base y=0 and a centred door pivot [0,0,0]. 31 shells: sacred
+  flat/courtyard/hall/tower/spire/terrace/manor, and all eight types
+  for demon, magic and xianxia (sacred dome remains the Romanesque
+  Church above).

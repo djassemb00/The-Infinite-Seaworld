@@ -1,7 +1,7 @@
 /**
  * Civilization building shells: real GLB models that replace the
  * procedural massing where a high-detail, freely licensed model
- * exists. Two realistic shell sets ship today:
+ * exists. Three shell sets ship today:
  *
  * - sacred dome slots use the photographic BabylonJS Romanesque
  *   Church (CC0 — stereoscopic geometry, Met public-domain stained
@@ -10,15 +10,13 @@
  *   modular_urban_apartments_facade kit (CC0): facade bays of
  *   window/door pieces with cornices, crown bands and parapet
  *   roofs, reassembled into complete four-sided buildings.
- *
- * demon, magic and xianxia intentionally have no shells. The KayKit
- * low-poly packs that briefly dressed them were removed: their
- * flat-shaded massing read far below the photo-textured procedural
- * architecture, and no high-detail CC0/CC-BY east-Asian or gothic
- * building set exists on GitHub (searched KayKit/Kenney/Quaternius/
- * BabylonJS mirrors and code search). Those civilizations keep the
- * generated facades — with the sacred dome church as the one
- * authored set-piece — until suitable realistic sets appear.
+ * - every other slot (sacred non-dome, all demon/magic/xianxia)
+ *   uses shells generated in-repo from the game's CC0 building
+ *   textures: segmented walls with real window/door openings,
+ *   recessed glass, eaves and chimneys, pagoda/onion/spire crowns
+ *   per civilization. They replaced the low-poly KayKit packs
+ *   (removed for reading far below the photo-textured facades)
+ *   and complete coverage that no external CC0/CC-BY set offered.
  *
  * Selection is by structural type first (the tier cycles already gate
  * which types a settlement may raise), with authored-variant overrides
@@ -45,10 +43,23 @@ const TECH_VARIANT_MODELS = Object.freeze({
   castle: 'building-h',
 });
 
+const STRUCTURAL_TYPE_IDS = Object.freeze([
+  'flat', 'courtyard', 'hall', 'tower', 'dome', 'terrace', 'spire', 'manor',
+]);
+// Generated shells are named after their slot: shell-<civ>-<type>.glb.
+const GENERATED_TYPE_MODELS = Object.freeze(
+  Object.fromEntries(STRUCTURAL_TYPE_IDS.map((type) => [type, type])),
+);
+
 const CIVILIZATION_SHELLS = Object.freeze({
-  sacred: Object.freeze({ types: Object.freeze({ dome: 'romanesque-church' }), variants: Object.freeze({}) }),
+  sacred: Object.freeze({
+    types: Object.freeze({ ...GENERATED_TYPE_MODELS, dome: 'romanesque-church' }),
+    variants: Object.freeze({}),
+  }),
+  demon: Object.freeze({ types: GENERATED_TYPE_MODELS, variants: Object.freeze({}) }),
+  magic: Object.freeze({ types: GENERATED_TYPE_MODELS, variants: Object.freeze({}) }),
+  xianxia: Object.freeze({ types: GENERATED_TYPE_MODELS, variants: Object.freeze({}) }),
   tech: Object.freeze({ types: TECH_TYPES, variants: TECH_VARIANT_MODELS }),
-  // demon/magic/xianxia: no shell entry — procedural architecture.
 });
 
 /** Variants whose silhouette is the architecture itself (embedded interiors). */

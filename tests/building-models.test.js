@@ -23,20 +23,21 @@ const MODELS_DIR = fileURLToPath(new URL('../public/models/buildings/', import.m
 const manifest = JSON.parse(readFileSync(`${MODELS_DIR}manifest.json`, 'utf8'));
 const STRUCTURAL_TYPES = ['flat', 'courtyard', 'hall', 'tower', 'dome', 'terrace', 'spire', 'manor'];
 
-test('sacred dome and tech carry realistic GLB shells; demon/magic/xianxia stay procedural', () => {
-  assert.ok(civilizationHasShells('sacred'), 'sacred has the church shell');
-  assert.ok(civilizationHasShells('tech'), 'tech has the Poly Haven assemblies');
-  for (const civ of ['demon', 'magic', 'xianxia']) {
-    assert.ok(!civilizationHasShells(civ), `${civ} documented without shells`);
-    for (const type of STRUCTURAL_TYPES) {
-      assert.equal(shellPartFor({ civilization: civ, type }), null, `${civ} ${type} stays procedural`);
-    }
-    assert.deepEqual(shellPartsFor({ civilization: civ, type: 'flat', variant: 'shop' }), []);
+test('every civilization carries GLB shells on all structural types', () => {
+  for (const civ of ['sacred', 'tech', 'demon', 'magic', 'xianxia']) {
+    assert.ok(civilizationHasShells(civ), `${civ} has a shell set`);
   }
-  // Sacred wears the church on dome slots only; every other type is procedural.
+  // Sacred wears the photographic church on dome slots; its other
+  // types and every demon/magic/xianxia slot use the generated
+  // photo-textured shells (shell-<civ>-<type>).
   assert.equal(shellPartFor({ civilization: 'sacred', type: 'dome' }), 'shell-sacred-romanesque-church');
-  for (const type of STRUCTURAL_TYPES) {
-    if (type !== 'dome') assert.equal(shellPartFor({ civilization: 'sacred', type }), null, `sacred ${type} procedural`);
+  for (const civ of ['sacred', 'demon', 'magic', 'xianxia']) {
+    for (const type of STRUCTURAL_TYPES) {
+      const expected = civ === 'sacred' && type === 'dome'
+        ? 'shell-sacred-romanesque-church'
+        : `shell-${civ}-${type}`;
+      assert.equal(shellPartFor({ civilization: civ, type }), expected, `${civ} ${type} slot filled`);
+    }
   }
   for (const type of STRUCTURAL_TYPES) {
     assert.ok(shellPartFor({ civilization: 'tech', type }), `tech ${type} slot filled`);
@@ -48,7 +49,11 @@ test('sacred dome and tech carry realistic GLB shells; demon/magic/xianxia stay 
 test('variant overrides lead the fallback chain; embedded architectures stay procedural', () => {
   assert.deepEqual(
     shellPartsFor({ civilization: 'demon', type: 'flat', variant: 'shop' }),
-    [],
+    ['shell-demon-flat'],
+  );
+  assert.deepEqual(
+    shellPartsFor({ civilization: 'xianxia', type: 'spire', variant: 'shop' }),
+    ['shell-xianxia-spire'],
   );
   assert.deepEqual(
     shellPartsFor({ civilization: 'tech', type: 'flat', variant: 'workshop' }),
@@ -60,7 +65,8 @@ test('variant overrides lead the fallback chain; embedded architectures stay pro
   // Enterable annex/bay/penthouse massing cannot hide under a footprint shell.
   assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'rear-annex' } }), []);
   assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'penthouse' } }), []);
-  assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'turret' } }), []);
+  // Decorative turret massing, by contrast, may hide under a shell.
+  assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'turret' } }), ['shell-sacred-flat']);
   assert.ok(shellPartsFor({ civilization: 'sacred', type: 'dome', massing: { kind: 'turret' } }).length > 0);
 });
 
@@ -75,14 +81,14 @@ test('every registry shell exists in the manifest as a CC0 GLB on disk', () => {
       }
     }
   }
-  // Every tech type slot (and the sacred dome) must resolve.
-  for (const type of STRUCTURAL_TYPES) {
-    const id = shellPartFor({ civilization: 'tech', type });
-    assert.ok(byId.has(id), `${id} in manifest`);
-    referenced.add(id);
+  // Every civilization type slot must resolve in the manifest.
+  for (const civ of ['sacred', 'tech', 'demon', 'magic', 'xianxia']) {
+    for (const type of STRUCTURAL_TYPES) {
+      const id = shellPartFor({ civilization: civ, type });
+      assert.ok(byId.has(id), `${id} in manifest`);
+      referenced.add(id);
+    }
   }
-  assert.ok(byId.has(shellPartFor({ civilization: 'sacred', type: 'dome' })), 'sacred dome church in manifest');
-  referenced.add(shellPartFor({ civilization: 'sacred', type: 'dome' }));
   for (const id of referenced) {
     const part = byId.get(id);
     assert.equal(part.kind, 'shell', `${id} kind`);
@@ -110,12 +116,11 @@ test('shell-dressing layouts center every door on the model pivot', () => {
       assert.equal(building.doorOffset, 0, `tech ${building.id} door centered for its shell`);
     }
   }
-  {
-    const layout = makeLayout('shell-door-sacred', { civilization: 'sacred', settlementType: 'city', settlementTier: 'large-city' });
-    const domes = layout.buildings.filter((b) => b.type === 'dome');
-    assert.ok(domes.length > 0, 'sacred layout has dome types for the church shell');
-    for (const building of domes) {
-      assert.equal(building.doorOffset, 0, `sacred ${building.id} door centered for its shell`);
+  for (const civ of ['sacred', 'demon', 'magic', 'xianxia']) {
+    const layout = makeLayout(`shell-door-${civ}`, { civilization: civ, settlementType: 'city', settlementTier: 'large-city' });
+    assert.ok(layout.buildings.length > 0, `${civ} layout has buildings`);
+    for (const building of layout.buildings) {
+      assert.equal(building.doorOffset, 0, `${civ} ${building.id} door centered for its shell`);
     }
   }
   const plain = makeLayout('shell-door-plain', {});
@@ -179,6 +184,7 @@ test('spawn village renders real GLB shells when the library carries them', asyn
   const wanted = [
     'shell-tech-building-a', 'shell-tech-building-d', 'shell-tech-building-e',
     'shell-tech-building-f', 'shell-tech-building-h', 'shell-sacred-romanesque-church',
+    'shell-demon-flat', 'shell-xianxia-spire',
   ];
   const subManifest = {
     ...manifest,
@@ -199,14 +205,32 @@ test('spawn village renders real GLB shells when the library carries them', asyn
     massing: null, massingKind: null,
     position: { x: srcB.position.x + 40, y: srcB.position.y, z: srcB.position.z + 40 },
   };
+  const countShellMeshes = () => {
+    let count = 0;
+    scene.traverse((object) => { if (object.name?.includes('-shell-')) count += 1; });
+    return count;
+  };
   field.buildBuilding(tech, field.getBuildingMaterials(tech));
-  let shellMeshes = 0;
+  let shellMeshes = countShellMeshes();
   let foundations = 0;
   scene.traverse((object) => {
-    if (object.name?.includes('-shell-')) shellMeshes += 1;
     if (object.name?.endsWith('-foundation')) foundations += 1;
   });
   assert.ok(shellMeshes > 0, 'forced tech building wears its GLB shell');
+  // The generated shells go through the same production path.
+  const demon = {
+    ...tech, id: 'shell-test-demon', civilization: 'demon', type: 'flat', variant: 'house',
+    position: { x: srcB.position.x - 40, y: srcB.position.y, z: srcB.position.z - 40 },
+  };
+  field.buildBuilding(demon, field.getBuildingMaterials(demon));
+  assert.ok(countShellMeshes() > shellMeshes, 'forced demon building wears its generated GLB shell');
+  const xianxia = {
+    ...tech, id: 'shell-test-xianxia', civilization: 'xianxia', type: 'spire', variant: 'tower',
+    position: { x: srcB.position.x - 40, y: srcB.position.y, z: srcB.position.z + 40 },
+  };
+  const beforeXianxia = countShellMeshes();
+  field.buildBuilding(xianxia, field.getBuildingMaterials(xianxia));
+  assert.ok(countShellMeshes() > beforeXianxia, 'forced xianxia spire wears its pagoda shell');
   assert.ok(foundations >= field.blueprint.settlement.buildings.length, 'foundations intact under shells');
 
   // Without the library the same building renders procedurally (fallback).
