@@ -490,8 +490,14 @@ export class SettlementField {
 
     const cornerHeights = buildingCorners(building).map((point) => sampleHeight(point.x, point.z, this.worldSeed));
     // The blueprint base is at the highest corner; extend the foundation
-    // down to the lowest one so the whole footprint is supported.
-    const lowestCorner = Math.min(...cornerHeights);
+    // down to the lowest ground it meets — footprint corners plus the
+    // ground just outside them, where downhill edges can dip lower.
+    const expandedHeights = buildingCorners(building).map((point) => sampleHeight(
+      building.position.x + (point.x - building.position.x) * 1.18,
+      building.position.z + (point.z - building.position.z) * 1.18,
+      this.worldSeed,
+    ));
+    const lowestCorner = Math.min(...cornerHeights, ...expandedHeights);
     const foundationBottom = Math.min(-0.25, lowestCorner - building.position.y - 0.25);
     const foundationTop = 0.25;
     const foundationHeight = foundationTop - foundationBottom;

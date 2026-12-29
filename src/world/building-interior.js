@@ -39,6 +39,40 @@ export function worldToBuildingLocal(building, x, z) {
   };
 }
 
+/**
+ * Entrance steps for a downhill door. Buildings sit at their highest
+ * corner height, so on a slope the front door's threshold can float
+ * above the ground/road; these stone treads bridge from the threshold
+ * down to `groundLocalY` (terrain height relative to the building
+ * base, sampled in front of the door). Returns null when the ground
+ * is essentially level with the threshold. Visual only: steps live
+ * outside the footprint and never affect collision or interiors.
+ */
+export function getDoorStepSpec(building, groundLocalY) {
+  if (!building || !Number.isFinite(groundLocalY) || groundLocalY >= -0.08) return null;
+  const door = getDoorSpec(building);
+  const drop = -groundLocalY;
+  const count = Math.min(8, Math.max(1, Math.ceil((drop - 0.08) / 0.26)));
+  const width = Math.min(Math.max(door.width + 0.5, 1.1), Math.max(0.6, building.width - 0.3));
+  const frontZ = building.depth / 2 + 0.11;
+  const bottomY = groundLocalY - 0.3;
+  const steps = [];
+  for (let i = 0; i < count; i += 1) {
+    const topY = -0.02 - 0.26 * i;
+    const h = Math.max(0.3, topY - bottomY);
+    steps.push({
+      w: width,
+      h,
+      d: 0.38,
+      x: door.x,
+      y: topY - h / 2,
+      z: frontZ + 0.19 + i * 0.38,
+      topY,
+    });
+  }
+  return { steps, run: 0.38 * count, groundLocalY };
+}
+
 export function getDoorSpec(building) {
   const lighthouse = building.variant === 'lighthouse';
   const radius = lighthouse ? Math.min(building.width, building.depth) * 0.42 : 0;

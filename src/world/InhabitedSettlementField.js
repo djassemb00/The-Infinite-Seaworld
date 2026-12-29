@@ -265,7 +265,13 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
     building.position.z - origin.z,
   ], new THREE.Euler(0, building.rotation || 0, 0));
   const corners = buildingCorners(building);
-  const lowest = Math.min(...corners.map((point) => heightSampler(point.x, point.z)));
+  const lowest = Math.min(
+    ...corners.map((point) => heightSampler(point.x, point.z)),
+    ...corners.map((point) => heightSampler(
+      building.position.x + (point.x - building.position.x) * 1.18,
+      building.position.z + (point.z - building.position.z) * 1.18,
+    )),
+  );
   const foundationBottom = Math.min(-0.25, lowest - building.position.y - 0.25);
   const foundationTop = 0.25;
   const foundationHeight = Math.max(0.35, foundationTop - foundationBottom);

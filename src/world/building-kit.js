@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { hash32, hashUnit } from './random.js';
 import { addBuildingVariantDetails } from './building-variants.js';
-import { addExteriorDoorDress, courtyardDimensions, getAnnexSpec, getAnnexWallRects, getBalconySpec, getBaySpec, getChimneySpec, getDoorSpec, getPenthouseSpec, getWindowSpecs, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
+import { addExteriorDoorDress, courtyardDimensions, getAnnexSpec, getAnnexWallRects, getBalconySpec, getBaySpec, getChimneySpec, getDoorSpec, getDoorStepSpec, getPenthouseSpec, getWindowSpecs, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
+import { localToWorld } from './building-geometry.js';
 
 export const BUILDING_KIT_VERSION = 16;
 
@@ -784,6 +785,26 @@ export class BuildingPartKit {
           : H + 0.4 + radius * 0.85;
         this.sphere(group, trim, 0.15, [0, finialY + 0.12, 0], `${id}-civ-finial`, 'base', 'civ-ornament', [1, 1, 1]);
         this.cylinder(group, trim, [0.02, 0.09], 0.5, 8, [0, finialY + 0.42, 0], `${id}-civ-finial-tip`, 'base', 'civ-ornament');
+      }
+    }
+
+    // Entrance steps: on a downhill frontage the threshold (building
+    // base = highest corner) floats above the road; stone treads
+    // bridge from the door down to the sampled ground at their foot.
+    if (materials.lotHeightSampler && building.position && building.variant !== 'lighthouse') {
+      const doorSpec = getDoorSpec(building);
+      const footWorld = localToWorld(building, doorSpec.x, building.depth / 2 + 2.5);
+      const groundWorldY = materials.lotHeightSampler(footWorld.x, footWorld.z);
+      if (Number.isFinite(groundWorldY)) {
+        const stepSpec = getDoorStepSpec(building, groundWorldY - building.position.y);
+        if (stepSpec) {
+          const stepMat = materials.foundation || trim;
+          for (let i = 0; i < stepSpec.steps.length; i += 1) {
+            const step = stepSpec.steps[i];
+            this.box(group, stepMat, [step.w, step.h, step.d], [step.x, step.y, step.z],
+              `${id}-door-step-${i}`, 'base', 'door-steps');
+          }
+        }
       }
     }
 
