@@ -23,25 +23,32 @@ const MODELS_DIR = fileURLToPath(new URL('../public/models/buildings/', import.m
 const manifest = JSON.parse(readFileSync(`${MODELS_DIR}manifest.json`, 'utf8'));
 const STRUCTURAL_TYPES = ['flat', 'courtyard', 'hall', 'tower', 'dome', 'terrace', 'spire', 'manor'];
 
-test('four civilizations carry GLB shell sets; xianxia keeps its procedural pagoda architecture', () => {
-  for (const civ of ['demon', 'sacred', 'magic', 'tech']) {
-    assert.ok(civilizationHasShells(civ), `${civ} has shells`);
+test('sacred dome and tech carry realistic GLB shells; demon/magic/xianxia stay procedural', () => {
+  assert.ok(civilizationHasShells('sacred'), 'sacred has the church shell');
+  assert.ok(civilizationHasShells('tech'), 'tech has the Poly Haven assemblies');
+  for (const civ of ['demon', 'magic', 'xianxia']) {
+    assert.ok(!civilizationHasShells(civ), `${civ} documented without shells`);
     for (const type of STRUCTURAL_TYPES) {
-      assert.ok(shellPartFor({ civilization: civ, type }), `${civ} ${type} slot filled`);
+      assert.equal(shellPartFor({ civilization: civ, type }), null, `${civ} ${type} stays procedural`);
     }
+    assert.deepEqual(shellPartsFor({ civilization: civ, type: 'flat', variant: 'shop' }), []);
   }
-  assert.ok(!civilizationHasShells('xianxia'), 'xianxia documented without shells');
-  assert.deepEqual(shellPartsFor({ civilization: 'xianxia', type: 'flat' }), []);
-  assert.deepEqual(shellPartsFor({ civilization: null, type: 'flat' }), []);
-  assert.equal(shellPartFor({ civilization: 'demon', type: 'dome' }), 'shell-demon-blacksmith');
+  // Sacred wears the church on dome slots only; every other type is procedural.
   assert.equal(shellPartFor({ civilization: 'sacred', type: 'dome' }), 'shell-sacred-romanesque-church');
+  for (const type of STRUCTURAL_TYPES) {
+    if (type !== 'dome') assert.equal(shellPartFor({ civilization: 'sacred', type }), null, `sacred ${type} procedural`);
+  }
+  for (const type of STRUCTURAL_TYPES) {
+    assert.ok(shellPartFor({ civilization: 'tech', type }), `tech ${type} slot filled`);
+  }
   assert.equal(shellPartFor({ civilization: 'tech', type: 'dome' }), 'shell-tech-building-a');
+  assert.equal(shellPartFor({ civilization: null, type: 'flat' }), null);
 });
 
 test('variant overrides lead the fallback chain; embedded architectures stay procedural', () => {
   assert.deepEqual(
     shellPartsFor({ civilization: 'demon', type: 'flat', variant: 'shop' }),
-    ['shell-demon-market', 'shell-demon-home_a'],
+    [],
   );
   assert.deepEqual(
     shellPartsFor({ civilization: 'tech', type: 'flat', variant: 'workshop' }),
@@ -53,7 +60,8 @@ test('variant overrides lead the fallback chain; embedded architectures stay pro
   // Enterable annex/bay/penthouse massing cannot hide under a footprint shell.
   assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'rear-annex' } }), []);
   assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'penthouse' } }), []);
-  assert.ok(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'turret' } }).length > 0);
+  assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'turret' } }), []);
+  assert.ok(shellPartsFor({ civilization: 'sacred', type: 'dome', massing: { kind: 'turret' } }).length > 0);
 });
 
 test('every registry shell exists in the manifest as a CC0 GLB on disk', () => {
@@ -67,14 +75,14 @@ test('every registry shell exists in the manifest as a CC0 GLB on disk', () => {
       }
     }
   }
-  // Every type slot across the shell civilizations must resolve.
-  for (const civ of ['demon', 'sacred', 'magic', 'tech']) {
-    for (const type of STRUCTURAL_TYPES) {
-      const id = shellPartFor({ civilization: civ, type });
-      assert.ok(byId.has(id), `${id} in manifest`);
-      referenced.add(id);
-    }
+  // Every tech type slot (and the sacred dome) must resolve.
+  for (const type of STRUCTURAL_TYPES) {
+    const id = shellPartFor({ civilization: 'tech', type });
+    assert.ok(byId.has(id), `${id} in manifest`);
+    referenced.add(id);
   }
+  assert.ok(byId.has(shellPartFor({ civilization: 'sacred', type: 'dome' })), 'sacred dome church in manifest');
+  referenced.add(shellPartFor({ civilization: 'sacred', type: 'dome' }));
   for (const id of referenced) {
     const part = byId.get(id);
     assert.equal(part.kind, 'shell', `${id} kind`);
@@ -94,12 +102,20 @@ test('shell-dressing layouts center every door on the model pivot', () => {
     seededRandom(hash32('SEA-2026', id)),
     { targetBuildings: 36, heightSampler: () => 5, ...options },
   );
-  for (const civ of ['demon', 'sacred', 'magic', 'tech']) {
-    const layout = makeLayout(`shell-door-${civ}`, { civilization: civ, settlementType: 'city', settlementTier: 'large-city' });
+  {
+    const layout = makeLayout('shell-door-tech', { civilization: 'tech', settlementType: 'city', settlementTier: 'large-city' });
     const flats = layout.buildings.filter((b) => b.type === 'flat' || b.type === 'tower' || b.type === 'terrace');
-    assert.ok(flats.length > 0, `${civ} layout has plain types`);
+    assert.ok(flats.length > 0, 'tech layout has plain types');
     for (const building of flats) {
-      assert.equal(building.doorOffset, 0, `${civ} ${building.id} door centered for its shell`);
+      assert.equal(building.doorOffset, 0, `tech ${building.id} door centered for its shell`);
+    }
+  }
+  {
+    const layout = makeLayout('shell-door-sacred', { civilization: 'sacred', settlementType: 'city', settlementTier: 'large-city' });
+    const domes = layout.buildings.filter((b) => b.type === 'dome');
+    assert.ok(domes.length > 0, 'sacred layout has dome types for the church shell');
+    for (const building of domes) {
+      assert.equal(building.doorOffset, 0, `sacred ${building.id} door centered for its shell`);
     }
   }
   const plain = makeLayout('shell-door-plain', {});
@@ -152,7 +168,7 @@ function fakeCanvas() {
   return { width: 0, height: 0, getContext: () => ctx, toDataURL: () => 'data:,' };
 }
 
-test('spawn village renders real KayKit shells when the library carries them', async (context) => {
+test('spawn village renders real GLB shells when the library carries them', async (context) => {
   const uninstall = installNodeGLTFImageShim();
   context.after(uninstall);
   globalThis.document.createElement = (tag) => {
@@ -161,9 +177,8 @@ test('spawn village renders real KayKit shells when the library carries them', a
   };
 
   const wanted = [
-    'shell-demon-home_a', 'shell-demon-home_b', 'shell-demon-tavern',
-    'shell-demon-tower_a', 'shell-demon-tower_b', 'shell-demon-barracks',
-    'shell-demon-castle', 'shell-demon-blacksmith',
+    'shell-tech-building-a', 'shell-tech-building-d', 'shell-tech-building-e',
+    'shell-tech-building-f', 'shell-tech-building-h', 'shell-sacred-romanesque-church',
   ];
   const subManifest = {
     ...manifest,
@@ -176,19 +191,30 @@ test('spawn village renders real KayKit shells when the library carries them', a
   const scene = new THREE.Scene();
   const field = new SettlementField(scene, 'SEA-2026', {}, { assetLibrary: library });
   context.after(() => { field.dispose(); library.dispose(); });
+  // Force a tech building through the production builder so placement is
+  // deterministic regardless of the slice's district mix.
+  const srcB = field.blueprint.settlement.buildings[0];
+  const tech = {
+    ...srcB, id: 'shell-test-tech', civilization: 'tech', type: 'flat', variant: 'house',
+    massing: null, massingKind: null,
+    position: { x: srcB.position.x + 40, y: srcB.position.y, z: srcB.position.z + 40 },
+  };
+  field.buildBuilding(tech, field.getBuildingMaterials(tech));
   let shellMeshes = 0;
   let foundations = 0;
   scene.traverse((object) => {
     if (object.name?.includes('-shell-')) shellMeshes += 1;
     if (object.name?.endsWith('-foundation')) foundations += 1;
   });
-  assert.ok(shellMeshes > 0, 'spawn facades wear GLB shells');
-  assert.equal(foundations, field.blueprint.settlement.buildings.length, 'foundations intact under shells');
+  assert.ok(shellMeshes > 0, 'forced tech building wears its GLB shell');
+  assert.ok(foundations >= field.blueprint.settlement.buildings.length, 'foundations intact under shells');
 
-  // Without the library the same village renders procedurally (fallback).
+  // Without the library the same building renders procedurally (fallback).
   const plainScene = new THREE.Scene();
   const plainField = new SettlementField(plainScene, 'SEA-2026', {}, {});
   context.after(() => plainField.dispose());
+  const plainTech = { ...tech, id: 'shell-test-plain' };
+  plainField.buildBuilding(plainTech, plainField.getBuildingMaterials(plainTech));
   let plainShells = 0;
   plainScene.traverse((object) => { if (object.name?.includes('-shell-')) plainShells += 1; });
   assert.equal(plainShells, 0, 'no shells without the asset library');
@@ -203,9 +229,6 @@ test('streamed settlements wear civilization shells merged into their batches', 
   };
 
   const wanted = [
-    'shell-demon-home_a', 'shell-demon-home_b', 'shell-demon-tavern',
-    'shell-demon-tower_a', 'shell-demon-tower_b', 'shell-demon-barracks',
-    'shell-demon-castle', 'shell-demon-blacksmith',
     'shell-tech-building-a', 'shell-tech-building-d', 'shell-tech-building-e',
     'shell-tech-building-f', 'shell-tech-building-h',
   ];
@@ -245,10 +268,9 @@ test('streamed settlements wear civilization shells merged into their batches', 
   };
   const villageItem = field.items.get(demonVillage.id);
   assert.ok(villageItem, 'demon village streamed in');
-  assert.ok(
-    materialNamesOf(villageItem.group).has('hexagons_medieval'),
-    'demon village batches carry the KayKit atlas material',
-  );
+  let villageMeshes = 0;
+  villageItem.group.traverse((object) => { if (object.isMesh) villageMeshes += 1; });
+  assert.ok(villageMeshes > 0, 'demon village batches carry procedural meshes');
 
   field.update(1, techCapital, { instant: true });
   const cityItem = field.items.get(techCapital.id);

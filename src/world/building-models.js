@@ -1,48 +1,31 @@
 /**
  * Civilization building shells: real GLB models that replace the
- * procedural massing. Sources are the CC0 KayKit packs (see each
- * manifest part's `source` field and public/models/buildings/licenses/):
- * Medieval Hexagon Pack faction sets for demon (red), sacred (blue)
- * and magic (green), City Builder Bits plus Space Base Bits for tech.
- * The sacred dome slot instead uses the photographic BabylonJS
- * Romanesque Church (CC0, exterior-closed with added masonry), and
- * the tech slots use buildings assembled from the Poly Haven
- * modular_urban_apartments_facade kit (CC0; see manifest sources):
- * the two high-detail realistic shell sets. Remaining slots are
- * KayKit.
+ * procedural massing where a high-detail, freely licensed model
+ * exists. Two realistic shell sets ship today:
  *
- * The xianxia civilization intentionally has no shells: no freely
- * licensed east-Asian building pack exists on GitHub (searched
- * KayKit/Kenney/Quaternius/BabylonJS mirrors and code search), and its
- * procedural sweep/pagoda-roof architecture already reads correctly.
- * It keeps the generated facades until a suitable CC0/CC-BY set appears.
+ * - sacred dome slots use the photographic BabylonJS Romanesque
+ *   Church (CC0 — stereoscopic geometry, Met public-domain stained
+ *   glass, Poly Haven PBR; exterior-closed with added masonry).
+ * - tech slots use buildings assembled from the Poly Haven
+ *   modular_urban_apartments_facade kit (CC0): facade bays of
+ *   window/door pieces with cornices, crown bands and parapet
+ *   roofs, reassembled into complete four-sided buildings.
+ *
+ * demon, magic and xianxia intentionally have no shells. The KayKit
+ * low-poly packs that briefly dressed them were removed: their
+ * flat-shaded massing read far below the photo-textured procedural
+ * architecture, and no high-detail CC0/CC-BY east-Asian or gothic
+ * building set exists on GitHub (searched KayKit/Kenney/Quaternius/
+ * BabylonJS mirrors and code search). Those civilizations keep the
+ * generated facades — with the sacred dome church as the one
+ * authored set-piece — until suitable realistic sets appear.
  *
  * Selection is by structural type first (the tier cycles already gate
  * which types a settlement may raise), with authored-variant overrides
- * for the obvious civic roles (shop → market hall, workshop → forge…).
+ * for the obvious civic roles (workshop → garage, factory → depot…).
  * The returned list is a fallback chain: variant override first, then
  * the type slot, so lazy parts degrade gracefully to the type shell.
  */
-
-const HEXAGON_TYPES = Object.freeze({
-  flat: 'home_a',
-  courtyard: 'home_b',
-  hall: 'tavern',
-  tower: 'tower_a',
-  spire: 'tower_b',
-  terrace: 'barracks',
-  manor: 'castle',
-});
-
-const HEXAGON_VARIANT_MODELS = Object.freeze({
-  shop: 'market',
-  workshop: 'blacksmith',
-  bathhouse: 'watermill',
-  boathouse: 'watermill',
-  granary: 'lumbermill',
-  factory: 'mine',
-  castle: 'castle',
-});
 
 const TECH_TYPES = Object.freeze({
   flat: 'building-a',
@@ -63,11 +46,9 @@ const TECH_VARIANT_MODELS = Object.freeze({
 });
 
 const CIVILIZATION_SHELLS = Object.freeze({
-  demon: Object.freeze({ types: Object.freeze({ ...HEXAGON_TYPES, dome: 'blacksmith' }), variants: HEXAGON_VARIANT_MODELS }),
-  sacred: Object.freeze({ types: Object.freeze({ ...HEXAGON_TYPES, dome: 'romanesque-church' }), variants: HEXAGON_VARIANT_MODELS }),
-  magic: Object.freeze({ types: Object.freeze({ ...HEXAGON_TYPES, dome: 'church' }), variants: HEXAGON_VARIANT_MODELS }),
+  sacred: Object.freeze({ types: Object.freeze({ dome: 'romanesque-church' }), variants: Object.freeze({}) }),
   tech: Object.freeze({ types: TECH_TYPES, variants: TECH_VARIANT_MODELS }),
-  // xianxia: no shell entry — procedural pagoda/sweep architecture.
+  // demon/magic/xianxia: no shell entry — procedural architecture.
 });
 
 /** Variants whose silhouette is the architecture itself (embedded interiors). */

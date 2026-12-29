@@ -51,7 +51,7 @@ test('local GLB building parts are finite and can be baked into a kit', async (c
     kit.dispose();
     disposeLibrary(library);
   });
-  assert.equal(library.parts.size, 246); // 200 detail parts + 46 civilization shells (38 KayKit + 1 realistic church + 7 Poly Haven tech assemblies)
+  assert.equal(library.parts.size, 208); // 200 detail parts + 8 civilization shells (1 realistic church + 7 Poly Haven tech assemblies)
   assert.equal(kit.asset(group, 'door', { position: [1, 2, 3], scale: [0.8, 1.1, 1] }), true);
   assert.equal(kit.asset(group, 'drill-press', { position: [0, 0, 0], size: [0.56, 1.4, 0.92] }), true);
   assert.equal(kit.asset(group, 'spinning-wheel', { position: [0, 0, 0], size: [0.56, 1.11, 1.18] }), true);
@@ -150,8 +150,8 @@ test('settlement GLB details preserve the enterable doorway and collision', asyn
   });
   assert.ok(assetMeshes > 0, 'the settlement must contain baked GLB detail meshes');
   assert.ok(interiorAssetBatches > 0, 'interior GLB batches retain asset and building metadata');
-  // Demon spawn facades now wear KayKit shells; any roof that stays
-  // procedural (massing exclusions) must still use the GLB tile kit.
+  // Procedural roofs must still use the GLB tile kit; shell
+  // civilizations (sacred dome, tech) add GLB shell meshes on top.
   assert.ok(roofAssets > 0 || shellMeshes > 0, 'facades use GLB tile roofs or civilization shells');
   const building = field.blueprint.settlement.buildings.find((item) => item.variant === 'house');
   const door = getDoorSpec(building);

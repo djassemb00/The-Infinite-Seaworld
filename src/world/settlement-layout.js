@@ -397,7 +397,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
   // cycle brick-for-brick; streamed plans draw types by tier.
   const typeCycle = options.preserveStructure ? TYPE_CYCLE : (TIER_TYPE_CYCLES[tier] || TYPE_CYCLE);
   const towerAllowed = typeCycle.includes('tower');
-  // GLB shell civilizations (KayKit houses/city blocks) have their
+  // GLB shell civilizations (church/tech assemblies) have their
   // doorway at the model's front-center pivot; center the generated
   // door to meet it. The RNG roll is always consumed so placement
   // streams stay identical for every other plan.

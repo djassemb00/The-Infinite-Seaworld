@@ -331,7 +331,7 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
   const foundationHeight = Math.max(0.35, foundationTop - foundationBottom);
   box(buckets.foundation, [building.width + 0.3, foundationHeight, building.depth + 0.3], [0, (foundationTop + foundationBottom) / 2, 0], matrix);
 
-  // Civilization GLB shells (KayKit) replace walls/roofs/details when
+  // Civilization GLB shells (realistic sets) replace walls/roofs/details when
   // the model is loaded; the shell meshes merge into material buckets
   // exactly like kit details, and interiors/collision keep their specs.
   let shelled = false;
