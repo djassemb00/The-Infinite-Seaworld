@@ -34,7 +34,7 @@ test('four civilizations carry GLB shell sets; xianxia keeps its procedural pago
   assert.deepEqual(shellPartsFor({ civilization: 'xianxia', type: 'flat' }), []);
   assert.deepEqual(shellPartsFor({ civilization: null, type: 'flat' }), []);
   assert.equal(shellPartFor({ civilization: 'demon', type: 'dome' }), 'shell-demon-blacksmith');
-  assert.equal(shellPartFor({ civilization: 'sacred', type: 'dome' }), 'shell-sacred-church');
+  assert.equal(shellPartFor({ civilization: 'sacred', type: 'dome' }), 'shell-sacred-romanesque-church');
   assert.equal(shellPartFor({ civilization: 'tech', type: 'dome' }), 'shell-tech-hab-e');
 });
 

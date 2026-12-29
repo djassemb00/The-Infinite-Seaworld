@@ -2957,3 +2957,10 @@ Converted by `tools/build-bulk-assets.mjs` from the curated selection in `tools/
   - `standing_chalkboard_01/1k/textures/standing_chalkboard_01_frame_arm_1k.jpg` — `a2922087465730645fbf32724fa4c44a276d91d339e5c97ff421826de171ec4a`
   - `standing_chalkboard_01/1k/textures/standing_chalkboard_01_frame_diff_1k.jpg` — `37bb9789728b29eb30d02f82ad96d8a123d7dda14438314f40d2721ce8ab7617`
   - `standing_chalkboard_01/1k/textures/standing_chalkboard_01_frame_nor_gl_1k.jpg` — `941c640d2d9aa63fe78302569868ceb1277bdd85a503faf5ac5a14fef6c85ef7`
+
+### shell-sacred-romanesque-church — BabylonJS/Assets Romanesque Church
+
+- Asset: https://github.com/BabylonJS/Assets/tree/master/meshes/RomanesqueChurch
+- License: CC0 1.0 (see licenses/babylon-romanesque-church-cc0.txt — geometry by stereoscopic via OpenGameArt, stained glass Metropolitan Museum of Art 473007 public domain, PBR maps Poly Haven)
+- Canonical bounds (metres): {"width":21.94,"height":12.2495,"depth":20.1,"anchor":"center-bottom","pivot":[0,-0.3795,-1.5]}
+- Normalization: KTX2/meshopt decoded to embedded JPEG/PNG; pruned; exterior closed with added masonry end/side walls, stained-glass window panels and an oak barrel-vault cap (the source envelope is an open interior frame); stray exterior furnishing platform removed; yaw PI so the entry portal faces the building front.

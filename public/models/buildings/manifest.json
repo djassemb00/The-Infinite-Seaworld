@@ -11125,6 +11125,46 @@
         "page": "https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0",
         "license": "CC0-1.0"
       }
+    },
+    {
+      "id": "shell-sacred-romanesque-church",
+      "file": "shell-sacred-romanesque-church.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 21.94,
+        "height": 12.2495,
+        "depth": 20.1,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          -0.3795,
+          -1.5
+        ]
+      },
+      "bounds": {
+        "min": [
+          -10.97,
+          -0.3795,
+          -11.55
+        ],
+        "max": [
+          10.97,
+          11.87,
+          8.55
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "yaw": 3.1416,
+      "source": {
+        "asset": "Romanesque Church (BabylonJS/Assets meshes/RomanesqueChurch), exterior-closed with added masonry end/side walls, window glass panels and vault cap",
+        "author": "stereoscopic (OpenGameArt); Poly Haven PBR; Metropolitan Museum of Art stained glass",
+        "page": "https://github.com/BabylonJS/Assets/tree/master/meshes/RomanesqueChurch",
+        "license": "CC0-1.0"
+      }
     }
   ]
 }

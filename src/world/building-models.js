@@ -4,6 +4,9 @@
  * manifest part's `source` field and public/models/buildings/licenses/):
  * Medieval Hexagon Pack faction sets for demon (red), sacred (blue)
  * and magic (green), City Builder Bits plus Space Base Bits for tech.
+ * The sacred dome slot instead uses the photographic BabylonJS
+ * Romanesque Church (CC0, exterior-closed with added masonry), the
+ * one high-detail realistic shell; remaining slots are KayKit.
  *
  * The xianxia civilization intentionally has no shells: no freely
  * licensed east-Asian building pack exists on GitHub (searched
@@ -58,7 +61,7 @@ const TECH_VARIANT_MODELS = Object.freeze({
 
 const CIVILIZATION_SHELLS = Object.freeze({
   demon: Object.freeze({ types: Object.freeze({ ...HEXAGON_TYPES, dome: 'blacksmith' }), variants: HEXAGON_VARIANT_MODELS }),
-  sacred: Object.freeze({ types: Object.freeze({ ...HEXAGON_TYPES, dome: 'church' }), variants: HEXAGON_VARIANT_MODELS }),
+  sacred: Object.freeze({ types: Object.freeze({ ...HEXAGON_TYPES, dome: 'romanesque-church' }), variants: HEXAGON_VARIANT_MODELS }),
   magic: Object.freeze({ types: Object.freeze({ ...HEXAGON_TYPES, dome: 'church' }), variants: HEXAGON_VARIANT_MODELS }),
   tech: Object.freeze({ types: TECH_TYPES, variants: TECH_VARIANT_MODELS }),
   // xianxia: no shell entry — procedural pagoda/sweep architecture.
