@@ -8,6 +8,8 @@ import {
 } from './building-geometry.js';
 import { sampleHeight } from './terrain.js';
 import { assignBuildingVariants } from './building-variants.js';
+import { civilizationProfile, pickCivilizationRoof } from './civilizations.js';
+import { hashUnit } from './random.js';
 import { applyBuildingSize, sizeClassFor } from './building-sizes.js';
 
 const BUILDING_GAP = 0.05;
@@ -127,10 +129,13 @@ function baseDimensionsForType(type, random, style) {
   };
 }
 
-function dimensionsForType(type, random, style, scale = 1, city = false) {
+function dimensionsForType(type, random, style, scale = 1, city = false, civProfile = null) {
   const dimensions = baseDimensionsForType(type, random, style);
   if (city && type === 'tower') dimensions.floors += 2;
   else if (city && type === 'courtyard') dimensions.floors += 1;
+  // Civilization massing: monarch towers grow taller, tech blocks gain
+  // a storey — deterministic bonuses, never an RNG draw.
+  if (civProfile) dimensions.floors += civProfile.floorsBonus?.[type] ?? 0;
   return {
     ...dimensions,
     width: dimensions.width * scale,
@@ -140,7 +145,20 @@ function dimensionsForType(type, random, style, scale = 1, city = false) {
   };
 }
 
-function finalizeBuildingRoof(building, style) {
+function finalizeBuildingRoof(building, style, civProfile = null) {
+  if (civProfile && building.type !== 'courtyard') {
+    // Signature silhouettes per civilization, rolled from the building
+    // id hash so placement RNG and the approved plan never change.
+    if (building.type === 'dome') {
+      building.roofStyle = civProfile.roofs.onion && hashUnit(building.id, 'civ-dome-v1') < 0.6
+        ? 'onion' : 'dome';
+    } else {
+      building.roofStyle = pickCivilizationRoof(building.civilization, building.id) || 'flat';
+    }
+    const scale = civProfile.roofHeightScale?.[building.roofStyle];
+    if (scale) building.roofHeight = Math.max(0.3, building.roofHeight * scale);
+    return building;
+  }
   if (building.type === 'dome') building.roofStyle = 'dome';
   else if (style === 'island' && building.type !== 'courtyard') {
     // Keep some flat roofs and courtyards, while giving the island houses
@@ -232,6 +250,12 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
   const plazaScale = Number.isFinite(options.plazaScale) ? Math.max(0.2, options.plazaScale) : planScale;
   const islandRadius = Number.isFinite(options.islandRadius) ? Math.max(1, options.islandRadius) : null;
   const city = options.settlementType === 'city';
+  // Civilizations shape structure (tower bias, floors) and skin (roofs,
+  // palette, ornaments). preserveStructure keeps brick-for-brick plans
+  // (the spawn village) while still wearing its civilization's roofs.
+  const civId = options.civilization || null;
+  const civProfile = options.preserveStructure ? null : civilizationProfile(civId);
+  const civRoofProfile = civilizationProfile(civId);
   const heightSampler = options.heightSampler ?? ((x, z) => sampleHeight(x, z, worldSeed));
   const phase = random() * Math.PI * 2;
   const warp = makeWarp(center, phase, planScale);
@@ -250,11 +274,12 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
     let placed = 0;
     const attempts = targetCount * 3;
     for (let attempt = 0; attempt < attempts && placed < targetCount && buildings.length < targetBuildings; attempt += 1) {
-      const type = TYPE_CYCLE[(attempt + plazas.indexOf(plaza) * 4) % TYPE_CYCLE.length];
+      let type = TYPE_CYCLE[(attempt + plazas.indexOf(plaza) * 4) % TYPE_CYCLE.length];
       const candidateKey = `${id}-plaza-${plazas.indexOf(plaza)}-attempt-${attempt}`;
+      if (civProfile && type === 'flat' && hashUnit(candidateKey, 'civ-tower-v1') < civProfile.towerBias) type = 'tower';
       const sizeClass = sizeClassFor(candidateKey, type);
       const dimensions = applyBuildingSize(
-        dimensionsForType(type, random, style, buildingScale, city),
+        dimensionsForType(type, random, style, buildingScale, city, civProfile),
         sizeClass,
         type,
       );
@@ -274,6 +299,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
         domeRadius: dimensions.domeRadius || 0,
         rotation: Math.atan2(directionX, directionZ),
         style,
+        civilization: civId,
         floors: dimensions.floors,
         sizeClass,
         type,
@@ -283,7 +309,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
         frontageRoadId: null,
         frontagePlazaId: plaza.id,
       };
-      finalizeBuildingRoof(building, style);
+      finalizeBuildingRoof(building, style, civRoofProfile);
       const cornerHeights = buildingCorners(building).map((corner) => heightSampler(corner.x, corner.z));
       building.position.y = Math.max(heightSampler(x, z), ...cornerHeights);
       const valid = validLand(building, worldSeed, heightSampler, island)
@@ -316,11 +342,12 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
       let attempts = 0;
 
       while (sidePlaced < MAX_PER_SIDE && cursor < length - 1.5 * buildingScale && attempts < 24 && buildings.length < targetBuildings) {
-        const type = TYPE_CYCLE[(buildings.length + roadIndex * 3 + sidePlaced) % TYPE_CYCLE.length];
+        let type = TYPE_CYCLE[(buildings.length + roadIndex * 3 + sidePlaced) % TYPE_CYCLE.length];
         const candidateKey = `${id}-road-${roadIndex}-side-${side}-attempt-${attempts}`;
+        if (civProfile && type === 'flat' && hashUnit(candidateKey, 'civ-tower-v1') < civProfile.towerBias) type = 'tower';
         const sizeClass = sizeClassFor(candidateKey, type);
         const dimensions = applyBuildingSize(
-          dimensionsForType(type, random, style, buildingScale, city),
+          dimensionsForType(type, random, style, buildingScale, city, civProfile),
           sizeClass,
           type,
         );
@@ -353,6 +380,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
             domeRadius: dimensions.domeRadius || 0,
             rotation: Math.atan2(directionX, directionZ),
             style,
+            civilization: civId,
             floors: dimensions.floors,
             sizeClass,
             type,
@@ -361,7 +389,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
             roofAccess,
             frontageRoadId: road.id,
           };
-          finalizeBuildingRoof(building, style);
+          finalizeBuildingRoof(building, style, civRoofProfile);
           const cornerHeights = buildingCorners(building).map((corner) => heightSampler(corner.x, corner.z));
           building.position.y = Math.max(heightSampler(x, z), ...cornerHeights);
           const valid = validLand(building, worldSeed, heightSampler, island)
@@ -388,6 +416,8 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
   assignBuildingVariants(buildings, {
     style,
     settlementType: options.settlementType ?? 'village',
+    civilization: civId,
+    preserveStructure: options.preserveStructure || false,
     origin: center,
   });
 

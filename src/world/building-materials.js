@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { hashUnit } from './random.js';
+import { CIVILIZATION_IDS, CIVILIZATION_PROFILES } from './civilizations.js';
 
 /**
  * Shared physically based building palette.
@@ -294,6 +295,38 @@ export function createBuildingMaterialPalette(textureLibrary = null, {
     villageRoof: tileRoof,
     cityRoof,
   };
+  // Civilization palettes: each civilization re-skins the shared
+  // hierarchy (walls, roofs, domes, trim, lit glass) with its own
+  // colours over the same procedural/photo maps. Instances are
+  // shared per palette, never cloned per building. The lit-glass
+  // wrappers register separately so the night glow pass drives
+  // every civilization's windows in its own emissive colour.
+  const civilizations = {};
+  for (const civId of CIVILIZATION_IDS) {
+    const p = CIVILIZATION_PROFILES[civId].palette;
+    const metal = civId === 'tech' ? 0.35 : (civId === 'sacred' || civId === 'magic') ? 0.22 : 0.05;
+    civilizations[civId] = {
+      plaster: [
+        textured('plaster', { color: p.plaster, roughness: 0.95, brightness: plasterPhoto ? 2.2 : 1 }, 'wall'),
+        textured('plaster', { color: p.plasterAlt, roughness: 0.95, brightness: plasterPhoto ? 2.1 : 1 }, 'wall'),
+      ],
+      masonry: [
+        textured('masonry', { color: p.masonry, roughness: 1, brightness: masonryPhoto ? 7.0 : 1 }, 'wall'),
+        textured('masonry', { color: p.masonryAlt, roughness: 1, brightness: masonryPhoto ? 6.8 : 1 }, 'wall'),
+      ],
+      roof: textured('roofTile', { color: p.roof, roughness: 0.9, metalness: metal, side: THREE.DoubleSide, brightness: roofPhoto ? 1.25 : 1 }, 'roof'),
+      roofAlt: textured('roofTile', { color: p.roofAlt, roughness: 0.9, metalness: metal, side: THREE.DoubleSide, brightness: roofPhoto ? 1.28 : 1 }, 'roof'),
+      flat: textured('stone', { color: p.flat, roughness: 1, metalness: metal * 0.5, side: THREE.DoubleSide, brightness: stonePhoto ? 2.4 : 1 }, 'roof'),
+      dome: textured('roofTile', { color: p.dome, roughness: 0.55, metalness: metal + 0.1, side: THREE.DoubleSide, brightness: roofPhoto ? 1.28 : 1 }, 'dome'),
+      trim: textured('plaster', { color: p.trim, roughness: 0.8, metalness: metal, brightness: plasterPhoto ? 1.7 : 1 }, 'trim'),
+      windowLit: textured('glass', {
+        color: p.glassColor, roughness: 0.3, metalness: 0.15,
+        emissive: p.glassEmissive, emissiveIntensity: 0,
+      }, 'window'),
+    };
+    registerBuildingMaterials({ windowLit: civilizations[civId].windowLit });
+  }
+  materials.civilizations = civilizations;
   registerBuildingMaterials(materials);
   return materials;
 }
@@ -351,7 +384,7 @@ export function resolveBuildingPalette(materials, building, hints = {}) {
     || building?.type === 'tower'
     || building?.variant === 'castle'
     || building?.variant === 'lighthouse';
-  return {
+  const result = {
     wallKind,
     wall: variants[tone] || variants[0],
     // Next tone in the same family dresses annex/penthouse sub-volumes so
@@ -371,6 +404,26 @@ export function resolveBuildingPalette(materials, building, hints = {}) {
       : materials?.shutter,
     dome: materials?.domeVariants?.[domeKind] || materials?.dome,
   };
+  // Civilization skin: same hierarchy, civilization colours/glass.
+  const civilization = building?.civilization || hints.civilization;
+  const civPal = civilization ? materials?.civilizations?.[civilization] : null;
+  if (civPal) {
+    const civWalls = wallKind === 'masonry' ? civPal.masonry : civPal.plaster;
+    const civTone = tone % civWalls.length;
+    result.wall = civWalls[civTone];
+    result.wallSecondary = civWalls[(civTone + 1) % civWalls.length];
+    if (roofStyle === 'dome' || roofStyle === 'onion') {
+      result.roof = civPal.dome;
+    } else if (roofStyle === 'flat' || roofStyle === 'slab') {
+      result.roof = civPal.flat;
+    } else {
+      result.roof = altRoof && civPal.roofAlt ? civPal.roofAlt : civPal.roof;
+    }
+    result.dome = civPal.dome;
+    result.trim = civPal.trim;
+    result.window = civPal.windowLit;
+  }
+  return result;
 }
 
 /**

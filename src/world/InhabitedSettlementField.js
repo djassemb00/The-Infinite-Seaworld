@@ -5,10 +5,12 @@ import {
   BuildingPartKit,
   makeGableEndGeometry,
   makeHipGeometry,
+  makeSpireGeometry,
   scaleBoxUVs,
   scaleGeometryUVs,
 } from './building-kit.js';
 import { updateBuildingDetailVisibility } from './building-lod.js';
+import { hashUnit } from './random.js';
 import {
   addBuildingInterior,
   getAnnexSpec,
@@ -297,6 +299,57 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
 
   if (building.variant === 'lighthouse') {
     // The lighthouse kit adds its own lantern, cap, and beacon above the tower.
+  } else if (building.roofStyle === 'onion') {
+    // Sacred onion dome: squashed sphere over a drum, tipped in trim.
+    const radius = Math.min(building.width, building.depth) * 0.34;
+    cylinder(buckets.dome, [radius, radius], 0.45, 24, [0, building.height + 0.3, 0], matrix);
+    const onionGeo = new THREE.SphereGeometry(radius, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+    addGeometry(buckets.dome, onionGeo, matrix.clone().multiply(localMatrix([0, building.height + 0.52, 0], null, [1, 1.3, 1])));
+    cylinder(roof, [0.03, radius * 0.38], radius * 1.15, 12,
+      [0, building.height + 0.52 + radius * 1.3 + radius * 0.5, 0], matrix);
+  } else if (building.roofStyle === 'spire') {
+    const width = building.width + 0.36;
+    const depth = building.depth + 0.36;
+    const height = Math.max(0.8, building.roofHeight || 1.2);
+    addGeometry(roof, makeSpireGeometry(width, depth, height),
+      matrix.clone().multiply(localMatrix([0, building.height + 0.08, 0])));
+  } else if (building.roofStyle === 'pagoda') {
+    const total = Math.max(0.9, building.roofHeight || 1.1);
+    const tiers = [[1, 0.52], [0.72, 0.3], [0.46, 0.18]];
+    let tierY = building.height + 0.08;
+    for (const [tierScale, heightFrac] of tiers) {
+      const tierH = Math.max(0.3, total * heightFrac);
+      addGeometry(roof, makeHipGeometry((building.width + 0.36) * tierScale, (building.depth + 0.36) * tierScale, tierH),
+        matrix.clone().multiply(localMatrix([0, tierY, 0])));
+      tierY += tierH * 0.8;
+    }
+  } else if (building.roofStyle === 'sweep') {
+    const width = building.width + 0.36;
+    const depth = building.depth + 0.36;
+    const height = Math.max(0.65, building.roofHeight || 0.9);
+    addGeometry(roof, makeHipGeometry(width, depth, height),
+      matrix.clone().multiply(localMatrix([0, building.height + 0.08, 0])));
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        cylinder(roof, [0.03, 0.16], 0.8, 8,
+          [sx * (width / 2 - 0.02), building.height + 0.38, sz * (depth / 2 - 0.02)],
+          matrix, new THREE.Euler(sz * 0.85, 0, -sx * 0.85));
+      }
+    }
+  } else if (building.roofStyle === 'jagged') {
+    const width = building.width + 0.36;
+    const depth = building.depth + 0.36;
+    const baseH = Math.max(0.35, (building.roofHeight || 0.9) * 0.45);
+    addGeometry(roof, makeHipGeometry(width, depth, baseH),
+      matrix.clone().multiply(localMatrix([0, building.height + 0.08, 0])));
+    const spikes = 3 + (hashUnit(building.id, 'civ-jagged-v1') * 3 | 0);
+    for (let i = 0; i < spikes; i += 1) {
+      const r = (n) => hashUnit(building.id, 'civ-jagged-v1', i, n);
+      const spikeH = 0.9 + r(0) * 1.6;
+      cylinder(roof, [0.02, 0.2 + r(1) * 0.22], spikeH, 7,
+        [(r(2) - 0.5) * building.width * 0.62, building.height + baseH * 0.7 + spikeH / 2, (r(3) - 0.5) * building.depth * 0.62],
+        matrix, new THREE.Euler((r(4) - 0.5) * 0.35, 0, (r(5) - 0.5) * 0.35));
+    }
   } else if ((building.roofStyle === 'dome' || building.type === 'dome') && building.variant !== 'observatory') {
     const radius = building.domeRadius || Math.min(building.width, building.depth) * 0.3;
     cylinder(buckets.dome, [radius, radius], 0.35, 32, [0, building.height + 0.25, 0], matrix);

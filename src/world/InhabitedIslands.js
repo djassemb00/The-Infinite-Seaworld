@@ -1,5 +1,6 @@
 import { IslandCatalog } from './IslandCatalog.js';
 import { hash32 } from './random.js';
+import { civilizationAt, civilizationCapitals } from './civilizations.js';
 
 /** The selected scope is land islands with at least one resident of capacity. */
 export const INHABITED_RATIO = 0.10;
@@ -58,6 +59,9 @@ export class InhabitedIslandRegistry {
     ranked.sort((first, second) => first.rank - second.rank
       || first.island.id.localeCompare(second.island.id));
     const target = Math.round(this.habitableCount * INHABITED_RATIO);
+    // Territorial assignment: each settlement takes the civilization
+    // of its nearest seeded capital, forming five separated heartlands.
+    this.civilizationCapitals = civilizationCapitals(this.worldSeed);
     this.descriptors = ranked.slice(0, target).map(({ island }) => {
       const capacity = carryingCapacity(island);
       const settlementType = settlementTypeFor(island);
@@ -67,6 +71,7 @@ export class InhabitedIslandRegistry {
         kind: 'land',
         settlementType,
         category: island.category,
+        civilization: civilizationAt(island.x, island.z, this.civilizationCapitals),
         x: island.x,
         z: island.z,
         area: island.area,
@@ -81,6 +86,10 @@ export class InhabitedIslandRegistry {
     this.villageCount = this.descriptors.filter((descriptor) => descriptor.settlementType === 'village').length;
     this.cityCount = this.descriptors.length - this.villageCount;
     this.populationCapacity = this.descriptors.reduce((total, descriptor) => total + descriptor.capacity, 0);
+    this.civilizationCounts = {};
+    for (const descriptor of this.descriptors) {
+      this.civilizationCounts[descriptor.civilization] = (this.civilizationCounts[descriptor.civilization] || 0) + 1;
+    }
     this.disposed = false;
   }
 

@@ -36,19 +36,24 @@ function variantRoll(building, style, settlementType) {
  * Choose a role without consuming the layout RNG. The base `type` remains the
  * structural type used by older blueprints and collision code.
  */
-export function buildingVariantFor(building, { style = 'island', settlementType = 'village' } = {}) {
+export function buildingVariantFor(building, { style = 'island', settlementType = 'village', civilization = null, preserveStructure = false } = {}) {
   if (VARIANT_IDS.has(building?.variant)) return building.variant;
   const roll = variantRoll(building, style, settlementType);
   const type = building?.type;
   const city = settlementType === 'city';
   const large = isLargeBuilding(building);
   const landmark = building?.sizeClass === 'landmark';
+  // Civilization role biases (skipped for structure-preserved plans):
+  // demons raise fortresses, mages raise observatories, technocrats
+  // raise factories, the sacred raise temple baths, xianxia inns.
+  const civ = preserveStructure ? null : (civilization || building?.civilization || null);
 
   // Landmark plots get a distinct silhouette instead of merely being scaled
   // houses. The structural type still controls walls, roofs and collision.
   if (landmark) {
+    if (civ === 'demon') return 'castle';
     if (type === 'tower') {
-      if (roll < 0.58) return 'observatory';
+      if (roll < (civ === 'magic' ? 0.85 : 0.58)) return 'observatory';
       if (roll < 0.84) return 'castle';
       return 'watchtower';
     }
@@ -75,8 +80,9 @@ export function buildingVariantFor(building, { style = 'island', settlementType 
     return 'house';
   }
 
+  if (civ === 'tech' && type !== 'tower' && roll < 0.30) return 'factory';
   if (type === 'dome' || type === 'courtyard') {
-    if (roll < 0.16) return 'bathhouse';
+    if (roll < (civ === 'sacred' ? 0.34 : 0.16)) return 'bathhouse';
     if (roll < 0.42) return 'villa';
     if (roll < 0.58) return 'shop';
     if (roll < 0.66) return 'tavern';
@@ -94,6 +100,7 @@ export function buildingVariantFor(building, { style = 'island', settlementType 
   if (roll < 0.64) return 'tavern';
   if (roll < 0.70) return 'granary';
   if (roll < 0.76) return 'inn';
+  if (civ === 'xianxia' && roll < 0.84) return 'inn';
   if ((city || large) && roll < 0.84) return 'factory';
   return 'house';
 }

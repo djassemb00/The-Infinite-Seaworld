@@ -528,13 +528,23 @@ export class SettlementField {
         this.buildingKit.hipRoof(group, building, palette.roof);
       } else if (palette.roofStyle === 'gable') {
         this.buildingKit.gableRoof(group, building, palette.roof, wallMaterial, detailMaterials);
+      } else if (palette.roofStyle === 'spire') {
+        this.buildingKit.spireRoof(group, building, palette.roof);
+      } else if (palette.roofStyle === 'pagoda') {
+        this.buildingKit.pagodaRoof(group, building, palette.roof);
+      } else if (palette.roofStyle === 'sweep') {
+        this.buildingKit.sweepRoof(group, building, palette.roof, palette.trim);
+      } else if (palette.roofStyle === 'jagged') {
+        this.buildingKit.jaggedRoof(group, building, palette.roof);
+      } else if (palette.roofStyle === 'onion') {
+        this.buildingKit.onionRoof(group, building, palette.dome, palette.trim);
       } else {
         addBox(group, palette.roof, [building.width + 0.34, 0.14, building.depth + 0.34], [0, building.height + 0.07, 0]);
         addParapets(group, building, wallMaterial);
       }
     }
 
-    if (building.type === 'dome' && building.variant !== 'observatory') {
+    if (building.type === 'dome' && building.variant !== 'observatory' && palette.roofStyle !== 'onion') {
       const radius = building.domeRadius || Math.min(building.width, building.depth) * 0.3;
       const drum = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.35, 32), palette.roof);
       scaleGeometryUVs(drum.geometry, 4, 1);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { hash32 } from './random.js';
+import { hash32, hashUnit } from './random.js';
 import { addBuildingVariantDetails } from './building-variants.js';
 import { addExteriorDoorDress, courtyardDimensions, getAnnexSpec, getAnnexWallRects, getBalconySpec, getBaySpec, getChimneySpec, getDoorSpec, getPenthouseSpec, getWindowSpecs, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
 
@@ -163,9 +163,17 @@ function makeGableEndGeometry(width, depth, height) {
  * by their dimensions and shared between buildings; SettlementField merges the
  * parts by material without disposing the shared source geometries.
  */
+function makeSpireGeometry(width, depth, height) {
+  const geometry = new THREE.ConeGeometry(0.5, 1, 10, 1);
+  geometry.scale(width, height, depth);
+  geometry.translate(0, height / 2, 0);
+  scaleRoofUVs(geometry);
+  return geometry;
+}
+
 // Exported for the streaming renderer, which must use the same roof silhouettes
 // as the spawn renderer while keeping its vertices in settlement-local space.
-export { makeHipGeometry, makeGableEndGeometry };
+export { makeHipGeometry, makeGableEndGeometry, makeSpireGeometry };
 
 export function resolveBuildingAssetMaterial(source, materials = {}) {
   const role = source?.name;
@@ -508,6 +516,74 @@ export class BuildingPartKit {
     );
   }
 
+  spireRoof(group, building, material) {
+    const width = building.width + 0.36;
+    const depth = building.depth + 0.36;
+    const height = Math.max(0.8, building.roofHeight || 1.2);
+    const geometry = this.geometry(key('spire-roof', [width, depth, height]), () => makeSpireGeometry(width, depth, height));
+    return this.mesh(group, geometry, material, [0, building.height + 0.08, 0], `${building.id}-spire-roof`, 'base', 'roof');
+  }
+
+  pagodaRoof(group, building, material) {
+    const total = Math.max(0.9, building.roofHeight || 1.1);
+    const tiers = [[1, 0.52], [0.72, 0.3], [0.46, 0.18]];
+    let y = building.height + 0.08;
+    let last = null;
+    for (let i = 0; i < tiers.length; i += 1) {
+      const [tierScale, heightFrac] = tiers[i];
+      const w = (building.width + 0.36) * tierScale;
+      const d = (building.depth + 0.36) * tierScale;
+      const h = Math.max(0.3, total * heightFrac);
+      const geometry = this.geometry(key('pagoda-tier', [w, d, h]), () => makeHipGeometry(w, d, h));
+      last = this.mesh(group, geometry, material, [0, y, 0], `${building.id}-pagoda-roof-${i}`, 'base', 'roof');
+      y += h * 0.8;
+    }
+    return last;
+  }
+
+  sweepRoof(group, building, material, trimMaterial) {
+    const width = building.width + 0.36;
+    const depth = building.depth + 0.36;
+    const baseY = building.height + 0.08;
+    const result = this.hipRoof(group, building, material);
+    const tipMat = trimMaterial || material;
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        this.cylinder(group, tipMat, [0.03, 0.16], 0.8, 8,
+          [sx * (width / 2 - 0.02), baseY + 0.3, sz * (depth / 2 - 0.02)],
+          `${building.id}-sweep-tip-${sx}-${sz}`, 'base', 'roof', [sz * 0.85, 0, -sx * 0.85]);
+      }
+    }
+    return result;
+  }
+
+  jaggedRoof(group, building, material) {
+    const width = building.width + 0.36;
+    const depth = building.depth + 0.36;
+    const baseH = Math.max(0.35, (building.roofHeight || 0.9) * 0.45);
+    const geometry = this.geometry(key('jagged-base', [width, depth, baseH]), () => makeHipGeometry(width, depth, baseH));
+    this.mesh(group, geometry, material, [0, building.height + 0.08, 0], `${building.id}-jagged-base`, 'base', 'roof');
+    const id = building.id;
+    const spikes = 3 + (hash32(id, 'civ-jagged-v1') % 3);
+    for (let i = 0; i < spikes; i += 1) {
+      const r = (n) => hashUnit(id, 'civ-jagged-v1', i, n);
+      const hgt = 0.9 + r(0) * 1.6;
+      this.cylinder(group, material, [0.02, 0.2 + r(1) * 0.22], hgt, 7,
+        [(r(2) - 0.5) * building.width * 0.62, building.height + baseH * 0.7 + hgt / 2, (r(3) - 0.5) * building.depth * 0.62],
+        `${id}-jagged-spike-${i}`, 'base', 'roof', [(r(4) - 0.5) * 0.35, 0, (r(5) - 0.5) * 0.35]);
+    }
+  }
+
+  onionRoof(group, building, material, trimMaterial) {
+    const radius = Math.min(building.width, building.depth) * 0.34;
+    const H = building.height;
+    this.cylinder(group, material, [radius, radius], 0.45, 24,
+      [0, H + 0.3, 0], `${building.id}-onion-drum`, 'base', 'roof');
+    this.sphere(group, material, radius, [0, H + 0.52, 0], `${building.id}-onion-dome`, 'base', 'roof', [1, 1.3, 1]);
+    return this.cylinder(group, trimMaterial || material, [0.03, radius * 0.38], radius * 1.15, 12,
+      [0, H + 0.52 + radius * 1.3 + radius * 0.5, 0], `${building.id}-onion-tip`, 'base', 'roof');
+  }
+
   addWindowSpec(group, building, materials, spec, siblings = null) {
     const id = building.id;
     const trim = materials.trim || materials.plinth || materials.foundation || materials.wall;
@@ -660,6 +736,56 @@ export class BuildingPartKit {
     const trim = materials.trim || materials.plinth || materials.foundation;
     const plinthMaterial = materials.plinth || trim;
     const roofStyle = materials.roofStyle || building.roofStyle || 'flat';
+
+    // Civilization ornaments: the signature crown each civilization
+    // wears on its skyline. Pure visual dressing above the roof line;
+    // footprints, interiors and collision never see these.
+    const civ = building.civilization;
+    if (civ && building.type !== 'courtyard') {
+      const W = building.width;
+      const D = building.depth;
+      const H = building.height;
+      const roofH = Math.max(0.65, building.roofHeight || 0.9);
+      const glassMat = materials.windowLit || materials.window || trim;
+      const glowMat = materials.light || glassMat;
+      const metalMat = materials.metal || trim;
+      if (civ === 'magic' && (roofStyle === 'spire' || roofStyle === 'pagoda' || roofStyle === 'jagged')) {
+        for (let i = 0; i < 3; i += 1) {
+          const sx = i === 1 ? 0 : (i === 0 ? -1 : 1);
+          const hgt = 0.55 + hashUnit(id, 'civ-crystal', i) * 0.5;
+          this.cylinder(group, glassMat, [0.02, 0.13], hgt, 6,
+            [sx * W * 0.34, H + roofH * 0.35 + hgt / 2, D * 0.3],
+            `${id}-civ-crystal-${i}`, 'base', 'civ-ornament', [0.28, 0, -sx * 0.35]);
+        }
+      } else if (civ === 'xianxia' && (roofStyle === 'sweep' || roofStyle === 'pagoda')) {
+        for (const sx of [-1, 1]) {
+          this.cylinder(group, trim, [0.03], 0.34, 6,
+            [sx * (W / 2 - 0.15), H + 0.02, D / 2 + 0.3], `${id}-civ-lantern-rod-${sx}`, 'base', 'civ-ornament');
+          this.sphere(group, glowMat, 0.17, [sx * (W / 2 - 0.15), H - 0.28, D / 2 + 0.3],
+            `${id}-civ-lantern-${sx}`, 'base', 'civ-ornament', [1, 0.85, 1]);
+        }
+      } else if (civ === 'tech' && (roofStyle === 'slab' || roofStyle === 'flat')) {
+        this.cylinder(group, metalMat, [0.035], 1.7, 8,
+          [-W / 2 + 0.5, H + 0.95, -D / 2 + 0.5], `${id}-civ-antenna`, 'base', 'civ-ornament');
+        this.sphere(group, glowMat, 0.1, [-W / 2 + 0.5, H + 1.85, -D / 2 + 0.5],
+          `${id}-civ-antenna-tip`, 'base', 'civ-ornament', [1, 1, 1]);
+        this.box(group, glassMat, [W * 0.72, 0.07, 0.06], [0, H + 0.46, D / 2 + 0.12],
+          `${id}-civ-glowstrip`, 'base', 'civ-ornament');
+      } else if (civ === 'demon' && (roofStyle === 'jagged' || roofStyle === 'spire')) {
+        for (const sx of [-1, 1]) {
+          this.cylinder(group, trim, [0.02, 0.15], 1.15, 7,
+            [sx * W * 0.3, H + roofH * 0.5 + 0.4, D * 0.28],
+            `${id}-civ-horn-${sx}`, 'base', 'civ-ornament', [0.45, 0, -sx * 0.55]);
+        }
+      } else if (civ === 'sacred' && (roofStyle === 'onion' || roofStyle === 'dome' || roofStyle === 'spire')) {
+        const radius = Math.min(W, D) * 0.34;
+        const finialY = roofStyle === 'spire' ? H + 0.08 + roofH + 0.1
+          : roofStyle === 'onion' ? H + 0.52 + radius * 1.3 + radius * 1.05
+          : H + 0.4 + radius * 0.85;
+        this.sphere(group, trim, 0.15, [0, finialY + 0.12, 0], `${id}-civ-finial`, 'base', 'civ-ornament', [1, 1, 1]);
+        this.cylinder(group, trim, [0.02, 0.09], 0.5, 8, [0, finialY + 0.42, 0], `${id}-civ-finial-tip`, 'base', 'civ-ornament');
+      }
+    }
 
     if (!isCourtyard && building.variant !== 'lighthouse' && building.height > 2.5) {
       const drainMaterial = materials.metal || materials.trunk || trim;

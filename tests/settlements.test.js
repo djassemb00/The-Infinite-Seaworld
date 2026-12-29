@@ -112,7 +112,10 @@ test('building surfaces use textured materials with world-scale UVs', (context) 
   const tower = field.blueprint.settlement.buildings.find((building) => building.type === 'tower');
   assert.ok(tower);
   assert.equal(tower.style, 'island');
-  assert.equal(field.getBuildingMaterials(tower).roofStyle, 'hip');
+  // The spawn village wears the civilization that holds its territory:
+  // palettes mirror each building's (possibly signature) roof style.
+  assert.ok(field.blueprint.settlement.buildings.every((b) => b.civilization), 'spawn village belongs to a civilization');
+  assert.equal(field.getBuildingMaterials(tower).roofStyle, tower.roofStyle);
   assert.ok(field.getBuildingMaterials(tower).wall.map.name.startsWith('plaster'));
   let hipRoofs = 0;
   field.group.traverse((object) => {

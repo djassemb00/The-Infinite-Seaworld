@@ -1,5 +1,6 @@
 import { hash32, seededRandom } from './random.js';
 import { createOrganicSettlementLayout } from './settlement-layout.js';
+import { civilizationAt, civilizationCapitals } from './civilizations.js';
 
 export const BLUEPRINT_VERSION = 1;
 
@@ -14,12 +15,13 @@ export function createSettlementBlueprint(
   center = { x: 0, z: 0 },
   style = 'medieval',
   layoutSeedStyle = style,
+  layoutOptions = {},
 ) {
   // layoutSeedStyle lets a visual restyle retain an existing deterministic
   // plan without changing the world seed or blueprint version.
   const seed = hash32(worldSeed, 'settlement-v1', id, layoutSeedStyle);
   const random = seededRandom(seed);
-  const layout = createOrganicSettlementLayout(worldSeed, id, center, style, random);
+  const layout = createOrganicSettlementLayout(worldSeed, id, center, style, random, layoutOptions);
 
   return {
     version: BLUEPRINT_VERSION,
@@ -153,6 +155,7 @@ export function createIslandSettlementBlueprint(worldSeed, settlement, catalog) 
       islandRadius: island.radius,
       heightSampler: (x, z) => catalog.heightAt(x, z),
       settlementType: settlement.settlementType,
+      civilization: settlement.civilization || null,
     },
   );
   return {
@@ -164,6 +167,7 @@ export function createIslandSettlementBlueprint(worldSeed, settlement, catalog) 
     settlementType: settlement.settlementType,
     category: island.category,
     capacity: settlement.capacity,
+    civilization: settlement.civilization || null,
     radius: island.radius,
     topY: island.topY,
     center,
@@ -175,12 +179,18 @@ export function createIslandSettlementBlueprint(worldSeed, settlement, catalog) 
 }
 
 export function createSpawnVerticalSlice(worldSeed) {
+  // The spawn village belongs to whichever civilization holds the
+  // origin territory. Its approved plan is preserved brick-for-brick
+  // (no tower/floor bias); it wears that civilization's roofs,
+  // palette and ornaments.
+  const spawnCivilization = civilizationAt(0, 0, civilizationCapitals(worldSeed));
   const settlement = createSettlementBlueprint(
     worldSeed,
     'spawn-village',
     { x: 0, z: 0 },
     'island',
     'medieval',
+    { civilization: spawnCivilization, preserveStructure: true },
   );
   const dungeon = createDungeonBlueprint(worldSeed, 'spawn-dungeon');
   return { version: BLUEPRINT_VERSION, settlement, dungeon };
