@@ -14,9 +14,10 @@ import { SettlementField } from './world/Settlements.js';
 import { UnderwaterField } from './world/UnderwaterField.js';
 import { World } from './world/World.js';
 import { WorldMap, formatMapCoordinate, formatMapScale } from './world/WorldMap.js';
-import { CHUNK_SEGMENTS, sampleHeight, sampleSandAmount, updateSandTime } from './world/terrain.js';
+import { CHUNK_SEGMENTS, sampleHeight, sampleSandAmount, setCloudShadowTexture, updateCloudShadow, updateSandTime } from './world/terrain.js';
 import { SandSimulation } from './world/sand.js';
 import { WindStream, compassName, sampleWind, seaRoughness, seaStateLabel, updateWindUniforms } from './world/wind.js';
+import { CloudPuffs, Rain, createCloudNoiseTexture, createSkyDomeMaterial, sampleSkyWeather } from './world/sky.js';
 import { createBuildingTextureLibrary, loadDetailTextures } from './world/textures.js';
 import { loadBuildingAssetLibrary } from './world/building-assets.js';
 import { bindTouchControls } from './touch.js';
@@ -162,6 +163,16 @@ let moonTexture = null;
 let lastMoonPhaseDrawn = -1;
 let moonMesh = null;
 let sunDiscMesh = null;
+let skyDomeMesh = null;
+let skyDomeMaterial = null;
+let cloudPuffs = null;
+let rainField = null;
+let currentWeather = { cloudCover: 0.35, rainIntensity: 0 };
+const cloudOffsetMeters = { x: 0, z: 0 };
+let skyClockSec = 0;
+let lastSkyNow = null;
+const skyTmpColor = new THREE.Color();
+const WHITE_CLOUD = new THREE.Color(0xf4f7fa);
 const dayCycle = new DayNightCycle();
 const SKY_HIGH_ALTITUDE = new THREE.Color(0xb7d2dc);
 let saveStore = null;
@@ -380,12 +391,36 @@ function updateEnvironment() {
     if (moonMesh) moonMesh.visible = false;
     if (sunDiscMesh) sunDiscMesh.visible = false;
     if (sunGlowSprite) sunGlowSprite.visible = false;
+    if (skyDomeMesh) skyDomeMesh.visible = false;
+    if (cloudPuffs) cloudPuffs.group.visible = false;
+    if (rainField) rainField.points.visible = false;
+    updateCloudShadow(cloudOffsetMeters.x * 0.00032, cloudOffsetMeters.z * 0.00032, 0);
     return;
   }
   const underwater = camera.position.y < 0;
   const sky = camera.position.y > 35;
   const cycleState = dayCycle.state;
+  // Sky weather: slow cloud/rain state from the clock + wind. The
+  // cloud field advects at cloud-layer speed and drives the dome,
+  // the 3D puffs, terrain cloud shadows, and the rain field.
+  const skyNow = performance.now() / 1000;
+  const skyDt = lastSkyNow === null ? 0 : Math.min(0.1, Math.max(0, skyNow - lastSkyNow));
+  lastSkyNow = skyNow;
+  skyClockSec += skyDt;
+  currentWeather = sampleSkyWeather(skyClockSec, currentWind?.speed || 0);
+  const windVecX = currentWind?.x || 0;
+  const windVecZ = currentWind?.z || 0;
+  cloudOffsetMeters.x += windVecX * skyDt * 0.9;
+  cloudOffsetMeters.z += windVecZ * skyDt * 0.9;
+  const skyDayAmt = THREE.MathUtils.clamp((cycleState.elevation + 0.06) / 0.34, 0, 1);
+  updateCloudShadow(
+    cloudOffsetMeters.x * 0.00032,
+    cloudOffsetMeters.z * 0.00032,
+    underwater ? 0 : currentWeather.cloudCover * 0.5 * skyDayAmt,
+  );
   if (underwater) {
+    if (cloudPuffs) cloudPuffs.group.visible = false;
+    if (rainField) rainField.points.visible = false;
     scene.background.set(0x062f47);
     scene.fog.color.set(0x062f47);
     scene.fog.density = 0.010 / altitudeScale;
@@ -414,7 +449,7 @@ function updateEnvironment() {
     );
     sunLight.target.position.set(shadowX, player.position.y, shadowZ);
     sunLight.target.updateMatrixWorld();
-    sunLight.intensity = cycleState.sunIntensity;
+    sunLight.intensity = cycleState.sunIntensity * (1 - currentWeather.cloudCover * 0.5 * skyDayAmt);
     sunLight.color.copy(cycleState.sunColor);
   }
   if (fillLight && player) {
@@ -436,6 +471,7 @@ function updateEnvironment() {
     ocean.uniforms.uSunColor.value.copy(cycleState.sunColor);
     ocean.uniforms.uSkyColor.value.copy(cycleState.skyColor);
   }
+  if (skyDomeMesh) skyDomeMesh.visible = !underwater;
   if (starPoints) {
     starPoints.visible = !underwater;
     moonMesh.visible = !underwater;
@@ -466,6 +502,30 @@ function updateEnvironment() {
         sunGlowSprite.scale.set(glowSize, glowSize, 1);
         sunGlowSprite.visible = glow > 0.02 || eclipse > 0.02;
       }
+      // Simulated sky dome: gradient, sun glow, procedural clouds.
+      if (skyDomeMesh && skyDomeMaterial) {
+        skyDomeMesh.position.copy(camera.position);
+        const du = skyDomeMaterial.uniforms;
+        du.uHorizon.value.copy(scene.background);
+        du.uZenith.value.copy(scene.background).multiplyScalar(0.55)
+          .lerp(SKY_HIGH_ALTITUDE, sky ? 0.25 : 0);
+        du.uSunDir.value.copy(cycleState.sunVec);
+        du.uSunColor.value.copy(cycleState.sunColor)
+          .multiplyScalar((1 - (cycleState.eclipse || 0) * 0.92) * (1 - currentWeather.cloudCover * 0.4));
+        du.uCloudCover.value = currentWeather.cloudCover;
+        du.uCloudOffset.value.set(cloudOffsetMeters.x * 0.0011, cloudOffsetMeters.z * 0.0011);
+        skyTmpColor.copy(cycleState.sunColor).lerp(WHITE_CLOUD, 0.25 + skyDayAmt * 0.6)
+          .multiplyScalar(0.3 + 0.7 * skyDayAmt);
+        du.uCloudLit.value.copy(skyTmpColor);
+        du.uCloudShade.value.copy(skyTmpColor).multiplyScalar(0.55);
+      }
+      if (cloudPuffs) {
+        cloudPuffs.update(skyDt, camera.position, windVecX, windVecZ,
+          0.15 + currentWeather.cloudCover * 0.85, skyTmpColor);
+      }
+      if (rainField) {
+        rainField.update(skyDt, camera.position, windVecX, windVecZ, currentWeather.rainIntensity);
+      }
     }
   }
 }
@@ -495,7 +555,7 @@ function updateHud(time) {
   const labels = { underwater: 'تحت الماء', surface: 'سطح الماء', sky: 'السماء', dungeon: 'دنجون', interior: 'داخل مبنى' };
   layerLabel.textContent = labels[player.layer];
   if (windLabel && currentWind) {
-    windLabel.textContent = `${compassName(currentWind.x, currentWind.z)} · ${currentWind.speed.toFixed(0)} م/ث · بحر ${seaStateLabel(currentWind.speed)}`;
+    windLabel.textContent = `${compassName(currentWind.x, currentWind.z)} · ${currentWind.speed.toFixed(0)} م/ث · بحر ${seaStateLabel(currentWind.speed)} · سحب ${Math.round(currentWeather.cloudCover * 100)}%${currentWeather.rainIntensity > 0.05 ? ' · مطر' : ''}`;
   }
 
   if (player.dungeonMode) {
@@ -765,6 +825,18 @@ async function start() {
       sunGlowSprite.scale.set(520, 520, 1);
       sunGlowSprite.frustumCulled = false;
       scene.add(sunGlowSprite);
+      // Simulated sky: dome shader, drifting puffs, rain, and the
+      // shared noise field behind the terrain cloud shadows.
+      skyDomeMaterial = createSkyDomeMaterial();
+      skyDomeMesh = new THREE.Mesh(new THREE.SphereGeometry(1650, 32, 16), skyDomeMaterial);
+      skyDomeMesh.frustumCulled = false;
+      skyDomeMesh.renderOrder = -5;
+      scene.add(skyDomeMesh);
+      cloudPuffs = new CloudPuffs();
+      scene.add(cloudPuffs.group);
+      rainField = new Rain();
+      scene.add(rainField.points);
+      setCloudShadowTexture(createCloudNoiseTexture());
     }
 
     player = new PlayerController(camera, canvas, worldSeed);

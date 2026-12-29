@@ -507,6 +507,28 @@ export function updateSandTime(time) {
   sandTimeUniform.value = Number.isFinite(time) ? time : 0;
 }
 
+// Shared cloud-shadow state (sky simulation): the tileable cloud
+// density map, its wind-advection offset in UV units, and how dark
+// the shadows burn (driven by cover × daylight from main).
+export const cloudShadowUniforms = {
+  uCloudMap: { value: null },
+  uCloudOffset: { value: new THREE.Vector2() },
+  uCloudDarken: { value: 0 },
+};
+
+export function setCloudShadowTexture(tex) {
+  cloudShadowUniforms.uCloudMap.value = tex ?? null;
+}
+
+export function updateCloudShadow(offsetX, offsetZ, darken) {
+  cloudShadowUniforms.uCloudOffset.value.set(
+    Number.isFinite(offsetX) ? offsetX : 0,
+    Number.isFinite(offsetZ) ? offsetZ : 0,
+  );
+  cloudShadowUniforms.uCloudDarken.value = THREE.MathUtils.clamp(
+    Number.isFinite(darken) ? darken : 0, 0, 0.75);
+}
+
 export function createTerrainMaterial(terrainTextures, highQuality) {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -534,10 +556,20 @@ export function createTerrainMaterial(terrainTextures, highQuality) {
     shader.fragmentShader = `
       uniform sampler2D uSurfaceMap;
       uniform float uSandTime;
+      uniform sampler2D uCloudMap;
+      uniform vec2 uCloudOffset;
+      uniform float uCloudDarken;
       varying vec2 vSurfaceWeights;
       varying vec3 vSandWorldPos;
       ${shader.fragmentShader}
     `;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      // Cloud shadows: drift the shared density field with the wind
+      // and dim the ground where the cloud deck overhead is thick.
+      diffuseColor.rgb *= 1.0 - uCloudDarken * texture2D(uCloudMap, vSandWorldPos.xz * 0.00032 + uCloudOffset).r;`,
+    );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#ifdef USE_MAP
