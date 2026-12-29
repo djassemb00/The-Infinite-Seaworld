@@ -1,6 +1,7 @@
 import { IslandCatalog } from './IslandCatalog.js';
 import { hash32 } from './random.js';
 import { civilizationAt, civilizationCapitals } from './civilizations.js';
+import { settlementTierFor } from './settlement-tiers.js';
 
 /** The selected scope is land islands with at least one resident of capacity. */
 export const INHABITED_RATIO = 0.10;
@@ -65,6 +66,7 @@ export class InhabitedIslandRegistry {
     this.descriptors = ranked.slice(0, target).map(({ island }) => {
       const capacity = carryingCapacity(island);
       const settlementType = settlementTypeFor(island);
+      const buildingCount = visualBuildingCount(capacity, settlementType);
       return {
         id: `settlement-${island.id}`,
         islandId: island.id,
@@ -77,10 +79,35 @@ export class InhabitedIslandRegistry {
         area: island.area,
         radius: island.radius,
         capacity,
-        buildingCount: visualBuildingCount(capacity, settlementType),
+        buildingCount,
+        tier: settlementTierFor({ settlementType, buildingCount }),
         seed: hash32(this.worldSeed, 'settlement-stream-v1', island.id),
       };
     });
+    // Capital tier: the largest city of each civilization (by visual
+    // building count, then carrying capacity, then id) wears the
+    // monumental palette. Counts saturate at the mesh cap, so the
+    // capacity tiebreak picks the genuinely grandest island.
+    const capitalByCivilization = new Map();
+    for (const descriptor of this.descriptors) {
+      if (descriptor.settlementType !== 'city') continue;
+      const current = capitalByCivilization.get(descriptor.civilization);
+      const wins = !current
+        || descriptor.buildingCount > current.buildingCount
+        || (descriptor.buildingCount === current.buildingCount
+          && (descriptor.capacity > current.capacity
+            || (descriptor.capacity === current.capacity && descriptor.id < current.id)));
+      if (wins) capitalByCivilization.set(descriptor.civilization, descriptor);
+    }
+    this.capitalIds = new Set();
+    for (const descriptor of capitalByCivilization.values()) {
+      descriptor.tier = 'capital';
+      this.capitalIds.add(descriptor.id);
+    }
+    this.tierCounts = {};
+    for (const descriptor of this.descriptors) {
+      this.tierCounts[descriptor.tier] = (this.tierCounts[descriptor.tier] || 0) + 1;
+    }
     this.byId = new Map(this.descriptors.map((descriptor) => [descriptor.id, descriptor]));
     this.byIslandId = new Map(this.descriptors.map((descriptor) => [descriptor.islandId, descriptor]));
     this.villageCount = this.descriptors.filter((descriptor) => descriptor.settlementType === 'village').length;

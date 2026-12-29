@@ -139,7 +139,7 @@ export function getDoorSpec(building) {
   const width = Math.min(1.05, Math.max(0.58, Math.min(building.width, building.depth) * 0.32));
   const height = Math.max(0.5, Math.min(2.15, building.height - INTERIOR_FLOOR_HEIGHT - 0.12));
   const maxOffset = Math.max(0, building.width / 2 - width / 2 - 0.16);
-  const requestedX = building.type === 'courtyard' || lighthouse ? 0 : (building.doorOffset || 0);
+  const requestedX = (building.type === 'courtyard' || building.type === 'manor') || lighthouse ? 0 : (building.doorOffset || 0);
   return {
     x: Math.max(-maxOffset, Math.min(maxOffset, requestedX)),
     z: lighthouse ? radius : building.depth / 2,
@@ -276,7 +276,7 @@ function facadeProxyFor(building) {
  * the same centre into a walkable balcony door onto a matching slab.
  */
 export function getBalconySpec(building) {
-  if (!building || building.type === 'courtyard' || building.variant === 'lighthouse') return null;
+  if (!building || (building.type === 'courtyard' || building.type === 'manor') || building.variant === 'lighthouse') return null;
   const proxy = facadeProxyFor(building);
   if (proxy) {
     const facadeSpec = getBalconySpec(proxy);
@@ -323,7 +323,7 @@ function firstFireplaceSpec(building) {
  * factories vent industrially instead).
  */
 export function getChimneySpec(building) {
-  if (!building || building.type === 'courtyard' || building.variant === 'lighthouse') return null;
+  if (!building || (building.type === 'courtyard' || building.type === 'manor') || building.variant === 'lighthouse') return null;
   if (['workshop', 'factory'].includes(building.variant)) return null;
   // GTA facades align to the pseudo room's actual hearth (the facade's
   // own furniture specs are never built), mapped to facade scale.
@@ -451,7 +451,7 @@ export function getWindowSpecs(building) {
 }
 
 function computeWindowSpecs(building) {
-  if (building.type === 'courtyard' || building.variant === 'lighthouse') return [];
+  if ((building.type === 'courtyard' || building.type === 'manor') || building.variant === 'lighthouse') return [];
   const thickness = wallThickness(building);
   const halfW = building.width / 2;
   const halfD = building.depth / 2;
@@ -641,7 +641,7 @@ function subtractWallOpenings(start, end, openings, height, makeRect) {
 /** Thin structural wall rectangles with real door and window openings. */
 export function getWallRects(building) {
   if (building.variant === 'lighthouse') return [];
-  if (building.type === 'courtyard') return getCourtyardWallRects(building);
+  if ((building.type === 'courtyard' || building.type === 'manor')) return getCourtyardWallRects(building);
   const thickness = wallThickness(building);
   const halfW = building.width / 2;
   const halfD = building.depth / 2;
@@ -701,11 +701,11 @@ export function getWallRects(building) {
 /** Window glass is rendered through the openings but remains solid to players. */
 export function getCollisionRects(building) {
   if (building.variant === 'lighthouse') return [];
-  const walls = building.type === 'courtyard' ? getCourtyardWallRects(building) : getWallRects(building);
+  const walls = (building.type === 'courtyard' || building.type === 'manor') ? getCourtyardWallRects(building) : getWallRects(building);
   // Foundations extend below the blueprint base. Keep structural walls solid
   // below that base too, while leaving the door opening itself traversable.
   const structuralWalls = walls.map((wall) => wall.minY <= 0 ? { ...wall, minY: -20 } : wall);
-  if (building.type === 'courtyard') {
+  if ((building.type === 'courtyard' || building.type === 'manor')) {
     // Wing window glass stays solid; the court doorways stay open.
     const wing = getCourtyardWingSpec(building);
     return wing ? [...structuralWalls, ...wing.windows] : structuralWalls;
@@ -806,7 +806,7 @@ export function maxStairFloorsForDepth(depth) {
  */
 export function getInteriorStairSpec(building) {
   if (building.gtaInterior !== null || !building.floors || building.floors < 2) return null;
-  if (building.type === 'courtyard' || building.variant === 'lighthouse' || building.variant === 'observatory') return null;
+  if ((building.type === 'courtyard' || building.type === 'manor') || building.variant === 'lighthouse' || building.variant === 'observatory') return null;
   const thickness = wallThickness(building);
   const floorW = Math.max(0.2, building.width - thickness * 2);
   const floorD = Math.max(0.2, building.depth - thickness * 2);
@@ -973,7 +973,7 @@ export function getObservatoryDeckSpec(building) {
 }
 
 export function getCourtyardGallerySpec(building) {
-  if (!building || building.type !== 'courtyard' || building.gtaInterior) return null;
+  if (!building || (building.type !== 'courtyard' && building.type !== 'manor') || building.gtaInterior) return null;
   const { openingWidth: ow, openingDepth: od } = courtyardDimensions(building);
   if (ow < 3.0 || od < 2.9) return null;
   const stripDepth = 1.15;
@@ -1053,7 +1053,7 @@ function embeddedUpperSurfaceAt(building, point, eyeRelY) {
 }
 
 export function getHorizontalCollisionRects(building) {
-  if (building.variant === 'lighthouse' || building.type === 'courtyard') return [];
+  if (building.variant === 'lighthouse' || (building.type === 'courtyard' || building.type === 'manor')) return [];
   const thickness = wallThickness(building);
   const floorW = Math.max(0.2, building.width - thickness * 2);
   const floorD = Math.max(0.2, building.depth - thickness * 2);
@@ -1285,7 +1285,7 @@ export function getBaySpec(building) {
 function computeBaySpec(building) {
   const massing = building.massing;
   if (!massing || massing.kind !== 'bay-front') return null;
-  if (building.type === 'courtyard' || building.variant === 'lighthouse') return null;
+  if ((building.type === 'courtyard' || building.type === 'manor') || building.variant === 'lighthouse') return null;
   const W = building.width;
   const D = building.depth;
   const H = building.height;
@@ -1398,7 +1398,7 @@ export function getPenthouseSpec(building) {
 function computePenthouseSpec(building) {
   const massing = building.massing;
   if (!massing || massing.kind !== 'penthouse') return null;
-  if (building.type === 'courtyard' || building.type === 'tower') return null;
+  if ((building.type === 'courtyard' || building.type === 'manor') || building.type === 'tower' || building.type === 'spire') return null;
   if (building.variant === 'lighthouse' || building.variant === 'observatory') return null;
   const W = building.width;
   const D = building.depth;
@@ -1589,7 +1589,7 @@ function annexFurnitureSpecs(building, spec) {
 
 /** A second room is added only when there is enough clear floor around it. */
 export function getPartitionSpec(building) {
-  if (building.type === 'courtyard' || building.variant === 'lighthouse') return null;
+  if ((building.type === 'courtyard' || building.type === 'manor') || building.variant === 'lighthouse') return null;
   if (building.width < 4.4 || building.depth < 3.6 || building.height < 2.8) return null;
   const thickness = Math.min(0.12, wallThickness(building));
   const innerW = Math.max(0.5, building.width - wallThickness(building) * 2 - 0.12);
@@ -1639,7 +1639,7 @@ export function getEmbeddedInteriorLightSpecs(building) {
       { color: 0xffc98a, position: [0, Math.max(3.4, h - 0.55), 0], intensity: 13, distance: 17, decay: 1.7 },
     ];
   }
-  if (building.type === 'courtyard') {
+  if ((building.type === 'courtyard' || building.type === 'manor')) {
     return [{ color: 0xffc98a, position: [0, 2.45, 0], intensity: 12, distance: 18, decay: 1.7 }];
   }
   if (building.variant === 'observatory') {
@@ -1744,7 +1744,7 @@ export function getRoomDividerRects(building) {
 const wingSpecCache = new WeakMap();
 
 export function getCourtyardWingSpec(building) {
-  if (!building || building.type !== 'courtyard' || building.gtaInterior) return null;
+  if (!building || (building.type !== 'courtyard' && building.type !== 'manor') || building.gtaInterior) return null;
   let spec = wingSpecCache.get(building);
   if (spec !== undefined) return spec || null;
   spec = computeCourtyardWingSpec(building);
@@ -1970,7 +1970,7 @@ export function getServiceDoorSpec(building) {
 
 function computeServiceDoorSpec(building) {
   if (building.gtaInterior || building.facadeId) return null;
-  if (building.type === 'courtyard' || building.variant === 'lighthouse'
+  if ((building.type === 'courtyard' || building.type === 'manor') || building.variant === 'lighthouse'
     || building.variant === 'observatory' || building.variant === 'tower') return null;
   if (!SERVICE_DOOR_VARIANTS.has(building.variant)) return null;
   const W = building.width;
@@ -3030,7 +3030,7 @@ function getFurnitureSpecsBase(building) {
     return specs.filter((spec) => Math.hypot(spec.x, spec.z) + Math.max(spec.w, spec.d) / 2 < radius);
   }
 
-  if (building.type === 'courtyard') {
+  if ((building.type === 'courtyard' || building.type === 'manor')) {
     // Courtyard furniture belongs in the open court and in the hollow
     // wing rooms. Keep the entrance-to-court lane and every wing doorway
     // lane clear.
@@ -3512,7 +3512,7 @@ export function getLotSpec(building) {
   const rear = Math.max(0.1, clear.rear || 0.1);
 
   // Door path: from the threshold out past the plot edge toward the road.
-  const doorX = building.type === 'courtyard' ? 0 : (building.doorOffset || 0);
+  const doorX = (building.type === 'courtyard' || building.type === 'manor') ? 0 : (building.doorOffset || 0);
   const pathWidth = 0.85;
   const massing = building.massing || null;
   let pathZ0 = depth / 2;
@@ -5010,7 +5010,7 @@ export function addBuildingInterior(kit, group, building, materials, options = {
     }
   }
 
-  const courtyard = building.type === 'courtyard';
+  const courtyard = (building.type === 'courtyard' || building.type === 'manor');
   const lighthouse = building.variant === 'lighthouse';
   const floorMaterial = materials.interiorFloor || wood;
   const ceilingMaterial = materials.ceiling || materials.plinth || trim;

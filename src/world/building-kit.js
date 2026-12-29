@@ -542,6 +542,27 @@ export class BuildingPartKit {
     return last;
   }
 
+  spireCap(group, building, material, trimMaterial = null) {
+    const { width, depth, roofHeight } = building;
+    const base = new THREE.CylinderGeometry(0.01, 1.06, roofHeight, 4, 1);
+    base.rotateY(Math.PI / 4);
+    const mesh = new THREE.Mesh(base, material);
+    mesh.scale.set(width * 0.5, 1, depth * 0.5);
+    mesh.position.set(0, building.height + roofHeight / 2, 0);
+    mesh.name = `${building.id}-spire-cap`;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    if (trimMaterial) {
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), trimMaterial);
+      finial.position.set(0, building.height + roofHeight + 0.08, 0);
+      finial.name = `${building.id}-spire-finial`;
+      finial.castShadow = true;
+      group.add(finial);
+    }
+    return mesh;
+  }
+
   sweepRoof(group, building, material, trimMaterial) {
     const width = building.width + 0.36;
     const depth = building.depth + 0.36;
@@ -731,7 +752,7 @@ export class BuildingPartKit {
     group.userData.buildingKitModular = true;
     const id = building.id;
     const variant = hash32(id, 'building-kit-v1', building.wallTone || 0);
-    const isCourtyard = building.type === 'courtyard';
+    const isCourtyard = building.type === 'courtyard' || building.type === 'manor';
     const doorX = isCourtyard ? 0 : (building.doorOffset || 0);
     const frontZ = building.depth / 2 + 0.11;
     const trim = materials.trim || materials.plinth || materials.foundation;
@@ -742,7 +763,7 @@ export class BuildingPartKit {
     // wears on its skyline. Pure visual dressing above the roof line;
     // footprints, interiors and collision never see these.
     const civ = building.civilization;
-    if (civ && building.type !== 'courtyard') {
+    if (civ && building.type !== 'courtyard' && building.type !== 'manor') {
       const W = building.width;
       const D = building.depth;
       const H = building.height;

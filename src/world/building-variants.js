@@ -80,8 +80,37 @@ export function buildingVariantFor(building, { style = 'island', settlementType 
     return 'house';
   }
 
+  if (type === 'spire') {
+    // Monumental shaft: the tower role family without the lighthouse.
+    if (roll < 0.38) return 'watchtower';
+    if (roll < 0.58) return 'workshop';
+    if ((city || large) && roll < 0.67) return 'observatory';
+    if ((city || large) && roll < 0.74) return 'castle';
+    return 'house';
+  }
+
+  if (type === 'hall') {
+    // Long civic volume: market and guild roles under the steep gable.
+    if (roll < 0.34) return 'shop';
+    if (roll < 0.58) return 'inn';
+    if (roll < 0.74) return 'workshop';
+    if (roll < 0.86) return 'tavern';
+    if (roll < 0.93) return 'granary';
+    return 'house';
+  }
+
+  if (type === 'terrace') {
+    // Urban row block: dense street-level commerce and dwellings.
+    if (roll < 0.28) return 'shop';
+    if (roll < 0.48) return 'workshop';
+    if (roll < 0.60) return 'tavern';
+    if (roll < 0.70) return 'inn';
+    if (roll < 0.78) return 'villa';
+    return 'house';
+  }
+
   if (civ === 'tech' && type !== 'tower' && roll < 0.30) return 'factory';
-  if (type === 'dome' || type === 'courtyard') {
+  if (type === 'dome' || type === 'courtyard' || type === 'manor') {
     if (roll < (civ === 'sacred' ? 0.34 : 0.16)) return 'bathhouse';
     if (roll < 0.42) return 'villa';
     if (roll < 0.58) return 'shop';
@@ -129,7 +158,7 @@ function showcaseEligible(building, role) {
     case 'watchtower':
       return building.type === 'tower';
     case 'bathhouse':
-      return building.type === 'dome' || building.type === 'courtyard';
+      return building.type === 'dome' || building.type === 'courtyard' || building.type === 'manor';
     case 'castle':
       return large && building.type === 'tower';
     default:
@@ -201,7 +230,7 @@ export function assignGtaInteriors(buildings, origin) {
   const anchorOrigin = origin || buildings[0]?.position || { x: 0, y: 0, z: 0 };
   let anchorIndex = 0;
   for (const building of buildings) {
-    if (building.type === 'courtyard' || building.variant === 'lighthouse' || building.variant === 'observatory') {
+    if (building.type === 'courtyard' || building.type === 'manor' || building.variant === 'lighthouse' || building.variant === 'observatory') {
       continue;
     }
     const factors = GTA_INTERIOR_FACTORS[building.variant] || GTA_INTERIOR_FACTORS.house;
@@ -238,7 +267,7 @@ export function assignGtaInteriors(buildings, origin) {
       id: `${building.id}-interior`,
       facadeId: building.id,
       variant: building.variant,
-      type: building.type === 'courtyard' ? 'rect' : building.type,
+      type: building.type === 'courtyard' || building.type === 'manor' ? 'rect' : building.type,
       roofStyle: 'flat',
       width: roomWidth * variation,
       depth: roomDepth * variation,
@@ -421,7 +450,7 @@ function assignBuildingMassing(buildings, options = {}) {
   const plazas = options.plazas || [];
   for (const building of buildings) {
     building.massing = null;
-    if (!building.position || building.type === 'courtyard' || building.type === 'tower') continue;
+    if (!building.position || building.type === 'courtyard' || building.type === 'manor' || building.type === 'tower' || building.type === 'spire') continue;
     if (building.width < 4.6 || building.depth < 3.6 || building.height < 2.8) continue;
     if (MASSING_SKIP_VARIANTS.has(building.variant)) continue;
     const clear = {
@@ -549,7 +578,7 @@ export function addBuildingVariantDetails(kit, group, building, materials) {
   const depth = Math.max(0.8, building.depth || 2.8);
   const height = Math.max(1.2, building.height || 2.8);
   const frontZ = depth / 2 + 0.13;
-  const doorX = building.type === 'courtyard' ? 0 : (building.doorOffset || 0);
+  const doorX = building.type === 'courtyard' || building.type === 'manor' ? 0 : (building.doorOffset || 0);
 
   group.userData.buildingVariant = variant;
   group.userData.buildingVariantRole = BUILDING_VARIANTS[variant].role;

@@ -358,7 +358,7 @@ export function resolveBuildingPalette(materials, building, hints = {}) {
     || (biome === 'dryland' && slope > 0.20);
   const useMasonry = island
     ? stoneEnvironment
-    : building?.type === 'tower' || style === 'stone' || stoneEnvironment;
+    : building?.type === 'tower' || building?.type === 'spire' || style === 'stone' || stoneEnvironment;
   const wallKind = useMasonry ? 'masonry' : 'plaster';
   const variants = materials?.wallVariants?.[wallKind] || materials?.walls || [];
   const toneCount = Math.max(1, variants.length);
@@ -382,6 +382,7 @@ export function resolveBuildingPalette(materials, building, hints = {}) {
   }
   const stoneTrim = useMasonry
     || building?.type === 'tower'
+    || building?.type === 'spire'
     || building?.variant === 'castle'
     || building?.variant === 'lighthouse';
   const result = {

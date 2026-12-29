@@ -155,6 +155,7 @@ export function createIslandSettlementBlueprint(worldSeed, settlement, catalog) 
       islandRadius: island.radius,
       heightSampler: (x, z) => catalog.heightAt(x, z),
       settlementType: settlement.settlementType,
+      settlementTier: settlement.tier || undefined,
       civilization: settlement.civilization || null,
     },
   );

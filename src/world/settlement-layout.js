@@ -12,6 +12,7 @@ import { assignBuildingVariants } from './building-variants.js';
 import { civilizationProfile, pickCivilizationRoof } from './civilizations.js';
 import { hashUnit } from './random.js';
 import { applyBuildingSize, sizeClassFor } from './building-sizes.js';
+import { settlementTierFor, TIER_TYPE_CYCLES } from './settlement-tiers.js';
 
 const BUILDING_GAP = 0.05;
 /**
@@ -130,6 +131,47 @@ function baseDimensionsForType(type, random, style) {
     const domeRadius = Math.min(width, depth) * (0.29 + random() * 0.04);
     return { width, depth, floors: 1, roofHeight: domeRadius + 0.35, domeRadius };
   }
+  if (type === 'hall') {
+    // Long civic volume: market/guild hall under a steep gable.
+    return {
+      width: 5.8 + random() * 2.2,
+      depth: 4.2 + random() * 1.4,
+      floors: style === 'island'
+        ? 1 + (random() > 0.7 ? 1 : 0)
+        : 1 + Math.floor(random() * 2),
+      roofHeight: 1.05 + random() * 0.3,
+    };
+  }
+  if (type === 'terrace') {
+    // Urban row block: wide slab, several storeys, flat urban roof.
+    return {
+      width: 5.4 + random() * 1.8,
+      depth: 3.6 + random() * 1.2,
+      floors: 3 + Math.floor(random() * 2),
+      roofHeight: 0.45,
+    };
+  }
+  if (type === 'spire') {
+    // Slender tall silhouette: small footprint, many storeys,
+    // steep pyramid cap.
+    return {
+      width: 2.6 + random() * 0.8,
+      depth: 2.8 + random() * 0.9,
+      floors: 4 + Math.floor(random() * 3),
+      roofHeight: 1.4 + random() * 0.5,
+    };
+  }
+  if (type === 'manor') {
+    // Grand courtyard house: the courtyard plan at manor scale.
+    return {
+      width: 6.4 + random() * 1.8,
+      depth: 5.4 + random() * 1.4,
+      floors: style === 'island'
+        ? 1 + (random() > 0.6 ? 1 : 0)
+        : 2,
+      roofHeight: 0.5,
+    };
+  }
   return {
     width: 4.0 + random() * 1.6,
     depth: 3.6 + random() * 1.4,
@@ -142,8 +184,8 @@ function baseDimensionsForType(type, random, style) {
 
 function dimensionsForType(type, random, style, scale = 1, city = false, civProfile = null) {
   const dimensions = baseDimensionsForType(type, random, style);
-  if (city && type === 'tower') dimensions.floors += 2;
-  else if (city && type === 'courtyard') dimensions.floors += 1;
+  if (city && (type === 'tower' || type === 'spire')) dimensions.floors += 2;
+  else if (city && (type === 'courtyard' || type === 'manor' || type === 'hall' || type === 'terrace')) dimensions.floors += 1;
   // Civilization massing: monarch towers grow taller, tech blocks gain
   // a storey — deterministic bonuses, never an RNG draw.
   if (civProfile) dimensions.floors += civProfile.floorsBonus?.[type] ?? 0;
@@ -157,7 +199,7 @@ function dimensionsForType(type, random, style, scale = 1, city = false, civProf
 }
 
 function finalizeBuildingRoof(building, style, civProfile = null) {
-  if (civProfile && building.type !== 'courtyard') {
+  if (civProfile && building.type !== 'courtyard' && building.type !== 'manor') {
     // Signature silhouettes per civilization, rolled from the building
     // id hash so placement RNG and the approved plan never change.
     if (building.type === 'dome') {
@@ -171,7 +213,10 @@ function finalizeBuildingRoof(building, style, civProfile = null) {
     return building;
   }
   if (building.type === 'dome') building.roofStyle = 'dome';
-  else if (style === 'island' && building.type !== 'courtyard') {
+  else if (building.type === 'hall') building.roofStyle = 'gable';
+  else if (building.type === 'spire') building.roofStyle = 'hip';
+  else if (building.type === 'terrace') building.roofStyle = 'flat';
+  else if (style === 'island' && building.type !== 'courtyard' && building.type !== 'manor') {
     // Keep some flat roofs and courtyards, while giving the island houses
     // varied low-pitched clay roofs instead of a uniform stone-block skyline.
     building.roofStyle = building.type === 'tower'
@@ -343,6 +388,14 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
   // palette, ornaments). preserveStructure keeps brick-for-brick plans
   // (the spawn village) while still wearing its civilization's roofs.
   const civId = options.civilization || null;
+  const tier = options.settlementTier || settlementTierFor({
+    settlementType: options.settlementType,
+    buildingCount: targetBuildings,
+  });
+  // Structure-preserved plans (the spawn village) keep the legacy
+  // cycle brick-for-brick; streamed plans draw types by tier.
+  const typeCycle = options.preserveStructure ? TYPE_CYCLE : (TIER_TYPE_CYCLES[tier] || TYPE_CYCLE);
+  const towerAllowed = typeCycle.includes('tower');
   const civProfile = options.preserveStructure ? null : civilizationProfile(civId);
   const civRoofProfile = civilizationProfile(civId);
   const heightSampler = options.heightSampler ?? ((x, z) => sampleHeight(x, z, worldSeed));
@@ -367,9 +420,9 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
     const streamedPlaza = Boolean(islandRadius);
     const attempts = targetCount * (streamedPlaza ? 10 : 8);
     for (let attempt = 0; attempt < attempts && placed < targetCount && buildings.length < targetBuildings; attempt += 1) {
-      let type = TYPE_CYCLE[(attempt + plazas.indexOf(plaza) * 4) % TYPE_CYCLE.length];
+      let type = typeCycle[(attempt + plazas.indexOf(plaza) * 4) % typeCycle.length];
       const candidateKey = `${id}-plaza-${plazas.indexOf(plaza)}-attempt-${attempt}`;
-      if (civProfile && type === 'flat' && hashUnit(candidateKey, 'civ-tower-v1') < civProfile.towerBias) type = 'tower';
+      if (civProfile && towerAllowed && type === 'flat' && hashUnit(candidateKey, 'civ-tower-v1') < civProfile.towerBias) type = 'tower';
       const sizeClass = sizeClassFor(candidateKey, type);
       const dimensions = applyBuildingSize(
         dimensionsForType(type, random, style, buildingScale, city, civProfile),
@@ -394,7 +447,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
         position: { x, y: heightSampler(x, z), z },
         width: dimensions.width,
         depth: dimensions.depth,
-        height: dimensions.floors * (type === 'tower' ? 3.4 : 3.2),
+        height: dimensions.floors * (type === 'tower' || type === 'spire' ? 3.4 : 3.2),
         roofHeight: dimensions.roofHeight,
         domeRadius: dimensions.domeRadius || 0,
         rotation: Math.atan2(directionX, directionZ),
@@ -443,9 +496,9 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
       let attempts = 0;
 
       while (sidePlaced < MAX_PER_SIDE && cursor < length - 1.5 * buildingScale && attempts < 90 && buildings.length < targetBuildings) {
-        let type = TYPE_CYCLE[(buildings.length + roadIndex * 3 + sidePlaced) % TYPE_CYCLE.length];
+        let type = typeCycle[(buildings.length + roadIndex * 3 + sidePlaced) % typeCycle.length];
         const candidateKey = `${id}-road-${roadIndex}-side-${side}-attempt-${attempts}`;
-        if (civProfile && type === 'flat' && hashUnit(candidateKey, 'civ-tower-v1') < civProfile.towerBias) type = 'tower';
+        if (civProfile && towerAllowed && type === 'flat' && hashUnit(candidateKey, 'civ-tower-v1') < civProfile.towerBias) type = 'tower';
         const sizeClass = sizeClassFor(candidateKey, type);
         const dimensions = applyBuildingSize(
           dimensionsForType(type, random, style, buildingScale, city, civProfile),
@@ -481,7 +534,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
             position: { x, y: heightSampler(x, z), z },
             width: dimensions.width,
             depth: dimensions.depth,
-            height: dimensions.floors * (type === 'tower' ? 3.4 : 3.2),
+            height: dimensions.floors * (type === 'tower' || type === 'spire' ? 3.4 : 3.2),
             roofHeight: dimensions.roofHeight,
             domeRadius: dimensions.domeRadius || 0,
             rotation: Math.atan2(directionX, directionZ),
@@ -560,9 +613,9 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
       if (length < 6 * buildingScale) continue;
       const side = random() < 0.5 ? -1 : 1;
       const along = 2 * buildingScale + random() * Math.max(0.5, length - 4 * buildingScale);
-      let type = TYPE_CYCLE[Math.floor(random() * TYPE_CYCLE.length)];
+      let type = typeCycle[Math.floor(random() * typeCycle.length)];
       const candidateKey = `${id}-fill-${fillAttempts}`;
-      if (civProfile && type === 'flat' && hashUnit(candidateKey, 'civ-tower-v1') < civProfile.towerBias) type = 'tower';
+      if (civProfile && towerAllowed && type === 'flat' && hashUnit(candidateKey, 'civ-tower-v1') < civProfile.towerBias) type = 'tower';
       const sizeClass = sizeClassFor(candidateKey, type);
       const dimensions = applyBuildingSize(
         dimensionsForType(type, random, style, buildingScale, city, civProfile),
@@ -590,7 +643,7 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
           position: { x, y: heightSampler(x, z), z },
           width: dimensions.width,
           depth: dimensions.depth,
-          height: dimensions.floors * (type === 'tower' ? 3.4 : 3.2),
+          height: dimensions.floors * (type === 'tower' || type === 'spire' ? 3.4 : 3.2),
           roofHeight: dimensions.roofHeight,
           domeRadius: dimensions.domeRadius || 0,
           rotation: Math.atan2(directionX, directionZ),

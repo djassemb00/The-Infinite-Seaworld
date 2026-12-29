@@ -32,7 +32,7 @@ const TAU = Math.PI * 2;
 export const CIVILIZATION_PROFILES = Object.freeze({
   magic: {
     towerBias: 0.30,
-    floorsBonus: { tower: 1 },
+    floorsBonus: { tower: 1, spire: 1 },
     roofs: { spire: 0.45, hip: 0.18, dome: 0.14, gable: 0.12, jagged: 0.11 },
     roofHeightScale: { spire: 1.9, jagged: 1.3, pagoda: 1.5 },
     palette: {
@@ -58,7 +58,7 @@ export const CIVILIZATION_PROFILES = Object.freeze({
   },
   tech: {
     towerBias: 0.18,
-    floorsBonus: { tower: 1, flat: 1 },
+    floorsBonus: { tower: 1, spire: 1, flat: 1, terrace: 1, hall: 1 },
     roofs: { slab: 0.50, flat: 0.28, gable: 0.12, hip: 0.10 },
     roofHeightScale: { slab: 0.35 },
     palette: {
@@ -71,7 +71,7 @@ export const CIVILIZATION_PROFILES = Object.freeze({
   },
   demon: {
     towerBias: 0.34,
-    floorsBonus: { tower: 1 },
+    floorsBonus: { tower: 1, spire: 1 },
     roofs: { jagged: 0.46, spire: 0.20, hip: 0.14, gable: 0.12, flat: 0.08 },
     roofHeightScale: { jagged: 1.35, spire: 1.7 },
     palette: {
@@ -84,7 +84,7 @@ export const CIVILIZATION_PROFILES = Object.freeze({
   },
   sacred: {
     towerBias: 0.12,
-    floorsBonus: { dome: 1, tower: 0 },
+    floorsBonus: { dome: 1, tower: 0, spire: 0 },
     roofs: { onion: 0.42, dome: 0.28, spire: 0.16, hip: 0.14 },
     roofHeightScale: { onion: 1.35, spire: 1.6 },
     palette: {

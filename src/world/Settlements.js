@@ -559,7 +559,7 @@ export class SettlementField {
     );
 
     const wallMaterial = palette.wall;
-    if (building.type === 'courtyard') {
+    if (building.type === 'courtyard' || building.type === 'manor') {
       addCourtyardWalls(group, building, wallMaterial, palette.roof, detailMaterials);
     } else if (building.variant === 'lighthouse') {
       wallMaterial.side = THREE.DoubleSide;
@@ -579,7 +579,9 @@ export class SettlementField {
           `${building.id}-wall`,
         );
       }
-      if (palette.roofStyle === 'hip') {
+      if (building.type === 'spire' && palette.roofStyle === 'hip') {
+        this.buildingKit.spireCap(group, building, palette.roof, palette.trim);
+      } else if (palette.roofStyle === 'hip') {
         this.buildingKit.hipRoof(group, building, palette.roof);
       } else if (palette.roofStyle === 'gable') {
         this.buildingKit.gableRoof(group, building, palette.roof, wallMaterial, detailMaterials);

@@ -330,7 +330,7 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
   const foundationHeight = Math.max(0.35, foundationTop - foundationBottom);
   box(buckets.foundation, [building.width + 0.3, foundationHeight, building.depth + 0.3], [0, (foundationTop + foundationBottom) / 2, 0], matrix);
 
-  if (building.type === 'courtyard') {
+  if (building.type === 'courtyard' || building.type === 'manor') {
     // Shell walls mirror getCourtyardWallRects: hollow enterable wing
     // rooms or solid blocks for undersized wings (glass added below).
     for (const wallRect of getCourtyardWallRects(building)) {
@@ -414,6 +414,16 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
     cylinder(buckets.dome, [radius, radius], 0.35, 32, [0, building.height + 0.25, 0], matrix);
     const geometry = new THREE.SphereGeometry(radius, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
     addGeometry(buckets.dome, geometry, matrix.clone().multiply(localMatrix([0, building.height + 0.4, 0], null, [1, 0.8, 1])));
+  } else if (building.type === 'spire' && building.roofStyle === 'hip') {
+    // Tier spire: monumental pyramid cap with a finial ball, matching
+    // the spawn renderer's spireCap silhouette.
+    const width = building.width + 0.36;
+    const depth = building.depth + 0.36;
+    const height = Math.max(0.8, building.roofHeight || 1.2);
+    addGeometry(roof, makeSpireGeometry(width, depth, height),
+      matrix.clone().multiply(localMatrix([0, building.height + 0.08, 0])));
+    addGeometry(roof, new THREE.SphereGeometry(0.16, 10, 8),
+      matrix.clone().multiply(localMatrix([0, building.height + 0.08 + height, 0])));
   } else if (building.roofStyle === 'hip') {
     // Use the same hip geometry as BuildingPartKit rather than a four-sided
     // cone, so rectangular buildings keep a real ridge in streamed islands.
@@ -484,7 +494,7 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
     const variantGroup = new THREE.Group();
     buildingKit.addDetails(variantGroup, building, detailMaterials);
     mergeKitGroup(variantGroup, building, matrix);
-    if (building.type === 'courtyard') {
+    if (building.type === 'courtyard' || building.type === 'manor') {
       // Wing window glass in the exterior scope, from the shared spec.
       const wingSpec = getCourtyardWingSpec(building);
       if (wingSpec?.windows.length) {

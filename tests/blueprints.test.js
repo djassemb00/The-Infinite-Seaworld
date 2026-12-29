@@ -42,7 +42,9 @@ test('settlement and dungeon blueprints are deterministic', () => {
 
 test('island restyle preserves the original deterministic settlement plan', () => {
   const island = createSpawnVerticalSlice('SEA-2026').settlement;
-  const original = createSettlementBlueprint('SEA-2026', 'spawn-village', { x: 0, z: 0 }, 'medieval');
+  // The spawn plan is structure-preserved; the restyle comparison must
+  // pass the same flag, or the direct call would draw streamed tier types.
+  const original = createSettlementBlueprint('SEA-2026', 'spawn-village', { x: 0, z: 0 }, 'medieval', 'medieval', { preserveStructure: true, targetBuildings: 49 });
   assert.equal(island.style, 'island');
   assert.equal(island.seed, original.seed);
   assert.deepEqual(
@@ -84,7 +86,9 @@ test('settlement has an organic lane hierarchy with direct alley frontages', () 
   assert.ok(buildings.some((building) => building.frontagePlazaId), 'houses must face the public squares');
   for (const building of buildings) {
     assert.ok(Number.isFinite(building.rotation));
-    assert.ok(['flat', 'courtyard', 'dome', 'tower'].includes(building.type));
+    // Tier cycles: hamlets stay legacy-simple, grander tiers unlock
+    // hall/manor/terrace/spire (see tests/settlement-tiers.test.js).
+    assert.ok(['flat', 'courtyard', 'dome', 'tower', 'hall', 'terrace', 'spire', 'manor'].includes(building.type));
     if (building.frontagePlazaId) {
       assert.ok(plazaById.has(building.frontagePlazaId));
       assert.equal(building.frontageRoadId, null);
