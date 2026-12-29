@@ -460,6 +460,8 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
     settlementType: options.settlementType ?? 'village',
     civilization: civId,
     preserveStructure: options.preserveStructure || false,
+    roads,
+    plazas,
     origin: center,
   });
 

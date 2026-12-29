@@ -2944,8 +2944,12 @@ function getFurnitureSpecsBase(building) {
     const overlapsFrontAisle = spec.z + spec.d / 2 > aisleStart
       && spec.z - spec.d / 2 < aisleFinish
       && Math.abs(spec.x - door.x) < aisleHalf + spec.w / 2 + INTERIOR_PLAYER_RADIUS;
+    // Only same-floor pieces collide: penthouse/annex specs pushed earlier
+    // carry a baseY on their own level and may share XZ with the ground
+    // floor freely (the test suite's overlap check skips cross-floor too).
     const overlapsFurniture = avoidOverlap && isSolidFurniture(spec) && specs.some((other) => (
       isSolidFurniture(other)
+      && Math.abs(other.baseY ?? 0) < 0.1
       && Math.abs(spec.x - other.x) < (spec.w + other.w) / 2 + 0.06
       && Math.abs(spec.z - other.z) < (spec.d + other.d) / 2 + 0.06
     ));

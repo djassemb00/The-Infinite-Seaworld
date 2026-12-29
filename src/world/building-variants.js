@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { hash32, hashUnit } from './random.js';
-import { addBuildingInterior, getBalconySpec, getDoorSpec, getLotSpec, INTERIOR_FLOOR_HEIGHT, maxStairFloorsForDepth } from './building-interior.js';
+import { addBuildingInterior, getAnnexSpec, getBalconySpec, getDoorSpec, getLotSpec, INTERIOR_FLOOR_HEIGHT, maxStairFloorsForDepth } from './building-interior.js';
 import { isLargeBuilding, normalizeSizeClass } from './building-sizes.js';
-import { buildingContains, localToWorld } from './building-geometry.js';
+import { buildingContains, buildingFootprintsOverlap, localToWorld, roadPath } from './building-geometry.js';
 
 /**
  * Visual roles share the existing oriented building footprint. They intentionally
@@ -111,7 +111,7 @@ export function assignBuildingVariants(buildings, options = {}) {
     building.variant = buildingVariantFor(building, options);
   }
   assignLotClearances(buildings);
-  assignBuildingMassing(buildings);
+  assignBuildingMassing(buildings, options);
   assignGtaInteriors(buildings, options.origin);
   return buildings;
 }
@@ -278,7 +278,96 @@ function assignLotClearances(buildings) {
   }
 }
 
-function assignBuildingMassing(buildings) {
+/**
+ * Protrusion rectangles (building-local) for a candidate massing, from
+ * the same specs the kit builds. Annexes reuse getAnnexSpec directly;
+ * bay/arcade/turret mirror the kit formulas. Penthouses sit on the
+ * roof and never protrude, so they need no rectangle.
+ */
+function massingProtrusionRects(building, massing) {
+  const W = building.width;
+  const D = building.depth;
+  switch (massing.kind) {
+    case 'side-annex':
+    case 'rear-annex': {
+      const spec = getAnnexSpec({ ...building, massing });
+      return spec ? [{ x: spec.cx, z: spec.cz, w: spec.w, d: spec.d }] : null;
+    }
+    case 'bay-front': {
+      const bayW = Math.min(Math.max(W * 0.36, 1.6), 2.7);
+      const bayD = massing.extension || 0.85;
+      return [{ x: massing.side * (W / 2 - bayW / 2 - 0.3), z: D / 2 + bayD / 2 - 0.06, w: bayW, d: bayD }];
+    }
+    case 'arcade':
+      return [{ x: 0, z: D / 2 + 0.45, w: W * 0.9, d: 1.0 }];
+    case 'turret': {
+      const tr = Math.min(Math.max(Math.min(W, D) * 0.105, 0.5), 0.8);
+      return (massing.corners || []).map((side) => ({
+        x: side * (W / 2 - tr * 0.38), z: D / 2 - tr * 0.38, w: tr * 2.16, d: tr * 2.16,
+      }));
+    }
+    default:
+      return [];
+  }
+}
+
+function segmentDistance(px, pz, a, b) {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  let t = ((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1e-9);
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (a.x + dx * t), pz - (a.z + dz * t));
+}
+
+/**
+ * Hard geometric gate for candidate massing: its protrusion rects must
+ * not intersect any neighbour footprint (exact SAT) nor cross a road
+ * edge or plaza rim. Facade-probe clearances alone missed rotated
+ * neighbours and never saw streets, letting annexes grow into the
+ * adjacent house and arcades hang over the roadway.
+ */
+function massingFits(buildings, building, massing, roadPaths, plazas) {
+  const rects = massingProtrusionRects(building, massing);
+  if (!rects) return false;
+  for (const rect of rects) {
+    if (![rect.x, rect.z, rect.w, rect.d].every(Number.isFinite)) continue;
+    const w = Math.abs(rect.w);
+    const d = Math.abs(rect.d);
+    const center = localToWorld(building, rect.x, rect.z);
+    const pseudo = {
+      position: { x: center.x, y: building.position.y, z: center.z },
+      width: w, depth: d, rotation: building.rotation || 0,
+    };
+    for (const other of buildings) {
+      if (other === building || !other.position) continue;
+      if (buildingFootprintsOverlap(pseudo, other, 0.02)) return false;
+    }
+    if (roadPaths.length || plazas.length) {
+      const hw = w / 2;
+      const hd = d / 2;
+      const probes = [
+        [-hw, -hd], [0, -hd], [hw, -hd], [hw, 0],
+        [hw, hd], [0, hd], [-hw, hd], [-hw, 0],
+      ];
+      for (const [lx, lz] of probes) {
+        const point = localToWorld(building, rect.x + lx, rect.z + lz);
+        for (const { path, half } of roadPaths) {
+          for (let i = 0; i < path.length - 1; i++) {
+            if (segmentDistance(point.x, point.z, path[i], path[i + 1]) - half < 0.03) return false;
+          }
+        }
+        for (const plaza of plazas) {
+          if (Math.hypot(point.x - plaza.x, point.z - plaza.z) - plaza.radius < 0.03) return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+function assignBuildingMassing(buildings, options = {}) {
+  const roadPaths = (options.roads || []).map((road) => ({ path: roadPath(road), half: (road.width || 0) / 2 }));
+  const plazas = options.plazas || [];
   for (const building of buildings) {
     building.massing = null;
     if (!building.position || building.type === 'courtyard' || building.type === 'tower') continue;
@@ -328,7 +417,10 @@ function assignBuildingMassing(buildings) {
       : [penthouse, bayFront, turret];
     for (const make of options) {
       const massing = make();
-      if (massing) { building.massing = massing; break; }
+      if (massing && massingFits(buildings, building, massing, roadPaths, plazas)) {
+        building.massing = massing;
+        break;
+      }
     }
   }
 }
