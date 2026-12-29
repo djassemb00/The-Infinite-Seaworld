@@ -22,12 +22,15 @@ test('door step spec bridges downhill thresholds and bows out when level', () =>
 
   const spec = getDoorStepSpec(building(), -1.2);
   assert.ok(spec, 'a 1.2m drop gets steps');
-  assert.equal(spec.steps.length, 5, 'five treads for 1.2m');
-  assert.ok(Math.abs(spec.steps[0].topY - -0.02) < 1e-9, 'first tread at the threshold');
+  assert.equal(spec.steps.length, 6, 'six treads for 1.2m at the even-riser rhythm');
+  const riser = -spec.steps[0].topY;
+  assert.ok(riser > 0.15 && riser < 0.2, 'first riser shares the rhythm, not a token 0.02 lip');
   for (let i = 1; i < spec.steps.length; i++) {
-    assert.ok(Math.abs(spec.steps[i].topY - (spec.steps[i - 1].topY - 0.26)) < 1e-9, 'treads descend evenly');
+    assert.ok(Math.abs((spec.steps[i - 1].topY - spec.steps[i].topY) - riser) < 1e-9, 'risers descend evenly');
     assert.ok(spec.steps[i].z > spec.steps[i - 1].z, 'treads march outward');
   }
+  assert.ok(Math.abs((spec.steps[spec.steps.length - 1].topY + 1.2) - riser) < 0.02,
+    'landing riser to the ground matches the rhythm');
   const last = spec.steps[spec.steps.length - 1];
   assert.ok(last.topY > -1.2 && last.topY < -0.8, 'last tread lands near the ground');
   assert.ok(last.y - last.h / 2 <= -1.2 + 0.05, 'lowest step buried into the slope');
@@ -99,8 +102,12 @@ test('spawn entrance steps never cross the road edge or plaza rim', (context) =>
   for (const building of blueprint.buildings) {
     if (building.variant === 'lighthouse' || building.type === 'courtyard') continue;
     const doorX = getDoorSpec(building).x;
-    const foot = localToWorld(building, doorX, building.depth / 2 + 2.5);
-    const spec = getDoorStepSpec(building, sampleHeight(foot.x, foot.z, 'SEA-2026') - building.position.y);
+    const groundAt = (lz) => {
+      const world = localToWorld(building, doorX, lz);
+      const y = sampleHeight(world.x, world.z, 'SEA-2026');
+      return Number.isFinite(y) ? y - building.position.y : NaN;
+    };
+    const spec = getDoorStepSpec(building, groundAt);
     if (!spec) continue;
     stepped++;
     const w = spec.steps[0].w;

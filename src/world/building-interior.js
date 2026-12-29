@@ -42,19 +42,54 @@ export function worldToBuildingLocal(building, x, z) {
 /**
  * Entrance steps for a downhill door. Buildings sit at their highest
  * corner height, so on a slope the front door's threshold can float
- * above the ground/road; these stone treads bridge from the threshold
- * down to `groundLocalY` (terrain height relative to the building
- * base, sampled in front of the door). Returns null when the ground
- * is essentially level with the threshold. Visual only: steps live
+ * above the ground/road; stone treads bridge from the threshold down
+ * to the terrain the toes land on. `ground` is terrain height
+ * relative to the building base: either a scalar (constant profile,
+ * the legacy/test path) or a function localZ -> localY sampling the
+ * facing ray from the facade outward. Returns null when the ground
+ * at the wall is essentially level with the threshold (< 0.10m drop:
+ * the plinth alone grounds such a door). Visual only: steps live
  * outside the footprint and never affect collision or interiors.
+ *
+ * Consistency: every staircase uses even risers (~0.18m target) from
+ * sill to landing, sized by the drop at its own toe (refined against
+ * the profile), with uniform 0.34m treads whose blocks bury into
+ * their own footprint's slope. The old fixed 0.26m rhythm with a
+ * -0.02 first tread ended in an arbitrary final cliff (0.06-0.35m by
+ * house), which read as mismatched, improvised blocks house to house.
  */
 export function getDoorStepSpec(building, groundLocalY) {
-  if (!building || !Number.isFinite(groundLocalY) || groundLocalY >= -0.08) return null;
+  if (!building) return null;
   const door = getDoorSpec(building);
-  const drop = -groundLocalY;
-  let count = Math.min(8, Math.max(1, Math.ceil((drop - 0.08) / 0.26)));
+  const probe = typeof groundLocalY === 'function' ? groundLocalY : () => groundLocalY;
+  const facadeZ = building.depth / 2;
+  const wallZ = facadeZ + 0.11;
+  const gWall = probe(wallZ);
+  if (!Number.isFinite(gWall)) return null;
+  const dropWall = -gWall;
+  if (dropWall < 0.10) return null;
+  const safeProbe = (localZ) => {
+    const y = probe(localZ);
+    return Number.isFinite(y) ? y : gWall;
+  };
   const width = Math.min(Math.max(door.width + 0.5, 1.1), Math.max(0.6, building.width - 0.3));
-  let frontZ = building.depth / 2 + 0.11;
+  const RISER_TARGET = 0.18;
+  const TREAD_D = 0.34;
+  const MAX_TREADS = 8;
+  // Risers including the landing step down to the terrain at the toe.
+  const countForDrop = (drop) => Math.min(MAX_TREADS, Math.max(1, Math.round(drop / RISER_TARGET) - 1));
+  let count = countForDrop(dropWall);
+  let dropUse = dropWall;
+  for (let iter = 0; iter < 3; iter += 1) {
+    const refined = Math.max(-safeProbe(wallZ + count * TREAD_D), dropWall * 0.55);
+    const next = countForDrop(refined);
+    dropUse = refined;
+    if (next === count) break;
+    count = next;
+  }
+  let treadD = TREAD_D;
+  let frontZ = wallZ;
+  let lipTop = null;
   // Entrance steps belong to the lot, never to the street: the toe
   // must stop a margin inside the road edge / plaza rim the door
   // serves (frontageGap, measured door-to-edge in the layout).
@@ -63,22 +98,27 @@ export function getDoorStepSpec(building, groundLocalY) {
   // with the front wall, as deep as the lot allows; when the facade
   // is effectively at the street edge, the plinth alone grounds the
   // door and no step is projected at all.
-  let treadD = 0.38;
   if (Number.isFinite(building.frontageGap)) {
     const toeRoom = building.frontageGap - 0.25;
     if (toeRoom < 0.05) return null;
-    const fit = Math.floor((toeRoom - 0.11) / 0.38);
-    if (fit >= 1 && fit < count) count = fit;
-    else if (fit < 1) {
+    const fit = Math.floor((toeRoom - 0.11) / TREAD_D);
+    if (fit >= 1 && fit < count) {
+      count = fit;
+      dropUse = Math.max(-safeProbe(wallZ + count * TREAD_D), dropWall * 0.55);
+    } else if (fit < 1) {
       count = 1;
       treadD = toeRoom;
-      frontZ = building.depth / 2;
+      frontZ = facadeZ;
+      lipTop = -0.02;
     }
   }
-  const bottomY = groundLocalY - 0.3;
+  const riser = lipTop === null ? dropUse / (count + 1) : 0;
   const steps = [];
   for (let i = 0; i < count; i += 1) {
-    const topY = -0.02 - 0.26 * i;
+    const topY = lipTop === null ? -riser * (i + 1) : lipTop;
+    const zBack = frontZ + i * treadD;
+    const zFront = zBack + treadD;
+    const bottomY = Math.min(safeProbe(zBack), safeProbe(zFront)) - 0.25;
     const h = Math.max(0.3, topY - bottomY);
     steps.push({
       w: width,
@@ -86,11 +126,11 @@ export function getDoorStepSpec(building, groundLocalY) {
       d: treadD,
       x: door.x,
       y: topY - h / 2,
-      z: frontZ + treadD / 2 + i * treadD,
+      z: zBack + treadD / 2,
       topY,
     });
   }
-  return { steps, run: treadD * count, groundLocalY };
+  return { steps, run: treadD * count, groundLocalY: gWall };
 }
 
 export function getDoorSpec(building) {

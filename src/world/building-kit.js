@@ -790,21 +790,25 @@ export class BuildingPartKit {
 
     // Entrance steps: on a downhill frontage the threshold (building
     // base = highest corner) floats above the road; stone treads
-    // bridge from the door down to the sampled ground at their foot.
+    // bridge from the door down to the terrain the toes land on.
     if (materials.lotHeightSampler && building.position && building.variant !== 'lighthouse') {
       const doorSpec = getDoorSpec(building);
-      const footWorld = localToWorld(building, doorSpec.x, building.depth / 2 + 2.5);
-      const groundWorldY = materials.lotHeightSampler(footWorld.x, footWorld.z);
-      if (Number.isFinite(groundWorldY)) {
-        const stepSpec = getDoorStepSpec(building, groundWorldY - building.position.y);
-        if (stepSpec) {
+      // Terrain profile along the door's facing ray (building-local
+      // heights): even risers are sized to the ground at the wall
+      // and at the toes, not one sample 2.5m ahead.
+      const groundAtLocal = (localZ) => {
+        const world = localToWorld(building, doorSpec.x, localZ);
+        const y = materials.lotHeightSampler(world.x, world.z);
+        return Number.isFinite(y) ? y - building.position.y : NaN;
+      };
+      const stepSpec = getDoorStepSpec(building, groundAtLocal);
+      if (stepSpec) {
           const stepMat = materials.foundation || trim;
           for (let i = 0; i < stepSpec.steps.length; i += 1) {
             const step = stepSpec.steps[i];
             this.box(group, stepMat, [step.w, step.h, step.d], [step.x, step.y, step.z],
               `${id}-door-step-${i}`, 'base', 'door-steps');
           }
-        }
       }
     }
 
