@@ -529,6 +529,20 @@ export function updateCloudShadow(offsetX, offsetZ, darken) {
     Number.isFinite(darken) ? darken : 0, 0, 0.75);
 }
 
+// Shared seasonal snow state: coverage amount (0..1) and the snow
+// line altitude; the shader lays snow above the line on flat ground.
+export const snowUniforms = {
+  uSnowAmount: { value: 0 },
+  uSnowLine: { value: 3000 },
+};
+
+export function updateSnow(amount, lineY) {
+  snowUniforms.uSnowAmount.value = THREE.MathUtils.clamp(
+    Number.isFinite(amount) ? amount : 0, 0, 1);
+  snowUniforms.uSnowLine.value = THREE.MathUtils.clamp(
+    Number.isFinite(lineY) ? lineY : 3000, -100, 3500);
+}
+
 export function createTerrainMaterial(terrainTextures, highQuality) {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -543,12 +557,22 @@ export function createTerrainMaterial(terrainTextures, highQuality) {
     shader.uniforms.uSurfaceMap = { value: terrainTextures.surfaceMap ?? terrainTextures.map };
     shader.uniforms.uSurfaceBumpMap = { value: terrainTextures.surfaceBumpMap ?? terrainTextures.bumpMap };
     shader.uniforms.uSandTime = sandTimeUniform;
+    shader.uniforms.uCloudMap = cloudShadowUniforms.uCloudMap;
+    shader.uniforms.uCloudOffset = cloudShadowUniforms.uCloudOffset;
+    shader.uniforms.uCloudDarken = cloudShadowUniforms.uCloudDarken;
+    shader.uniforms.uSnowAmount = snowUniforms.uSnowAmount;
+    shader.uniforms.uSnowLine = snowUniforms.uSnowLine;
     shader.vertexShader = `
       attribute vec2 surfaceWeights;
       varying vec2 vSurfaceWeights;
       varying vec3 vSandWorldPos;
+      varying vec3 vTerrainNormal;
       ${shader.vertexShader}
     `;
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <beginnormal_vertex>',
+      '#include <beginnormal_vertex>\n  vTerrainNormal = normalize(mat3(modelMatrix) * objectNormal);',
+    );
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
       '#include <begin_vertex>\n  vSurfaceWeights = surfaceWeights;\n  vSandWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;',
@@ -559,8 +583,11 @@ export function createTerrainMaterial(terrainTextures, highQuality) {
       uniform sampler2D uCloudMap;
       uniform vec2 uCloudOffset;
       uniform float uCloudDarken;
+      uniform float uSnowAmount;
+      uniform float uSnowLine;
       varying vec2 vSurfaceWeights;
       varying vec3 vSandWorldPos;
+      varying vec3 vTerrainNormal;
       ${shader.fragmentShader}
     `;
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -568,7 +595,14 @@ export function createTerrainMaterial(terrainTextures, highQuality) {
       `#include <color_fragment>
       // Cloud shadows: drift the shared density field with the wind
       // and dim the ground where the cloud deck overhead is thick.
-      diffuseColor.rgb *= 1.0 - uCloudDarken * texture2D(uCloudMap, vSandWorldPos.xz * 0.00032 + uCloudOffset).r;`,
+      diffuseColor.rgb *= 1.0 - uCloudDarken * texture2D(uCloudMap, vSandWorldPos.xz * 0.00032 + uCloudOffset).r;
+      // Seasonal snow: blankets flat ground above the snow line,
+      // with the cloud field breaking the edge into drifts.
+      float snowNoise = texture2D(uCloudMap, vSandWorldPos.xz * 0.0016 + uCloudOffset * 2.0).r;
+      float snowMask = uSnowAmount
+        * smoothstep(uSnowLine - 70.0, uSnowLine + 70.0, vSandWorldPos.y + (snowNoise - 0.5) * 180.0)
+        * smoothstep(0.42, 0.72, vTerrainNormal.y);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.93, 0.98), clamp(snowMask, 0.0, 1.0));`,
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',

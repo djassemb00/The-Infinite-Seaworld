@@ -303,6 +303,39 @@ function rainStreakTexture() {
   return tex;
 }
 
+function snowflakeTexture() {
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 32;
+    const ctx = canvas.getContext('2d');
+    const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.5, 'rgba(245,250,255,0.55)');
+    g.addColorStop(1, 'rgba(245,250,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 32, 32);
+    return new THREE.CanvasTexture(canvas);
+  }
+  const w = 16;
+  const data = new Uint8Array(w * w * 4);
+  for (let y = 0; y < w; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = x / w - 0.5;
+      const dy = y / w - 0.5;
+      const d = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) * 2);
+      const i = (y * w + x) * 4;
+      data[i] = 255;
+      data[i + 1] = 252;
+      data[i + 2] = 255;
+      data[i + 3] = Math.round(240 * d);
+    }
+  }
+  const tex = new THREE.DataTexture(data, w, w, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  return tex;
+}
+
 // ------------------------------------------------------------ cloud puffs
 
 export class CloudPuffs {
@@ -390,15 +423,38 @@ export class Rain {
       this.positions[i * 3 + 2] = Math.sin(ang) * dist;
       this.fallSpeed[i] = 15 + rand() * 7;
     }
+    this.mode = 'rain';
+    this.fallFactor = 1;
+    this.snowTime = 0;
+    this.rainTex = rainStreakTexture();
+    this.snowTex = null;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
     this.material = new THREE.PointsMaterial({
-      map: rainStreakTexture(), size: 1.35, transparent: true, opacity: 0,
+      map: this.rainTex, size: 1.35, transparent: true, opacity: 0,
       depthWrite: false, color: 0xcfe0f2, sizeAttenuation: true,
     });
     this.points = new THREE.Points(geo, this.material);
     this.points.frustumCulled = false;
     this.points.visible = false;
+  }
+
+  /** Switch precipitation flavour: fast slanted rain or slow drifting snow. */
+  setPrecipitation(mode) {
+    const next = mode === 'snow' ? 'snow' : 'rain';
+    if (next === this.mode) return;
+    this.mode = next;
+    if (next === 'snow') {
+      if (!this.snowTex) this.snowTex = snowflakeTexture();
+      this.material.map = this.snowTex;
+      this.material.size = 2.3;
+      this.fallFactor = 0.16;
+    } else {
+      this.material.map = this.rainTex;
+      this.material.size = 1.35;
+      this.fallFactor = 1;
+    }
+    this.material.needsUpdate = true;
   }
 
   /**
@@ -414,13 +470,19 @@ export class Rain {
     if (!this.points.visible) return;
     const wx = finite(windX) * 0.85 * step;
     const wz = finite(windZ) * 0.85 * step;
+    this.snowTime += step;
+    const snowy = this.mode === 'snow';
     const halfH = this.height / 2;
     const pos = this.positions;
     for (let i = 0; i < this.count; i++) {
       const j = i * 3;
       pos[j] += wx;
       pos[j + 2] += wz;
-      pos[j + 1] -= this.fallSpeed[i] * step;
+      if (snowy) {
+        pos[j] += Math.sin(this.snowTime * 1.7 + i * 1.37) * step * 1.5;
+        pos[j + 2] += Math.cos(this.snowTime * 1.25 + i * 2.11) * step * 1.2;
+      }
+      pos[j + 1] -= this.fallSpeed[i] * this.fallFactor * step;
       if (pos[j + 1] < -halfH) pos[j + 1] += this.height;
       // Wrap horizontally so slant never evacuates the cylinder.
       if (pos[j] > this.radius) pos[j] -= 2 * this.radius;
@@ -433,7 +495,8 @@ export class Rain {
   }
 
   dispose() {
-    this.material.map?.dispose?.();
+    this.rainTex?.dispose?.();
+    this.snowTex?.dispose?.();
     this.points.geometry?.dispose?.();
     this.material.dispose();
   }

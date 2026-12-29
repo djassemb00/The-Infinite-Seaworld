@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seasonAt, seasonalDaylightAmplitude } from './seasons.js';
 
 /**
  * Pure day/night cycle math shared by the renderer loop.
@@ -83,10 +84,15 @@ export function draconicPhaseAtDay(totalDays) {
  * `moonPhase01` defaults to full (0.5) and `draconicPhase01` to 0 so
  * legacy callers keep the original full-moon-at-midnight behaviour.
  */
-export function sampleDayNight(phase, target = {}, moonPhase01 = 0.5, draconicPhase01 = 0) {
+export function sampleDayNight(phase, target = {}, moonPhase01 = 0.5, draconicPhase01 = 0, season01 = 0) {
   const p = ((phase % 1) + 1) % 1;
   const theta = p * TAU;
-  const elev = Math.sin(theta);
+  // Seasons stretch/shrink the sun's arc: summer days run long and
+  // high, winter days short and low (neutral 1.0 at spring equinox).
+  const daylightAmplitude = seasonalDaylightAmplitude(season01);
+  const elev = Math.sin(theta) * daylightAmplitude;
+  target.season01 = wrap01(season01);
+  target.daylightAmplitude = daylightAmplitude;
   const sunDir = target.sunDir || (target.sunDir = new THREE.Vector3());
   // True sun direction at every phase (below the horizon at night);
   // sun-disc rendering tracks this, lights track sun or moon.
@@ -189,6 +195,7 @@ export class DayNightCycle {
       this.state,
       moonPhaseAtDay(this.totalDays),
       draconicPhaseAtDay(this.totalDays),
+      seasonAt(this.totalDays).season01,
     );
   }
 

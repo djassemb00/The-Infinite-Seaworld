@@ -19,12 +19,16 @@ function seedInt(seed) {
 }
 
 /** Prevailing direction (radians, x = sin, z = cos), veering over time. */
-export function baseWindAngle(time, seed = 'wind') {
+export function baseWindAngle(time, seed = 'wind', season01 = 0) {
   const t = Number.isFinite(time) ? time : 0;
   const base = (seedInt(seed) / 4294967295) * Math.PI * 2;
+  // Seasons swing the prevailing flow (±~34°): veering one way in
+  // summer, backing the other in winter. Neutral at spring equinox.
+  const s01 = Number.isFinite(season01) ? season01 : 0;
   return base
     + Math.sin(t * 0.011 + base) * 0.55
-    + Math.sin(t * 0.0031 + base * 1.7) * 0.35;
+    + Math.sin(t * 0.0031 + base * 1.7) * 0.35
+    + Math.sin(s01 * Math.PI * 2) * 0.6;
 }
 
 /**
@@ -33,14 +37,14 @@ export function baseWindAngle(time, seed = 'wind') {
  * the prevailing direction); speed grows with altitude above the sea
  * and is shelved by the gust noise, never negative.
  */
-export function sampleWind(x, y, z, time, seed = 'wind') {
+export function sampleWind(x, y, z, time, seed = 'wind', season01 = 0) {
   const t = Number.isFinite(time) ? time : 0;
   // Non-finite inputs degrade to a calm origin sample instead of
   // poisoning downstream uniforms (ocean waves, HUD) with NaN.
   const px = Number.isFinite(x) ? x : 0;
   const py = Number.isFinite(y) ? y : 0;
   const pz = Number.isFinite(z) ? z : 0;
-  const angle = baseWindAngle(t, seed);
+  const angle = baseWindAngle(t, seed, season01);
   const dirX = Math.sin(angle);
   const dirZ = Math.cos(angle);
   const slide = t * 0.045;
@@ -50,7 +54,10 @@ export function sampleWind(x, y, z, time, seed = 'wind') {
     seedInt(`${seed}:gust`),
   );
   const altitude = 1 + Math.min(1.4, Math.max(0, py) / 500);
-  const speed = Math.max(0, (3.2 + gust * 6.8) * altitude);
+  // Seasonal storminess: winters run ~18% stronger, summers calmer.
+  const s01 = Number.isFinite(season01) ? season01 : 0;
+  const seasonalSpeed = 1 - 0.18 * Math.sin(s01 * Math.PI * 2);
+  const speed = Math.max(0, (3.2 + gust * 6.8) * altitude * seasonalSpeed);
   return { x: dirX * speed, z: dirZ * speed, speed, angle, gust };
 }
 

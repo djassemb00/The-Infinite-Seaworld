@@ -14,7 +14,8 @@ import { SettlementField } from './world/Settlements.js';
 import { UnderwaterField } from './world/UnderwaterField.js';
 import { World } from './world/World.js';
 import { WorldMap, formatMapCoordinate, formatMapScale } from './world/WorldMap.js';
-import { CHUNK_SEGMENTS, sampleHeight, sampleSandAmount, setCloudShadowTexture, updateCloudShadow, updateSandTime } from './world/terrain.js';
+import { CHUNK_SEGMENTS, sampleHeight, sampleSandAmount, setCloudShadowTexture, updateCloudShadow, updateSnow, updateSandTime } from './world/terrain.js';
+import { precipitationMode, sampleTemperature, seasonAt, snowAmountFor, snowLineFor, vegetationTintAt } from './world/seasons.js';
 import { SandSimulation } from './world/sand.js';
 import { WindStream, compassName, sampleWind, seaRoughness, seaStateLabel, updateWindUniforms } from './world/wind.js';
 import { CloudPuffs, Rain, createCloudNoiseTexture, createSkyDomeMaterial, sampleSkyWeather } from './world/sky.js';
@@ -168,6 +169,10 @@ let skyDomeMaterial = null;
 let cloudPuffs = null;
 let rainField = null;
 let currentWeather = { cloudCover: 0.35, rainIntensity: 0 };
+let currentTemperatureC = 16;
+let currentSeasonName = 'ربيع';
+let currentPrecipMode = 'rain';
+const seasonTmpColor = new THREE.Color();
 const cloudOffsetMeters = { x: 0, z: 0 };
 let skyClockSec = 0;
 let lastSkyNow = null;
@@ -418,6 +423,29 @@ function updateEnvironment() {
     cloudOffsetMeters.z * 0.00032,
     underwater ? 0 : currentWeather.cloudCover * 0.5 * skyDayAmt,
   );
+  // Seasons: temperature (camera altitude), snow cover above the
+  // freezing line, and the vegetation tint for the current season.
+  const seasonInfo = seasonAt(dayCycle.totalDays);
+  currentSeasonName = seasonInfo.name;
+  currentTemperatureC = sampleTemperature({
+    totalDays: dayCycle.totalDays, phase: dayCycle.phase,
+    altitude: camera.position.y, cloudCover: currentWeather.cloudCover,
+    elevation: cycleState.elevation,
+  });
+  const seaTemperatureC = sampleTemperature({
+    totalDays: dayCycle.totalDays, phase: dayCycle.phase,
+    altitude: 0, cloudCover: currentWeather.cloudCover,
+    elevation: cycleState.elevation,
+  });
+  currentPrecipMode = precipitationMode(currentTemperatureC);
+  updateSnow(
+    underwater ? 0 : snowAmountFor(seaTemperatureC),
+    snowLineFor(seaTemperatureC),
+  );
+  const vegMaterial = environment?.assets?.materials?.vegetation;
+  if (vegMaterial?.color) {
+    vegMaterial.color.copy(vegetationTintAt(seasonInfo.season01, seasonTmpColor));
+  }
   if (underwater) {
     if (cloudPuffs) cloudPuffs.group.visible = false;
     if (rainField) rainField.points.visible = false;
@@ -429,7 +457,8 @@ function updateEnvironment() {
     if (sky) scene.background.lerp(SKY_HIGH_ALTITUDE, 0.35);
     scene.fog.color.copy(scene.background);
     // Rough seas come with storm haze: wind-driven fog thickening.
-    const stormHaze = 1 + seaRoughness(currentWind?.speed || 0) * 0.45;
+    const coldFog = 1 + Math.min(1, Math.max(0, (2 - currentTemperatureC) / 10)) * 0.55 * (1 - skyDayAmt * 0.4);
+    const stormHaze = (1 + seaRoughness(currentWind?.speed || 0) * 0.45) * coldFog;
     scene.fog.density = (sky ? 0.0011 : 0.0015) / altitudeScale * cycleState.fogScale * stormHaze;
   }
 
@@ -524,6 +553,7 @@ function updateEnvironment() {
           0.15 + currentWeather.cloudCover * 0.85, skyTmpColor);
       }
       if (rainField) {
+        rainField.setPrecipitation(currentPrecipMode);
         rainField.update(skyDt, camera.position, windVecX, windVecZ, currentWeather.rainIntensity);
       }
     }
@@ -555,7 +585,7 @@ function updateHud(time) {
   const labels = { underwater: 'تحت الماء', surface: 'سطح الماء', sky: 'السماء', dungeon: 'دنجون', interior: 'داخل مبنى' };
   layerLabel.textContent = labels[player.layer];
   if (windLabel && currentWind) {
-    windLabel.textContent = `${compassName(currentWind.x, currentWind.z)} · ${currentWind.speed.toFixed(0)} م/ث · بحر ${seaStateLabel(currentWind.speed)} · سحب ${Math.round(currentWeather.cloudCover * 100)}%${currentWeather.rainIntensity > 0.05 ? ' · مطر' : ''}`;
+    windLabel.textContent = `${compassName(currentWind.x, currentWind.z)} · ${currentWind.speed.toFixed(0)} م/ث · بحر ${seaStateLabel(currentWind.speed)} · سحب ${Math.round(currentWeather.cloudCover * 100)}%${currentWeather.rainIntensity > 0.05 ? (currentPrecipMode === 'snow' ? ' · ثلج' : ' · مطر') : ''} · ${Math.round(currentTemperatureC)}°م · ${currentSeasonName}`;
   }
 
   if (player.dungeonMode) {
@@ -597,7 +627,7 @@ function animate() {
   // so they all agree. Sampled before the player moves so the drift
   // sampler inside PlayerController sees the same air.
   windSampleTime = time;
-  currentWind = sampleWind(player.position.x, player.position.y, player.position.z, time, worldSeed);
+  currentWind = sampleWind(player.position.x, player.position.y, player.position.z, time, worldSeed, dayCycle.state.season01 || 0);
   if (ocean?.uniforms?.uWindDir) {
     const windLen = Math.max(0.01, currentWind.speed);
     ocean.uniforms.uWindDir.value.set(currentWind.x / windLen, currentWind.z / windLen);
@@ -901,7 +931,7 @@ async function start() {
     sandSim = new SandSimulation(scene, `${worldSeed}:sand`);
     windStream = new WindStream(scene, worldSeed);
     player.setWorldCollision(buildingCollision);
-    player.setWindSampler((x, y, z) => sampleWind(x, y, z, windSampleTime, worldSeed));
+    player.setWindSampler((x, y, z) => sampleWind(x, y, z, windSampleTime, worldSeed, dayCycle.state.season01 || 0));
     dungeon = new DungeonField(scene, worldSeed);
     try {
       saveStore = new SaveStore(window.localStorage);

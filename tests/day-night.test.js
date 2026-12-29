@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as dayNightModule from '../src/world/day-night.js';
 import { DayNightCycle, sampleDayNight } from '../src/world/day-night.js';
+import { YEAR_DAYS, seasonalDaylightAmplitude } from '../src/world/seasons.js';
 
 test('day/night: noon is fully lit with the original sun strength', () => {
   const noon = sampleDayNight(0.25, {});
@@ -54,7 +55,10 @@ test('day/night: factors are monotonic across the afternoon and night spans', ()
 
 test('day/night: cycle clock advances by seconds and by fraction, wrapping cleanly', () => {
   const cycle = new DayNightCycle({ dayLengthSeconds: 480, phase: 0.3 });
-  assert.ok(Math.abs(cycle.state.elevation - Math.sin(0.3 * Math.PI * 2)) < 1e-9);
+  // Elevation carries the seasonal daylight amplitude (near 1 at day 0.3).
+  const expectedElev = Math.sin(0.3 * Math.PI * 2) * seasonalDaylightAmplitude(0.3 / YEAR_DAYS);
+  assert.ok(Math.abs(cycle.state.elevation - expectedElev) < 1e-9);
+  assert.ok(Math.abs(cycle.state.season01 - 0.3 / YEAR_DAYS) < 1e-9, 'season derives from total days');
   cycle.update(120);
   assert.ok(Math.abs(cycle.phase - 0.55) < 1e-9, '120s of 480s advances a quarter phase');
   cycle.advance(1 / 16);
