@@ -35,7 +35,7 @@ test('four civilizations carry GLB shell sets; xianxia keeps its procedural pago
   assert.deepEqual(shellPartsFor({ civilization: null, type: 'flat' }), []);
   assert.equal(shellPartFor({ civilization: 'demon', type: 'dome' }), 'shell-demon-blacksmith');
   assert.equal(shellPartFor({ civilization: 'sacred', type: 'dome' }), 'shell-sacred-romanesque-church');
-  assert.equal(shellPartFor({ civilization: 'tech', type: 'dome' }), 'shell-tech-hab-e');
+  assert.equal(shellPartFor({ civilization: 'tech', type: 'dome' }), 'shell-tech-building-a');
 });
 
 test('variant overrides lead the fallback chain; embedded architectures stay procedural', () => {
@@ -206,9 +206,8 @@ test('streamed settlements wear civilization shells merged into their batches', 
     'shell-demon-home_a', 'shell-demon-home_b', 'shell-demon-tavern',
     'shell-demon-tower_a', 'shell-demon-tower_b', 'shell-demon-barracks',
     'shell-demon-castle', 'shell-demon-blacksmith',
-    'shell-tech-building-a', 'shell-tech-building-b', 'shell-tech-building-c',
-    'shell-tech-building-d', 'shell-tech-building-e', 'shell-tech-building-f',
-    'shell-tech-building-g', 'shell-tech-building-h', 'shell-tech-hab-e',
+    'shell-tech-building-a', 'shell-tech-building-d', 'shell-tech-building-e',
+    'shell-tech-building-f', 'shell-tech-building-h',
   ];
   const subManifest = {
     ...manifest,
@@ -256,7 +255,8 @@ test('streamed settlements wear civilization shells merged into their batches', 
   assert.ok(cityItem, 'tech capital streamed in');
   const cityMaterials = materialNamesOf(cityItem.group);
   assert.ok(
-    cityMaterials.has('citybits_texture') || cityMaterials.has('spacebits_texture'),
-    'tech capital wears KayKit city/space shells',
+    cityMaterials.has('modular_urban_apartments_facade_plaster')
+      || cityMaterials.has('modular_urban_apartments_facade_objects'),
+    'tech capital wears Poly Haven kit shells',
   );
 });

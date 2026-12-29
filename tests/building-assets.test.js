@@ -51,7 +51,7 @@ test('local GLB building parts are finite and can be baked into a kit', async (c
     kit.dispose();
     disposeLibrary(library);
   });
-  assert.equal(library.parts.size, 250); // 200 detail parts + 49 civilization shells + 1 realistic church shell
+  assert.equal(library.parts.size, 246); // 200 detail parts + 46 civilization shells (38 KayKit + 1 realistic church + 7 Poly Haven tech assemblies)
   assert.equal(kit.asset(group, 'door', { position: [1, 2, 3], scale: [0.8, 1.1, 1] }), true);
   assert.equal(kit.asset(group, 'drill-press', { position: [0, 0, 0], size: [0.56, 1.4, 0.92] }), true);
   assert.equal(kit.asset(group, 'spinning-wheel', { position: [0, 0, 0], size: [0.56, 1.11, 1.18] }), true);

@@ -10699,26 +10699,26 @@
       "file": "shell-tech-building-a.glb",
       "kind": "shell",
       "canonical": {
-        "width": 1.2067,
-        "height": 1.5501,
-        "depth": 1.45,
+        "width": 10.148,
+        "height": 7.7,
+        "depth": 10.148,
         "anchor": "center-bottom",
         "pivot": [
-          -0.3982,
-          0.0999,
-          0.075
+          0,
+          0,
+          0
         ]
       },
       "bounds": {
         "min": [
-          -0.6034,
-          0.0999,
-          -0.65
+          -5.074,
+          0,
+          -5.074
         ],
         "max": [
-          0.6034,
-          1.65,
-          0.8
+          5.074,
+          7.7,
+          5.074
         ]
       },
       "nominal": {
@@ -10727,115 +10727,38 @@
         "depth": 1
       },
       "source": {
-        "asset": "building_A_withoutBase (KayKit City Builder Bits)",
-        "author": "Kay Lousberg",
-        "page": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+        "asset": "Tech apartment shells assembled from Poly Haven modular_urban_apartments_facade kit pieces (welded/simplified, 512px textures)",
+        "author": "Poly Haven kit; Infinite Seaworld assembly",
+        "page": "https://polyhaven.com/a/modular_urban_apartments_facade",
         "license": "CC0-1.0"
-      }
-    },
-    {
-      "id": "shell-tech-building-b",
-      "file": "shell-tech-building-b.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 1.6067,
-        "height": 1.5501,
-        "depth": 1.3,
-        "anchor": "center-bottom",
-        "pivot": [
-          -0.2089,
-          0.0999,
-          0.0
-        ]
       },
-      "bounds": {
-        "min": [
-          -0.8034,
-          0.0999,
-          -0.65
-        ],
-        "max": [
-          0.8034,
-          1.65,
-          0.65
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "building_B_withoutBase (KayKit City Builder Bits)",
-        "author": "Kay Lousberg",
-        "page": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
-        "license": "CC0-1.0"
-      }
-    },
-    {
-      "id": "shell-tech-building-c",
-      "file": "shell-tech-building-c.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 1.2067,
-        "height": 2.2501,
-        "depth": 1.3,
-        "anchor": "center-bottom",
-        "pivot": [
-          -0.0362,
-          0.0999,
-          0.0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -0.6034,
-          0.0999,
-          -0.65
-        ],
-        "max": [
-          0.6034,
-          2.35,
-          0.65
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "building_C_withoutBase (KayKit City Builder Bits)",
-        "author": "Kay Lousberg",
-        "page": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
-        "license": "CC0-1.0"
-      }
+      "lazy": true
     },
     {
       "id": "shell-tech-building-d",
       "file": "shell-tech-building-d.glb",
       "kind": "shell",
       "canonical": {
-        "width": 1.6067,
-        "height": 2.2501,
-        "depth": 1.3,
+        "width": 13.148,
+        "height": 10.9,
+        "depth": 10.148,
         "anchor": "center-bottom",
         "pivot": [
-          -0.2089,
-          0.0999,
-          0.0
+          0,
+          0,
+          0
         ]
       },
       "bounds": {
         "min": [
-          -0.8034,
-          0.0999,
-          -0.65
+          -6.574,
+          0,
+          -5.074
         ],
         "max": [
-          0.8034,
-          2.35,
-          0.65
+          6.574,
+          10.9,
+          5.074
         ]
       },
       "nominal": {
@@ -10844,37 +10767,38 @@
         "depth": 1
       },
       "source": {
-        "asset": "building_D_withoutBase (KayKit City Builder Bits)",
-        "author": "Kay Lousberg",
-        "page": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+        "asset": "Tech apartment shells assembled from Poly Haven modular_urban_apartments_facade kit pieces (welded/simplified, 512px textures)",
+        "author": "Poly Haven kit; Infinite Seaworld assembly",
+        "page": "https://polyhaven.com/a/modular_urban_apartments_facade",
         "license": "CC0-1.0"
-      }
+      },
+      "lazy": true
     },
     {
       "id": "shell-tech-building-e",
       "file": "shell-tech-building-e.glb",
       "kind": "shell",
       "canonical": {
-        "width": 2.0067,
-        "height": 2.2501,
-        "depth": 1.45,
+        "width": 7.148,
+        "height": 14.1,
+        "depth": 7.148,
         "anchor": "center-bottom",
         "pivot": [
-          0.0,
-          0.0999,
-          0.075
+          0,
+          0,
+          0
         ]
       },
       "bounds": {
         "min": [
-          -1.0034,
-          0.0999,
-          -0.65
+          -3.574,
+          0,
+          -3.574
         ],
         "max": [
-          1.0034,
-          2.35,
-          0.8
+          3.574,
+          14.1,
+          3.574
         ]
       },
       "nominal": {
@@ -10883,37 +10807,38 @@
         "depth": 1
       },
       "source": {
-        "asset": "building_E_withoutBase (KayKit City Builder Bits)",
-        "author": "Kay Lousberg",
-        "page": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+        "asset": "Tech apartment shells assembled from Poly Haven modular_urban_apartments_facade kit pieces (welded/simplified, 512px textures)",
+        "author": "Poly Haven kit; Infinite Seaworld assembly",
+        "page": "https://polyhaven.com/a/modular_urban_apartments_facade",
         "license": "CC0-1.0"
-      }
+      },
+      "lazy": true
     },
     {
       "id": "shell-tech-building-f",
       "file": "shell-tech-building-f.glb",
       "kind": "shell",
       "canonical": {
-        "width": 2.0067,
-        "height": 2.2501,
-        "depth": 1.3,
+        "width": 13.148,
+        "height": 10.9,
+        "depth": 13.148,
         "anchor": "center-bottom",
         "pivot": [
-          0.0,
-          0.0999,
-          0.0
+          0,
+          0,
+          0
         ]
       },
       "bounds": {
         "min": [
-          -1.0034,
-          0.0999,
-          -0.65
+          -6.574,
+          0,
+          -6.574
         ],
         "max": [
-          1.0034,
-          2.35,
-          0.65
+          6.574,
+          10.9,
+          6.574
         ]
       },
       "nominal": {
@@ -10922,76 +10847,38 @@
         "depth": 1
       },
       "source": {
-        "asset": "building_F_withoutBase (KayKit City Builder Bits)",
-        "author": "Kay Lousberg",
-        "page": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+        "asset": "Tech apartment shells assembled from Poly Haven modular_urban_apartments_facade kit pieces (welded/simplified, 512px textures)",
+        "author": "Poly Haven kit; Infinite Seaworld assembly",
+        "page": "https://polyhaven.com/a/modular_urban_apartments_facade",
         "license": "CC0-1.0"
-      }
-    },
-    {
-      "id": "shell-tech-building-g",
-      "file": "shell-tech-building-g.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 2.0067,
-        "height": 2.2501,
-        "depth": 1.45,
-        "anchor": "center-bottom",
-        "pivot": [
-          0.0,
-          0.0999,
-          0.075
-        ]
       },
-      "bounds": {
-        "min": [
-          -1.0034,
-          0.0999,
-          -0.65
-        ],
-        "max": [
-          1.0034,
-          2.35,
-          0.8
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "building_G_withoutBase (KayKit City Builder Bits)",
-        "author": "Kay Lousberg",
-        "page": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
-        "license": "CC0-1.0"
-      }
+      "lazy": true
     },
     {
       "id": "shell-tech-building-h",
       "file": "shell-tech-building-h.glb",
       "kind": "shell",
       "canonical": {
-        "width": 2.0067,
-        "height": 2.9501,
-        "depth": 1.3,
+        "width": 10.148,
+        "height": 17.3,
+        "depth": 7.148,
         "anchor": "center-bottom",
         "pivot": [
-          0.4013,
-          0.0999,
-          0.0
+          0,
+          0,
+          0
         ]
       },
       "bounds": {
         "min": [
-          -1.0034,
-          0.0999,
-          -0.65
+          -5.074,
+          0,
+          -3.574
         ],
         "max": [
-          1.0034,
-          3.05,
-          0.65
+          5.074,
+          17.3,
+          3.574
         ]
       },
       "nominal": {
@@ -11000,50 +10887,12 @@
         "depth": 1
       },
       "source": {
-        "asset": "building_H_withoutBase (KayKit City Builder Bits)",
-        "author": "Kay Lousberg",
-        "page": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+        "asset": "Tech apartment shells assembled from Poly Haven modular_urban_apartments_facade kit pieces (welded/simplified, 512px textures)",
+        "author": "Poly Haven kit; Infinite Seaworld assembly",
+        "page": "https://polyhaven.com/a/modular_urban_apartments_facade",
         "license": "CC0-1.0"
-      }
-    },
-    {
-      "id": "shell-tech-hab-e",
-      "file": "shell-tech-hab-e.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 2.2222,
-        "height": 1.65,
-        "depth": 2.2778,
-        "anchor": "center-bottom",
-        "pivot": [
-          0.0,
-          0.0,
-          0.0667
-        ]
       },
-      "bounds": {
-        "min": [
-          -1.1111,
-          0.0,
-          -1.0722
-        ],
-        "max": [
-          1.1111,
-          1.65,
-          1.2056
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "basemodule_E (KayKit Space Base Bits)",
-        "author": "Kay Lousberg",
-        "page": "https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0",
-        "license": "CC0-1.0"
-      }
+      "lazy": true
     },
     {
       "id": "shell-tech-garage",
@@ -11051,26 +10900,26 @@
       "kind": "shell",
       "lazy": true,
       "canonical": {
-        "width": 2.0,
-        "height": 1.0,
-        "depth": 2.374,
+        "width": 9.888,
+        "height": 3.95,
+        "depth": 9.888,
         "anchor": "center-bottom",
         "pivot": [
-          0.0,
-          -0.0,
-          0.0908
+          0,
+          0,
+          0
         ]
       },
       "bounds": {
         "min": [
-          -1.0,
-          -0.0,
-          -1.0962
+          -4.944,
+          0,
+          -4.944
         ],
         "max": [
-          1.0,
-          1.0,
-          1.2778
+          4.944,
+          3.95,
+          4.944
         ]
       },
       "nominal": {
@@ -11079,9 +10928,9 @@
         "depth": 1
       },
       "source": {
-        "asset": "basemodule_garage (KayKit Space Base Bits)",
-        "author": "Kay Lousberg",
-        "page": "https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0",
+        "asset": "Tech apartment shells assembled from Poly Haven modular_urban_apartments_facade kit pieces (welded/simplified, 512px textures)",
+        "author": "Poly Haven kit; Infinite Seaworld assembly",
+        "page": "https://polyhaven.com/a/modular_urban_apartments_facade",
         "license": "CC0-1.0"
       }
     },
@@ -11091,26 +10940,26 @@
       "kind": "shell",
       "lazy": true,
       "canonical": {
-        "width": 2.0722,
-        "height": 1.12,
-        "depth": 2.0825,
+        "width": 12.888,
+        "height": 7.15,
+        "depth": 9.888,
         "anchor": "center-bottom",
         "pivot": [
-          -0.0361,
-          -0.0,
-          -0.031
+          0,
+          0,
+          0
         ]
       },
       "bounds": {
         "min": [
-          -1.0722,
-          -0.0,
-          -1.0722
+          -6.444,
+          0,
+          -4.944
         ],
         "max": [
-          1.0,
-          1.12,
-          1.0102
+          6.444,
+          7.15,
+          4.944
         ]
       },
       "nominal": {
@@ -11118,11 +10967,10 @@
         "height": 1,
         "depth": 1
       },
-      "yaw": 3.1416,
       "source": {
-        "asset": "cargodepot_A (KayKit Space Base Bits)",
-        "author": "Kay Lousberg",
-        "page": "https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0",
+        "asset": "Tech apartment shells assembled from Poly Haven modular_urban_apartments_facade kit pieces (welded/simplified, 512px textures)",
+        "author": "Poly Haven kit; Infinite Seaworld assembly",
+        "page": "https://polyhaven.com/a/modular_urban_apartments_facade",
         "license": "CC0-1.0"
       }
     },

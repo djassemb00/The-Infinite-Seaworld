@@ -5,8 +5,11 @@
  * Medieval Hexagon Pack faction sets for demon (red), sacred (blue)
  * and magic (green), City Builder Bits plus Space Base Bits for tech.
  * The sacred dome slot instead uses the photographic BabylonJS
- * Romanesque Church (CC0, exterior-closed with added masonry), the
- * one high-detail realistic shell; remaining slots are KayKit.
+ * Romanesque Church (CC0, exterior-closed with added masonry), and
+ * the tech slots use buildings assembled from the Poly Haven
+ * modular_urban_apartments_facade kit (CC0; see manifest sources):
+ * the two high-detail realistic shell sets. Remaining slots are
+ * KayKit.
  *
  * The xianxia civilization intentionally has no shells: no freely
  * licensed east-Asian building pack exists on GitHub (searched
@@ -44,12 +47,12 @@ const HEXAGON_VARIANT_MODELS = Object.freeze({
 const TECH_TYPES = Object.freeze({
   flat: 'building-a',
   courtyard: 'building-d',
-  hall: 'building-g',
+  hall: 'building-d',
   tower: 'building-e',
   spire: 'building-h',
-  terrace: 'building-c',
+  terrace: 'building-a',
   manor: 'building-f',
-  dome: 'hab-e',
+  dome: 'building-a',
 });
 
 const TECH_VARIANT_MODELS = Object.freeze({

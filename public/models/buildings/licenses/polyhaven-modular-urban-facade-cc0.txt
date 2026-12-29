@@ -1,0 +1,16 @@
+POLY HAVEN — MODULAR URBAN APARTMENTS FACADE — LICENSE NOTE
+
+The tech civilization shells (shell-tech-building-a/d/e/f/h,
+shell-tech-garage, shell-tech-cargodepot) are assemblies of pieces
+from Poly Haven's "modular_urban_apartments_facade" kit, reassembled
+procedurally into complete four-sided buildings (facade bays of
+wall/window/door pieces with corner piers, base/cornice/crown band
+rows, parapet roof slabs), welded and simplified, with the kit's
+1k PBR maps downscaled to 512px JPEGs.
+
+Poly Haven license (https://polyhaven.com/license): "Our assets are
+all licensed as CC0. You can redistribute them..." — CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/).
+
+Kit page: https://polyhaven.com/a/modular_urban_apartments_facade
+Author: Poly Haven contributors.

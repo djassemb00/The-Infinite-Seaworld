@@ -2964,3 +2964,9 @@ Converted by `tools/build-bulk-assets.mjs` from the curated selection in `tools/
 - License: CC0 1.0 (see licenses/babylon-romanesque-church-cc0.txt — geometry by stereoscopic via OpenGameArt, stained glass Metropolitan Museum of Art 473007 public domain, PBR maps Poly Haven)
 - Canonical bounds (metres): {"width":21.94,"height":12.2495,"depth":20.1,"anchor":"center-bottom","pivot":[0,-0.3795,-1.5]}
 - Normalization: KTX2/meshopt decoded to embedded JPEG/PNG; pruned; exterior closed with added masonry end/side walls, stained-glass window panels and an oak barrel-vault cap (the source envelope is an open interior frame); stray exterior furnishing platform removed; yaw PI so the entry portal faces the building front.
+
+### shell-tech-* — Poly Haven modular urban apartments facade assemblies
+
+- Asset: https://polyhaven.com/a/modular_urban_apartments_facade
+- License: CC0 1.0 (see licenses/polyhaven-modular-urban-facade-cc0.txt)
+- Normalization: kit pieces (3m bays) reassembled into complete four-sided buildings — window/door facade pieces with corner piers, base/cornice/crown band rows (with kit corner pieces), parapet roof and interior floor slabs; glass units registered in the window holes (door leaves omitted, doorways open); welded, simplified (ratio 0.35), pruned; 1k PBR maps downscaled to 512px JPEG. Bounds (metres, centred, base y=0): building-a 10.148x7.7x10.148, building-d 13.148x10.9x10.148, building-e 7.148x14.1x7.148, building-f 13.148x10.9x13.148, building-h 10.148x17.3x7.148, garage 9.888x3.95x9.888, cargodepot 12.888x7.15x9.888.
