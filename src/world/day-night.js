@@ -178,7 +178,7 @@ export function sampleDayNight(phase, target = {}, moonPhase01 = 0.5, draconicPh
  * sessions (persist `totalDays` in saves).
  */
 export class DayNightCycle {
-  constructor({ dayLengthSeconds = 480, phase = 0.3, totalDays = null } = {}) {
+  constructor({ dayLengthSeconds = 3600, phase = 0.3, totalDays = null } = {}) {
     this.dayLengthSeconds = Math.max(30, dayLengthSeconds);
     this.totalDays = Number.isFinite(totalDays) && totalDays >= 0
       ? totalDays

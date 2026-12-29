@@ -17,6 +17,7 @@ import { Rain } from '../src/world/sky.js';
 import { snowUniforms, updateSnow } from '../src/world/terrain.js';
 
 test('seasons cycle through the year with neutral equinox defaults', () => {
+  assert.equal(YEAR_DAYS, 365, 'the year has 365 game days');
   assert.equal(seasonAt(0).name, 'ربيع');
   assert.equal(seasonAt(0).index, 0);
   assert.equal(seasonAt(YEAR_DAYS / 4).name, 'صيف');

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * Seasonal simulation: the year (96 game days) drives day length,
+ * Seasonal simulation: the year (365 game days) drives day length,
  * temperature, vegetation colour, snowfall probability and the
  * prevailing-wind swing. Everything derives from the absolute day
  * count, so seasons stay continuous across saved sessions (the
@@ -12,7 +12,7 @@ import * as THREE from 'three';
  */
 
 const TAU = Math.PI * 2;
-export const YEAR_DAYS = 96;
+export const YEAR_DAYS = 365;
 export const SEASON_NAMES = ['ربيع', 'صيف', 'خريف', 'شتاء'];
 
 const wrap01 = (v) => {

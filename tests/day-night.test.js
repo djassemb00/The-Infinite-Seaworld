@@ -53,6 +53,15 @@ test('day/night: factors are monotonic across the afternoon and night spans', ()
   }
 });
 
+test('day/night: a default day lasts one hour', () => {
+  const cycle = new DayNightCycle({ phase: 0.3 });
+  assert.equal(cycle.dayLengthSeconds, 3600, 'one hour per day by default');
+  const before = cycle.totalDays;
+  cycle.update(3600);
+  assert.ok(Math.abs(cycle.totalDays - before - 1) < 1e-9, '3600s advances exactly one day');
+  assert.ok(Math.abs(cycle.phase - 0.3) < 1e-9, 'phase wraps back to the start');
+});
+
 test('day/night: cycle clock advances by seconds and by fraction, wrapping cleanly', () => {
   const cycle = new DayNightCycle({ dayLengthSeconds: 480, phase: 0.3 });
   // Elevation carries the seasonal daylight amplitude (near 1 at day 0.3).
