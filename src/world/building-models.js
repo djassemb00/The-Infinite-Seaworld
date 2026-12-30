@@ -66,8 +66,9 @@ const LANDMARK_VARIANT_MODELS = Object.freeze({
 // block with the junction door/window carved at the canonical spec spot);
 // the annex/bay/penthouse volumes themselves are built by the kit from the
 // shared interior spec over whichever shell is placed. Tech ships junction
-// variants of its building-a/d assemblies; only the sacred dome church has
-// none, so sacred dome annex/bay buildings stay procedural.
+// variants of its building-a/d assemblies; sacred dome junction slots use
+// the generated stone dome block (the church cannot take junction openings
+// and remains the plain-slot shell and fallback).
 const JUNCTION_MASSING_KINDS = new Set(['side-annex', 'rear-annex', 'bay-front']);
 
 function junctionModels(types) {
@@ -100,7 +101,7 @@ const TECH_JUNCTION_MODELS = Object.freeze({
 });
 
 const GENERATED_JUNCTION_MODELS = junctionModels(['flat', 'hall', 'dome', 'terrace']);
-const SACRED_JUNCTION_MODELS = junctionModels(['flat', 'hall', 'terrace']);
+const SACRED_JUNCTION_MODELS = junctionModels(['flat', 'hall', 'terrace', 'dome']);
 
 const CIVILIZATION_SHELLS = Object.freeze({
   sacred: Object.freeze({
@@ -139,7 +140,7 @@ function junctionKey(building) {
 function isShellExcluded(building) {
   if (!building) return true;
   // Annex/bay buildings are shelled only where a junction variant exists
-  // for this civilization/type (only the sacred dome church lacks one).
+  // for this civilization/type (every civilization/type now has one).
   const key = junctionKey(building);
   if (key) {
     const profile = CIVILIZATION_SHELLS[building.civilization];

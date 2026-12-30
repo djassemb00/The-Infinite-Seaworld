@@ -80,13 +80,15 @@ test('variant overrides lead the fallback chain; embedded architectures stay pro
     ['shell-demon-hall-side-annex-l', 'shell-demon-hall']);
   assert.deepEqual(shellPartsFor({ civilization: 'magic', type: 'terrace', massing: { kind: 'bay-front', side: 1 } }),
     ['shell-magic-terrace-bay-front-r', 'shell-magic-terrace']);
-  // Tech assemblies ship junction variants of building-a/d; the sacred
-  // dome church has none, so its annex/bay buildings stay procedural.
+  // Tech assemblies ship junction variants of building-a/d. Sacred dome
+  // junction slots wear the generated stone dome block (the church cannot
+  // take junction openings and stays the plain-slot shell/fallback).
   assert.deepEqual(shellPartsFor({ civilization: 'tech', type: 'flat', massing: { kind: 'side-annex', side: 1 } }),
     ['shell-tech-building-a-side-annex-r', 'shell-tech-building-a']);
   assert.deepEqual(shellPartsFor({ civilization: 'tech', type: 'hall', massing: { kind: 'bay-front', side: -1 } }),
     ['shell-tech-building-d-bay-front-l', 'shell-tech-building-d']);
-  assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'dome', massing: { kind: 'rear-annex' } }), []);
+  assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'dome', massing: { kind: 'rear-annex' } }),
+    ['shell-sacred-dome-rear-annex', 'shell-sacred-romanesque-church']);
   // Penthouse/turret volumes are kit-built over the type shell.
   assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'penthouse' } }), ['shell-sacred-flat']);
   assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'turret' } }), ['shell-sacred-flat']);

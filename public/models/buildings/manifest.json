@@ -14441,6 +14441,201 @@
         "license": "CC0-1.0"
       },
       "lazy": true
+    },
+    {
+      "id": "shell-sacred-dome-bay-front-l",
+      "file": "shell-sacred-dome-bay-front-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.76,
+        "height": 10.7496,
+        "depth": 9.98,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.38,
+          0,
+          -4.88
+        ],
+        "max": [
+          5.38,
+          10.7496,
+          5.1
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred dome junction shell for bay-front massing: stone gable block with the annex/bay junction doorway carved (the Romanesque Church cannot take junction openings; it remains the fallback for plain dome slots); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-dome-bay-front-r",
+      "file": "shell-sacred-dome-bay-front-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.76,
+        "height": 10.7496,
+        "depth": 9.98,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.38,
+          0,
+          -4.88
+        ],
+        "max": [
+          5.38,
+          10.7496,
+          5.1
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred dome junction shell for bay-front massing: stone gable block with the annex/bay junction doorway carved (the Romanesque Church cannot take junction openings; it remains the fallback for plain dome slots); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-dome-rear-annex",
+      "file": "shell-sacred-dome-rear-annex.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.76,
+        "height": 10.7496,
+        "depth": 9.98,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.38,
+          0,
+          -4.88
+        ],
+        "max": [
+          5.38,
+          10.7496,
+          5.1
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred dome junction shell for rear-annex massing: stone gable block with the annex/bay junction doorway carved (the Romanesque Church cannot take junction openings; it remains the fallback for plain dome slots); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-dome-side-annex-l",
+      "file": "shell-sacred-dome-side-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.76,
+        "height": 10.7496,
+        "depth": 9.98,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.38,
+          0,
+          -4.88
+        ],
+        "max": [
+          5.38,
+          10.7496,
+          5.1
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred dome junction shell for side-annex massing: stone gable block with the annex/bay junction doorway carved (the Romanesque Church cannot take junction openings; it remains the fallback for plain dome slots); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-dome-side-annex-r",
+      "file": "shell-sacred-dome-side-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.76,
+        "height": 10.7496,
+        "depth": 9.98,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.38,
+          0,
+          -4.88
+        ],
+        "max": [
+          5.38,
+          10.7496,
+          5.1
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred dome junction shell for side-annex massing: stone gable block with the annex/bay junction doorway carved (the Romanesque Church cannot take junction openings; it remains the fallback for plain dome slots); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
     }
   ]
 }
