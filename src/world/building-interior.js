@@ -245,6 +245,16 @@ function storyCount(building) {
 }
 
 /**
+ * Cap on interior window/story loops. The capital landmarks are
+ * 1000-floor towers; windows are derived over at most this many
+ * room stories (the facade proxy carries the same capped count, so
+ * the GTA mapping stays consistent), keeping derivation cheap no
+ * matter how tall a facade is. Story heights simply widen into
+ * tall bands on the rare oversize buildings.
+ */
+const MAX_INTERIOR_STORIES = 12;
+
+/**
  * Facade-shaped stand-in for a GTA pseudo room. The pseudo building
  * records its facade's measurements at assignment time (see
  * assignGtaInteriors); dressing specs (windows, balconies) are computed
@@ -414,7 +424,7 @@ export function getWindowSpecs(building) {
   const scaleX = building.width / Math.max(1, proxy.width);
   const scaleZ = building.depth / Math.max(1, proxy.depth);
   const facadeStories = storyCount(proxy);
-  const roomStories = storyCount(building);
+  const roomStories = Math.min(storyCount(building), MAX_INTERIOR_STORIES);
   const facadeStoryH = (proxy.height || 3) / facadeStories;
   const roomStoryH = (building.height || 3) / roomStories;
   const yScale = roomStoryH / Math.max(0.1, facadeStoryH);
@@ -456,7 +466,7 @@ function computeWindowSpecs(building) {
   const halfW = building.width / 2;
   const halfD = building.depth / 2;
   const door = getDoorSpec(building);
-  const stories = storyCount(building);
+  const stories = Math.min(storyCount(building), MAX_INTERIOR_STORIES);
   const storyHeight = building.height / stories;
   // Vertical, human-scaled openings read as architecture rather than the
   // tiny square holes of a toy block. Small island plots still shrink the

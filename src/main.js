@@ -381,7 +381,7 @@ function updateEnvironment() {
   // Keep the ocean and nearby terrain visible when the player is hundreds of
   // kilometres above or below sea level, while retaining the original view at
   // ordinary altitudes.
-  const desiredFar = Math.max(2600, Math.abs(camera.position.y) * 2 + 1000);
+  const desiredFar = Math.max(3400, Math.abs(camera.position.y) * 2 + 1000);
   if (camera.far !== desiredFar) {
     camera.far = desiredFar;
     camera.updateProjectionMatrix();
@@ -761,7 +761,7 @@ async function start() {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0xa9c9d4);
     scene.fog = new THREE.FogExp2(0xa9c9d4, 0.0015);
-    camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2600);
+    camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 3400);
 
     const hemisphere = new THREE.HemisphereLight(0xeaf3f7, 0x8a7f70, 1.25);
     hemiLight = hemisphere;

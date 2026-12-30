@@ -17100,7 +17100,7 @@
       "kind": "shell",
       "canonical": {
         "width": 32.7,
-        "height": 64.0,
+        "height": 2400.0,
         "depth": 32.7,
         "anchor": "center-bottom",
         "pivot": [
@@ -17117,7 +17117,7 @@
         ],
         "max": [
           16.35,
-          64.0,
+          2400.0,
           16.35
         ]
       },
@@ -17127,9 +17127,9 @@
         "depth": 1
       },
       "source": {
-        "asset": "Generated sacred capital landmark: twin-tower cathedral with crossing spire (64 m): procedurally assembled photo-textured monument (one per civilization capital).",
-        "license": "CC0-1.0",
-        "author": "Infinite Seaworld procedural generator"
+        "asset": "Generated sacred capital landmark: twin-tower cathedral with crossing spire rising 1000 floors (2400 m): procedurally assembled photo-textured monument at the capital plaza centre.",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
       }
     },
     {
@@ -17138,7 +17138,7 @@
       "kind": "shell",
       "canonical": {
         "width": 32.7,
-        "height": 60.0,
+        "height": 2400.0,
         "depth": 32.7,
         "anchor": "center-bottom",
         "pivot": [
@@ -17155,7 +17155,7 @@
         ],
         "max": [
           16.35,
-          60.0,
+          2400.0,
           16.35
         ]
       },
@@ -17165,9 +17165,9 @@
         "depth": 1
       },
       "source": {
-        "asset": "Generated demon capital landmark: obsidian citadel with corner turrets and central spire (60 m): procedurally assembled photo-textured monument (one per civilization capital).",
-        "license": "CC0-1.0",
-        "author": "Infinite Seaworld procedural generator"
+        "asset": "Generated demon capital landmark: obsidian citadel shaft with corner turrets rising 1000 floors (2400 m): procedurally assembled photo-textured monument at the capital plaza centre.",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
       }
     },
     {
@@ -17176,7 +17176,7 @@
       "kind": "shell",
       "canonical": {
         "width": 32.7,
-        "height": 68.0,
+        "height": 2400.0,
         "depth": 32.7,
         "anchor": "center-bottom",
         "pivot": [
@@ -17193,7 +17193,7 @@
         ],
         "max": [
           16.35,
-          68.0,
+          2400.0,
           16.35
         ]
       },
@@ -17203,9 +17203,9 @@
         "depth": 1
       },
       "source": {
-        "asset": "Generated magic capital landmark: ringed crystal spire tower (68 m): procedurally assembled photo-textured monument (one per civilization capital).",
-        "license": "CC0-1.0",
-        "author": "Infinite Seaworld procedural generator"
+        "asset": "Generated magic capital landmark: ringed crystal spire tower rising 1000 floors (2400 m): procedurally assembled photo-textured monument at the capital plaza centre.",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
       }
     },
     {
@@ -17214,7 +17214,7 @@
       "kind": "shell",
       "canonical": {
         "width": 32.7,
-        "height": 58.0,
+        "height": 2400.0,
         "depth": 32.7,
         "anchor": "center-bottom",
         "pivot": [
@@ -17231,7 +17231,7 @@
         ],
         "max": [
           16.35,
-          58.0,
+          2400.0,
           16.35
         ]
       },
@@ -17241,9 +17241,9 @@
         "depth": 1
       },
       "source": {
-        "asset": "Generated xianxia capital landmark: seven-tier grand pagoda (58 m): procedurally assembled photo-textured monument (one per civilization capital).",
-        "license": "CC0-1.0",
-        "author": "Infinite Seaworld procedural generator"
+        "asset": "Generated xianxia capital landmark: 98-tier grand pagoda rising 1000 floors (2400 m): procedurally assembled photo-textured monument at the capital plaza centre.",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
       }
     },
     {
@@ -17252,7 +17252,7 @@
       "kind": "shell",
       "canonical": {
         "width": 32.7,
-        "height": 66.0,
+        "height": 2400.0,
         "depth": 32.75,
         "anchor": "center-bottom",
         "pivot": [
@@ -17269,7 +17269,7 @@
         ],
         "max": [
           16.35,
-          66.0,
+          2400.0,
           16.4
         ]
       },
@@ -17279,9 +17279,9 @@
         "depth": 1
       },
       "source": {
-        "asset": "Generated tech capital landmark: stepped megaspire with ribbon glazing (66 m): procedurally assembled photo-textured monument (one per civilization capital).",
-        "license": "CC0-1.0",
-        "author": "Infinite Seaworld procedural generator"
+        "asset": "Generated tech capital landmark: stepped megaspire rising 1000 floors (2400 m): procedurally assembled photo-textured monument at the capital plaza centre.",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
       }
     }
   ]

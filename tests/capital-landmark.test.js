@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createOrganicSettlementLayout } from '../src/world/settlement-layout.js';
 import { buildingFootprintsOverlap } from '../src/world/building-geometry.js';
 import { shellPartsFor } from '../src/world/building-models.js';
+import { getWindowSpecs } from '../src/world/building-interior.js';
 import { hash32, seededRandom } from '../src/world/random.js';
 
 const CIVS = ['sacred', 'demon', 'magic', 'xianxia', 'tech'];
@@ -20,19 +21,28 @@ function makeLayout(civilization, tier, extra = {}) {
   });
 }
 
-test('each capital reserves exactly one giant landmark', () => {
+test('each capital stands a 1000-floor landmark at its plaza centre', () => {
   for (const civ of CIVS) {
-    const { buildings } = makeLayout(civ, 'capital');
+    const { buildings, plazas } = makeLayout(civ, 'capital');
     const landmarks = buildings.filter((b) => b.capitalLandmark);
     assert.equal(landmarks.length, 1, `${civ} capital has exactly one landmark`);
     const lm = landmarks[0];
     assert.equal(lm.variant, 'capital-landmark', `${civ} landmark variant`);
     assert.equal(lm.massing, null, `${civ} landmark carries no massing appendage`);
     assert.ok(lm.width >= 19 && lm.depth >= 19, `${civ} landmark is giant (${lm.width.toFixed(1)}m)`);
-    assert.ok(lm.height + lm.roofHeight >= 52, `${civ} landmark towers (${(lm.height + lm.roofHeight).toFixed(1)}m)`);
+    // The user's requirement: at least 1000 floors, at the centre of
+    // the capital (the central plaza), ~2400 m tall.
+    assert.ok(lm.floors >= 1000, `${civ} landmark has 1000+ floors (${lm.floors})`);
+    assert.ok(Math.abs(lm.height + lm.roofHeight - 2400) < 1,
+      `${civ} landmark towers 2400 m (${(lm.height + lm.roofHeight).toFixed(1)}m)`);
+    assert.equal(lm.position.x, plazas[0].x, `${civ} landmark sits at the plaza centre (x)`);
+    assert.equal(lm.position.z, plazas[0].z, `${civ} landmark sits at the plaza centre (z)`);
     assert.equal(lm.doorOffset, 0, `${civ} landmark door meets the shell pivot`);
     assert.equal(shellPartsFor(lm)[0], `shell-${civ}-capital-landmark`, `${civ} landmark shell resolves`);
     assert.ok(lm.gtaInterior, `${civ} landmark gets a GTA pseudo-room interior`);
+    // Derivation stays cheap: interior windows are capped, not 1000.
+    assert.ok(getWindowSpecs(lm).length <= 200,
+      `${civ} landmark windows capped (${getWindowSpecs(lm).length})`);
     for (const other of buildings) {
       if (other === lm) continue;
       assert.equal(buildingFootprintsOverlap(lm, other, 0), false,

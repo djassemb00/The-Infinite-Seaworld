@@ -383,11 +383,11 @@ function fitNetworkToIsland(roads, plazas, center, radius) {
  * so the monument lands at canonical size.
  */
 const CAPITAL_LANDMARK_SPECS = Object.freeze({
-  sacred: Object.freeze({ width: 32.7, depth: 32.7, height: 64 }),
-  demon: Object.freeze({ width: 32.7, depth: 32.7, height: 60 }),
-  magic: Object.freeze({ width: 32.7, depth: 32.7, height: 68 }),
-  xianxia: Object.freeze({ width: 32.7, depth: 32.7, height: 58 }),
-  tech: Object.freeze({ width: 32.7, depth: 32.75, height: 66 }),
+  sacred: Object.freeze({ width: 32.7, depth: 32.7, height: 2400, floors: 1000 }),
+  demon: Object.freeze({ width: 32.7, depth: 32.7, height: 2400, floors: 1000 }),
+  magic: Object.freeze({ width: 32.7, depth: 32.7, height: 2400, floors: 1000 }),
+  xianxia: Object.freeze({ width: 32.7, depth: 32.7, height: 2400, floors: 1000 }),
+  tech: Object.freeze({ width: 32.7, depth: 32.75, height: 2400, floors: 1000 }),
 });
 
 export function createOrganicSettlementLayout(worldSeed, id, center, style, random, options = {}) {
@@ -432,76 +432,56 @@ export function createOrganicSettlementLayout(worldSeed, id, center, style, rand
   const island = islandRadius ? { x: center.x, z: center.z, radius: islandRadius } : null;
   const buildings = [];
 
-  // Capital landmark: the civilization's one giant monument is
-  // reserved on the central plaza's sightline before any house is
-  // fitted, so plaza/road/building validation below clears it
-  // automatically. It counts toward the target, faces the plaza, and
-  // wears its per-civilization GLB via variant-first shell
-  // resolution; the interior is a GTA pseudo room like every facade.
-  // The spoke roads usually block the plaza ring itself for a
-  // footprint this size, so placement scans angles x ring radii x
-  // footprint scales for the first fully-valid slot (preferring the
-  // canonical size closest to the plaza).
+  // Capital landmark: the civilization's one 1000-floor monument
+  // stands exactly at the centre of the capital's central plaza,
+  // reserved before any house is fitted. The plaza ring, spoke roads
+  // (which converge on the plaza centre), and every later house
+  // validation treat it as an ordinary building, so roads and
+  // frontages clear around it automatically; the plaza's own stays
+  // are exempted for the monument itself. It counts toward the
+  // target, faces south from the plaza centre, and wears its
+  // per-civilization GLB via variant-first shell resolution; the
+  // interior is a GTA pseudo room like every facade, and the hall
+  // below is human-scaled by the shared story derivation.
   if (tier === 'capital' && !options.preserveStructure && CAPITAL_LANDMARK_SPECS[civId]) {
     const spec = CAPITAL_LANDMARK_SPECS[civId];
+    const plaza = plazas[0];
+    const lmWidth = spec.width / 1.14;
+    const lmDepth = spec.depth / 1.14;
     const lmRoof = spec.height * 0.18;
     const lmHeight = spec.height - lmRoof;
-    const baseAngle = hashUnit(id, 'capital-landmark-angle-v1') * Math.PI * 2;
-    const plaza = plazas[0];
-    let placed = false;
-    for (const scale of [1, 0.85, 0.72]) {
-      if (placed) break;
-      const lmWidth = (spec.width / 1.14) * scale;
-      const lmDepth = (spec.depth / 1.14) * scale;
-      const baseRadial = plaza.radius + minFrontage * 0.7 + lmDepth / 2;
-      for (const radialFactor of [1, 1.45, 1.95, 2.5]) {
-        if (placed) break;
-        const radial = baseRadial * radialFactor;
-        for (let attempt = 0; attempt < 24 && !placed; attempt += 1) {
-          const angle = baseAngle + attempt * (Math.PI / 8);
-          const x = plaza.x + Math.cos(angle) * radial;
-          const z = plaza.z + Math.sin(angle) * radial;
-          const building = {
-            id: `${id}-building-${buildings.length + 1}`,
-            position: { x, y: heightSampler(x, z), z },
-            width: lmWidth,
-            depth: lmDepth,
-            height: lmHeight,
-            roofHeight: lmRoof,
-            domeRadius: 0,
-            rotation: Math.atan2(plaza.x - x, plaza.z - z),
-            style,
-            civilization: civId,
-            floors: Math.round(lmHeight / 3.4),
-            sizeClass: 'landmark',
-            type: 'tower',
-            variant: 'capital-landmark',
-            capitalLandmark: true,
-            massing: null,
-            massingKind: null,
-            wallTone: 0,
-            doorOffset: 0,
-            roofAccess: false,
-            frontageRoadId: null,
-            frontagePlazaId: plaza.id,
-          };
-          finalizeBuildingRoof(building, style, civRoofProfile);
-          // finalizeBuildingRoof pitches roofs by type; the monument's
-          // own silhouette is in its GLB, so restore the canonical split.
-          building.height = lmHeight;
-          building.roofHeight = lmRoof;
-          const cornerHeights = buildingCorners(building).map((corner) => heightSampler(corner.x, corner.z));
-          building.position.y = Math.max(heightSampler(x, z), ...cornerHeights);
-          const valid = validLand(building, worldSeed, heightSampler, island)
-            && !intersectsPlaza(building, plazas)
-            && !intersectsRoad(building, roads, paths);
-          if (valid) {
-            buildings.push(building);
-            placed = true;
-          }
-        }
-      }
-    }
+    const building = {
+      id: `${id}-building-${buildings.length + 1}`,
+      position: { x: plaza.x, y: heightSampler(plaza.x, plaza.z), z: plaza.z },
+      width: lmWidth,
+      depth: lmDepth,
+      height: lmHeight,
+      roofHeight: lmRoof,
+      domeRadius: 0,
+      rotation: 0,
+      style,
+      civilization: civId,
+      floors: spec.floors,
+      sizeClass: 'landmark',
+      type: 'tower',
+      variant: 'capital-landmark',
+      capitalLandmark: true,
+      massing: null,
+      massingKind: null,
+      wallTone: 0,
+      doorOffset: 0,
+      roofAccess: false,
+      frontageRoadId: null,
+      frontagePlazaId: plaza.id,
+    };
+    finalizeBuildingRoof(building, style, civRoofProfile);
+    // finalizeBuildingRoof pitches roofs by type; the monument's own
+    // silhouette is in its GLB, so restore the canonical split.
+    building.height = lmHeight;
+    building.roofHeight = lmRoof;
+    const cornerHeights = buildingCorners(building).map((corner) => heightSampler(corner.x, corner.z));
+    building.position.y = Math.max(heightSampler(plaza.x, plaza.z), ...cornerHeights);
+    buildings.push(building);
   }
 
   const addPlazaHouses = (plaza, targetCount) => {
