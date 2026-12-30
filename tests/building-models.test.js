@@ -43,6 +43,13 @@ test('every civilization carries GLB shells on all structural types', () => {
     assert.ok(shellPartFor({ civilization: 'tech', type }), `tech ${type} slot filled`);
   }
   assert.equal(shellPartFor({ civilization: 'tech', type: 'dome' }), 'shell-tech-building-a');
+  // Lighthouse/observatory variants wear generated landmark shells everywhere.
+  for (const civ of ['sacred', 'tech', 'demon', 'magic', 'xianxia']) {
+    assert.equal(shellPartFor({ civilization: civ, type: 'tower', variant: 'lighthouse' }),
+      `shell-${civ}-lighthouse`, `${civ} lighthouse shell`);
+    assert.equal(shellPartFor({ civilization: civ, type: 'spire', variant: 'observatory' }),
+      `shell-${civ}-observatory`, `${civ} observatory shell`);
+  }
   assert.equal(shellPartFor({ civilization: null, type: 'flat' }), null);
 });
 
@@ -59,13 +66,29 @@ test('variant overrides lead the fallback chain; embedded architectures stay pro
     shellPartsFor({ civilization: 'tech', type: 'flat', variant: 'workshop' }),
     ['shell-tech-garage', 'shell-tech-building-a'],
   );
-  // Lighthouse/observatory silhouettes are the architecture itself.
-  assert.deepEqual(shellPartsFor({ civilization: 'demon', type: 'tower', variant: 'lighthouse' }), []);
-  assert.deepEqual(shellPartsFor({ civilization: 'magic', type: 'tower', variant: 'observatory' }), []);
-  // Enterable annex/bay/penthouse massing cannot hide under a footprint shell.
-  assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'rear-annex' } }), []);
-  assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'penthouse' } }), []);
-  // Decorative turret massing, by contrast, may hide under a shell.
+  // Lighthouse/observatory silhouettes wear generated landmark shells.
+  assert.deepEqual(shellPartsFor({ civilization: 'demon', type: 'tower', variant: 'lighthouse' }),
+    ['shell-demon-lighthouse', 'shell-demon-tower']);
+  assert.deepEqual(shellPartsFor({ civilization: 'magic', type: 'tower', variant: 'observatory' }),
+    ['shell-magic-observatory', 'shell-magic-tower']);
+  assert.deepEqual(shellPartsFor({ civilization: 'tech', type: 'tower', variant: 'lighthouse' }),
+    ['shell-tech-lighthouse', 'shell-tech-building-e']);
+  // Annex/bay massing resolves to junction variants (kit builds the volume).
+  assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'rear-annex' } }),
+    ['shell-sacred-flat-rear-annex', 'shell-sacred-flat']);
+  assert.deepEqual(shellPartsFor({ civilization: 'demon', type: 'hall', massing: { kind: 'side-annex', side: -1 } }),
+    ['shell-demon-hall-side-annex-l', 'shell-demon-hall']);
+  assert.deepEqual(shellPartsFor({ civilization: 'magic', type: 'terrace', massing: { kind: 'bay-front', side: 1 } }),
+    ['shell-magic-terrace-bay-front-r', 'shell-magic-terrace']);
+  // Tech assemblies ship junction variants of building-a/d; the sacred
+  // dome church has none, so its annex/bay buildings stay procedural.
+  assert.deepEqual(shellPartsFor({ civilization: 'tech', type: 'flat', massing: { kind: 'side-annex', side: 1 } }),
+    ['shell-tech-building-a-side-annex-r', 'shell-tech-building-a']);
+  assert.deepEqual(shellPartsFor({ civilization: 'tech', type: 'hall', massing: { kind: 'bay-front', side: -1 } }),
+    ['shell-tech-building-d-bay-front-l', 'shell-tech-building-d']);
+  assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'dome', massing: { kind: 'rear-annex' } }), []);
+  // Penthouse/turret volumes are kit-built over the type shell.
+  assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'penthouse' } }), ['shell-sacred-flat']);
   assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'turret' } }), ['shell-sacred-flat']);
   assert.ok(shellPartsFor({ civilization: 'sacred', type: 'dome', massing: { kind: 'turret' } }).length > 0);
 });
@@ -85,6 +108,13 @@ test('every registry shell exists in the manifest as a CC0 GLB on disk', () => {
   for (const civ of ['sacred', 'tech', 'demon', 'magic', 'xianxia']) {
     for (const type of STRUCTURAL_TYPES) {
       const id = shellPartFor({ civilization: civ, type });
+      assert.ok(byId.has(id), `${id} in manifest`);
+      referenced.add(id);
+    }
+  }
+  for (const [civ, profile] of Object.entries(CIVILIZATION_SHELLS)) {
+    for (const model of Object.values(profile.junctions || {})) {
+      const id = `shell-${civ}-${model}`;
       assert.ok(byId.has(id), `${id} in manifest`);
       referenced.add(id);
     }
@@ -185,6 +215,7 @@ test('spawn village renders real GLB shells when the library carries them', asyn
     'shell-tech-building-a', 'shell-tech-building-d', 'shell-tech-building-e',
     'shell-tech-building-f', 'shell-tech-building-h', 'shell-sacred-romanesque-church',
     'shell-demon-flat', 'shell-xianxia-spire',
+    'shell-demon-flat-side-annex-r', 'shell-sacred-lighthouse',
   ];
   const subManifest = {
     ...manifest,
@@ -231,6 +262,26 @@ test('spawn village renders real GLB shells when the library carries them', asyn
   const beforeXianxia = countShellMeshes();
   field.buildBuilding(xianxia, field.getBuildingMaterials(xianxia));
   assert.ok(countShellMeshes() > beforeXianxia, 'forced xianxia spire wears its pagoda shell');
+  // Junction variant + kit-built annex volume over it.
+  const annexDemon = {
+    ...demon, id: 'shell-test-annex', type: 'flat', variant: 'house',
+    massing: { kind: 'side-annex', side: 1, extension: 1.8 },
+    position: { x: srcB.position.x + 40, y: srcB.position.y, z: srcB.position.z - 40 },
+  };
+  const beforeAnnex = countShellMeshes();
+  field.buildBuilding(annexDemon, field.getBuildingMaterials(annexDemon));
+  assert.ok(countShellMeshes() > beforeAnnex, 'annex demon building wears its junction shell');
+  let massingMeshes = 0;
+  scene.traverse((object) => { if (object.name?.includes('-massing-')) massingMeshes += 1; });
+  assert.ok(massingMeshes > 0, 'kit builds the annex volume over the junction shell');
+  const sacredLighthouse = {
+    ...tech, id: 'shell-test-lighthouse', civilization: 'sacred', type: 'tower', variant: 'lighthouse',
+    massing: null, massingKind: null,
+    position: { x: srcB.position.x - 40, y: srcB.position.y, z: srcB.position.z + 40 },
+  };
+  const beforeLighthouse = countShellMeshes();
+  field.buildBuilding(sacredLighthouse, field.getBuildingMaterials(sacredLighthouse));
+  assert.ok(countShellMeshes() > beforeLighthouse, 'sacred lighthouse wears its generated landmark shell');
   assert.ok(foundations >= field.blueprint.settlement.buildings.length, 'foundations intact under shells');
 
   // Without the library the same building renders procedurally (fallback).

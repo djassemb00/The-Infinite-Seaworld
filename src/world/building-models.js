@@ -21,6 +21,9 @@
  * Selection is by structural type first (the tier cycles already gate
  * which types a settlement may raise), with authored-variant overrides
  * for the obvious civic roles (workshop → garage, factory → depot…).
+ * Annex/bay massing resolves to junction variants whose carved doorway
+ * meets the kit-built annex volume; penthouse/turret/arcade volumes are
+ * built by the kit over the type shell from the shared interior spec.
  * The returned list is a fallback chain: variant override first, then
  * the type slot, so lazy parts degrade gracefully to the type shell.
  */
@@ -51,34 +54,97 @@ const GENERATED_TYPE_MODELS = Object.freeze(
   Object.fromEntries(STRUCTURAL_TYPE_IDS.map((type) => [type, type])),
 );
 
+// Lighthouse/observatory silhouettes are the architecture itself; every
+// civilization ships a generated shell for both (variant-first resolution).
+const LANDMARK_VARIANT_MODELS = Object.freeze({
+  lighthouse: 'lighthouse',
+  observatory: 'observatory',
+});
+
+// Annex/bay massing meets the main wall at a junction doorway. The generated
+// civilizations ship junction variants of the massing-bearing types (main
+// block with the junction door/window carved at the canonical spec spot);
+// the annex/bay/penthouse volumes themselves are built by the kit from the
+// shared interior spec over whichever shell is placed. Tech ships junction
+// variants of its building-a/d assemblies; only the sacred dome church has
+// none, so sacred dome annex/bay buildings stay procedural.
+const JUNCTION_MASSING_KINDS = new Set(['side-annex', 'rear-annex', 'bay-front']);
+
+function junctionModels(types) {
+  const models = {};
+  for (const type of types) {
+    models[`${type}:side-annex:1`] = `${type}-side-annex-r`;
+    models[`${type}:side-annex:-1`] = `${type}-side-annex-l`;
+    models[`${type}:rear-annex:0`] = `${type}-rear-annex`;
+    models[`${type}:bay-front:1`] = `${type}-bay-front-r`;
+    models[`${type}:bay-front:-1`] = `${type}-bay-front-l`;
+  }
+  return Object.freeze(models);
+}
+
+function techJunctions(assembly, types) {
+  const models = {};
+  for (const type of types) {
+    models[`${type}:side-annex:1`] = `${assembly}-side-annex-r`;
+    models[`${type}:side-annex:-1`] = `${assembly}-side-annex-l`;
+    models[`${type}:rear-annex:0`] = `${assembly}-rear-annex`;
+    models[`${type}:bay-front:1`] = `${assembly}-bay-front-r`;
+    models[`${type}:bay-front:-1`] = `${assembly}-bay-front-l`;
+  }
+  return models;
+}
+
+const TECH_JUNCTION_MODELS = Object.freeze({
+  ...techJunctions('building-a', ['flat', 'terrace', 'dome']),
+  ...techJunctions('building-d', ['hall']),
+});
+
+const GENERATED_JUNCTION_MODELS = junctionModels(['flat', 'hall', 'dome', 'terrace']);
+const SACRED_JUNCTION_MODELS = junctionModels(['flat', 'hall', 'terrace']);
+
 const CIVILIZATION_SHELLS = Object.freeze({
   sacred: Object.freeze({
     types: Object.freeze({ ...GENERATED_TYPE_MODELS, dome: 'romanesque-church' }),
-    variants: Object.freeze({}),
+    variants: LANDMARK_VARIANT_MODELS,
+    junctions: SACRED_JUNCTION_MODELS,
   }),
-  demon: Object.freeze({ types: GENERATED_TYPE_MODELS, variants: Object.freeze({}) }),
-  magic: Object.freeze({ types: GENERATED_TYPE_MODELS, variants: Object.freeze({}) }),
-  xianxia: Object.freeze({ types: GENERATED_TYPE_MODELS, variants: Object.freeze({}) }),
-  tech: Object.freeze({ types: TECH_TYPES, variants: TECH_VARIANT_MODELS }),
+  demon: Object.freeze({
+    types: GENERATED_TYPE_MODELS, variants: LANDMARK_VARIANT_MODELS, junctions: GENERATED_JUNCTION_MODELS,
+  }),
+  magic: Object.freeze({
+    types: GENERATED_TYPE_MODELS, variants: LANDMARK_VARIANT_MODELS, junctions: GENERATED_JUNCTION_MODELS,
+  }),
+  xianxia: Object.freeze({
+    types: GENERATED_TYPE_MODELS, variants: LANDMARK_VARIANT_MODELS, junctions: GENERATED_JUNCTION_MODELS,
+  }),
+  tech: Object.freeze({
+    types: TECH_TYPES,
+    variants: Object.freeze({ ...TECH_VARIANT_MODELS, ...LANDMARK_VARIANT_MODELS }),
+    junctions: TECH_JUNCTION_MODELS,
+  }),
 });
 
-/** Variants whose silhouette is the architecture itself (embedded interiors). */
-const SHELL_EXCLUDED_VARIANTS = new Set(['lighthouse', 'observatory']);
-
 /**
- * Massing kinds that grow enterable volumes beyond the main footprint
- * (annex wings, bay alcoves, penthouses). A footprint shell cannot
- * cover them, so those buildings keep the procedural massing that the
- * interior specs were derived from. Decorative turrets/arcades are
- * fine to skip under a shell.
+ * Junction key for annex/bay massing (`<type>:<kind>:<side>`, rear-annex is
+ * side-agnostic), or null for massing kinds the kit builds over any shell
+ * (penthouse, turret, arcade) and for unmassed buildings.
  */
-const SHELL_EXCLUDED_MASSING = new Set(['side-annex', 'rear-annex', 'bay-front', 'penthouse']);
+function junctionKey(building) {
+  const kind = building.massing?.kind || building.massingKind || null;
+  if (!kind || !JUNCTION_MASSING_KINDS.has(kind)) return null;
+  const side = building.massing?.side || 1;
+  return `${building.type}:${kind}:${kind === 'rear-annex' ? 0 : side}`;
+}
 
 function isShellExcluded(building) {
   if (!building) return true;
-  if (SHELL_EXCLUDED_VARIANTS.has(building.variant)) return true;
-  const massingKind = building.massing?.kind || building.massingKind || null;
-  if (massingKind && SHELL_EXCLUDED_MASSING.has(massingKind)) return true;
+  // Annex/bay buildings are shelled only where a junction variant exists
+  // for this civilization/type (only the sacred dome church lacks one).
+  const key = junctionKey(building);
+  if (key) {
+    const profile = CIVILIZATION_SHELLS[building.civilization];
+    if (!profile?.junctions?.[key]) return true;
+  }
   return false;
 }
 
@@ -88,13 +154,23 @@ function isShellExcluded(building) {
  * shell set or this building is excluded.
  */
 export function shellPartsFor(building) {
-  if (!building || isShellExcluded(building)) return [];
+  if (!building) return [];
   const profile = CIVILIZATION_SHELLS[building.civilization];
   if (!profile) return [];
   const civ = building.civilization;
   const parts = [];
   const variantModel = building.variant ? profile.variants[building.variant] : null;
   if (variantModel) parts.push(`shell-${civ}-${variantModel}`);
+  const key = junctionKey(building);
+  if (key) {
+    const junctionModel = profile.junctions?.[key];
+    // No junction variant for this civilization/type: the annex/bay volume
+    // cannot meet the shell wall, so the building stays procedural (a
+    // variant override above still wins when one exists).
+    if (!junctionModel) return parts;
+    const junctionPart = `shell-${civ}-${junctionModel}`;
+    if (!parts.includes(junctionPart)) parts.push(junctionPart);
+  }
   const typeModel = profile.types[building.type];
   if (typeModel) {
     const typePart = `shell-${civ}-${typeModel}`;

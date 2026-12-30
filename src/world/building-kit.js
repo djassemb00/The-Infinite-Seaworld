@@ -5,7 +5,7 @@ import { addBuildingVariantDetails } from './building-variants.js';
 import { addExteriorDoorDress, courtyardDimensions, getAnnexSpec, getAnnexWallRects, getBalconySpec, getBaySpec, getChimneySpec, getDoorSpec, getDoorStepSpec, getPenthouseSpec, getWindowSpecs, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
 import { localToWorld } from './building-geometry.js';
 
-export const BUILDING_KIT_VERSION = 17;
+export const BUILDING_KIT_VERSION = 18;
 
 function rounded(value) {
   return Number(Number(value).toFixed(4));
@@ -819,6 +819,12 @@ export class BuildingPartKit {
       const previousMaterials = this.detailMaterials;
       this.detailMaterials = materials;
       try {
+        // Annex/bay/penthouse/turret/arcade volumes grow beyond the shell
+        // footprint. Junction-variant shells carve the doorway where the
+        // annex/bay meets the main wall; the kit builds the volumes
+        // themselves from the shared interior spec in building-local
+        // metres, exactly as on the procedural path.
+        if (building.massing) this._addMassing(group, building, materials);
         this.addGroundDetails(group, building, materials);
       } finally {
         this.detailMaterials = previousMaterials;

@@ -2986,3 +2986,21 @@ Converted by `tools/build-bulk-assets.mjs` from the curated selection in `tools/
   flat/courtyard/hall/tower/spire/terrace/manor, and all eight types
   for demon, magic and xianxia (sacred dome remains the Romanesque
   Church above).
+
+### shell-{sacred,demon,magic,xianxia,tech}-{lighthouse,observatory} + junction variants — generated massing coverage
+
+- License: CC0 1.0 (same generated-geometry / CC0-texture basis as the section above).
+- Lighthouse/observatory shells (embedded CC0 colour+normal maps) dress the
+  tower variants whose silhouette is the architecture itself. Junction
+  variants (flat/hall/terrace/dome) carry only the main block with the
+  annex/bay junction doorway carved at the canonical spec position; the
+  annex/bay/penthouse volumes are built by the kit from the shared interior
+  spec. Junction GLBs embed no images: their materials use the kit's
+  asset-role names and resolve to the building palette (same CC0 textures)
+  at runtime.
+
+- Tech junction variants (`shell-tech-building-{a,d}-{side-annex,bay-front}-*`,
+  `shell-tech-building-{a,d}-rear-annex`) are the same Poly Haven facade
+  assemblies with the ground-floor bay at the junction wall substituted by
+  the kit's large doorway piece (no door leaf), so annex/bay volumes built
+  by the kit meet an open doorway.
