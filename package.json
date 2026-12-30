@@ -11,17 +11,12 @@
     "preview": "vite preview --host 0.0.0.0",
     "generate": "node tools/generate.mjs",
     "test": "node --test tests/*.test.js",
-    "test:python": "python3 -m unittest discover -s tests -p 'test_*.py' && python3 -m py_compile tools/blender/building_spec.py tools/blender/bake_buildings.py",
-    "android:sync": "npm run build && npx cap sync android",
-    "android:open": "npx cap open android"
+    "test:python": "python3 -m unittest discover -s tests -p 'test_*.py' && python3 -m py_compile tools/blender/building_spec.py tools/blender/bake_buildings.py"
   },
   "dependencies": {
-    "@capacitor/core": "^9.2.1",
     "three": "^0.170.0"
   },
   "devDependencies": {
-    "@capacitor/android": "^9.2.1",
-    "@capacitor/cli": "^8.7.2",
     "esbuild": "^0.25.12",
     "vite": "^6.0.0"
   }

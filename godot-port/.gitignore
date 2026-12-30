@@ -1,0 +1,13 @@
+# Godot generated folders
+.godot/
+.import/
+export.cfg
+export_credentials.cfg
+
+# Android export output
+builds/
+*.apk
+*.aab
+
+# OS noise
+.DS_Store

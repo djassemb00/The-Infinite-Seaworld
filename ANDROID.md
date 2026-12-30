@@ -1,31 +1,43 @@
-# Infinite Seaworld — Android (APK/AAB)
+# Infinite Seaworld — Android native (Godot, ليست WebView)
 
-اللعبة مبنية بالويب (Three.js + Vite) ومغلّفة بـ **Capacitor** في تطبيق
-أندرويد أصلي الهيكل. مجلد `android/` جاهز؛ التعديلات على اللعبة تظهر في
-التطبيق بعد `npm run android:sync`.
+النسخة المحمولة مبنية بمحرك **Godot 4.4** كمشروع أصلي في مجلد
+`godot-port/` — يُصدَّر إلى APK/AAB أندرويد حقيقي (OpenGL ES عبر
+Renderer الـ Compatibility)، وليست صفحة ويب داخل WebView.
 
-## المتطلبات (مرة واحدة على جهازك)
-- **Android Studio** (مجاني: https://developer.android.com/studio) — يثبّت
-  معه Android SDK و JDK تلقائياً.
+## ما تحتويه النسخة المحمولة
+- عالم لا نهائي: محيط بشيدر أمواج + جزر مولّدة إجرائياً بضجيج حتمي
+  (`scripts/sea_noise.gd`)، مقسّم إلى قطع 128م تُبثّ حول اللاعب.
+- لعب بثلاثة أنماط: مشي على اليابسة، سباحة في البحر، طيران حر.
+- تحكمات لمسية للهاتف: عصا افتراضية يسار، سحب يمين للكاميرا، أزرار
+  كبيرة (JUMP/UP/DOWN/FLY) — `scripts/touch_controls.gd`.
+- دورة نهار/ليل (شمس دوّارة + سماء إجرائية + ضباب).
+- مبانٍ ثلاثية الأبعاد حقيقية: نماذج GLB من مشروع الويب منسوخة في
+  `godot-port/assets/buildings/` (بيوت/منارات/أبراج) + معلم العاصمة
+  (برج الـ1000 طابق مصغّراً) على الجزر النادرة، وأشجار MultiMesh.
+- أداء هاتف: GL Compatibility، بلا MSAA، ظلال 1024، قطع قريبة فقط.
 
-## بناء التطبيق
-```bash
-npm install
-npm run android:sync     # يبني اللعبة (dist) وينسخها داخل التطبيق
-npm run android:open     # يفتح مشروع android/ في Android Studio
-```
-في Android Studio:
-- **تشغيل فوري:** زر Run ▶ مع هاتف موصول (تفعيل USB debugging) أو محاكٍ.
-- **ملف APK للتثبيت المباشر:** Build → Build APK(s).
-- **النشر على Google Play:** Build → Generate Signed App Bundle/App APK
-  (صيغة AAB) مع مفتاح توقيع (keystore) تنشئه أول مرة من نفس القائمة.
+## بناء APK على جهازك (مرة واحدة)
+1. ثبّت **Godot 4.4+** (مجاني: https://godotengine.org/download)
+2. ثبّت **Android Studio** (مجاني) — يوفّر Android SDK وJDK اللازمين
+   للتصدير. في Godot: `Editor → Editor Settings → Android` ثم حدّد
+   مسار الـ SDK (وJDK)؛ أو اتبع إرشادات معالج التصدير عند أول مرة.
+3. افتح مجلد `godot-port/` في Godot واتركه يستورد ملفات GLB.
+   (اختياري) شغّل `scenes/smoke_test.tscn` بـ F6 للتحقق من التضاريس.
+4. `Project → Export → Android → Export Project`:
+   - **APK** للتثبيت المباشر على هاتفك (فعّل USB debugging أو
+     التثبيت من مصادر خارجية أثناء التطوير).
+   - **AAB** للنشر على Google Play (يحتاج keystore توقيع تنشئه
+     من نفس قائمة التصدير).
+5. الإعداد الافتراضي للتصدير جاهز في `export_presets.cfg`
+   (الحزمة `com.infiniteseaworld.game`، معمارية arm64).
 
-## إعدادات مهمة
-- اسم التطبيق ومعرّفه في `capacitor.config.json`:
-  `appName: Infinite Seaworld`، `appId: com.infiniteseaworld.game`
-  (غيّر appId قبل النشر إن أردت نطاقاً خاصاً بك).
-- أيقونة التطبيق: `android/app/src/main/res/mipmap-*` (استبدلها بصورتك).
-- التحكم باللمس مدعوم أصلاً في اللعبة (`src/touch.js`).
+## تجربة على سطح المكتب قبل التصدير
+اضغط F5 في المحرر: WASD للحركة، Space للقفز/الصعود، C للنزول،
+F للطيران، وسحب الفأرة للكاميرا (محاكاة اللمس مفعّلة).
 
-> ملاحظة: لا يمكن تجميع الـ APK داخل بيئة التطوير السحابية هذه لعدم
-> توفر Java/Android SDK فيها؛ المشروع نفسه كامل وجاهز للبناء محلياً.
+> ملاحظة بيئة: لا يمكن تجميع APK داخل بيئة العمل السحابية هذه
+> (لا Godot ولا Android SDK متاحان للتنزيل هنا)، لذا المشروع يُبنى
+> ويُصدَّر على جهازك بالخطوات أعلاه — خلال دقائق بعد التثبيت.
+>
+> نسخة الويب الأصلية ما زالت في جذر المستودع (`npm run dev`)؛
+> هذه النسخة الأصلية منفصلة تماماً عنها وعن أي WebView.
