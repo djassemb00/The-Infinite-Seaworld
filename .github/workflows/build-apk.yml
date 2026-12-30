@@ -1,0 +1,78 @@
+name: Build Android APK (Godot)
+
+# Builds the native Godot project in godot-port/ into an installable
+# debug APK and uploads it as a workflow artifact.
+
+on:
+  push:
+    branches:
+      - 'arena/**'
+    paths:
+      - 'godot-port/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK packages
+        run: |
+          set -e
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+
+      - name: Download Godot 4.4.1 and export templates
+        run: |
+          set -e
+          mkdir -p "$HOME/godot" "$HOME/bin" \
+            "$HOME/.local/share/godot/export_templates/4.4.1.stable" \
+            "$HOME/.config/godot"
+          curl -L -o godot.zip "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip"
+          unzip -o godot.zip -d "$HOME/godot"
+          cp "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64" "$HOME/bin/godot"
+          chmod +x "$HOME/bin/godot"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          curl -L -o templates.tpz "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz"
+          unzip -o templates.tpz -d "$HOME/godot/tpz"
+          cp -r "$HOME/godot/tpz/templates/"* "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          ls "$HOME/.local/share/godot/export_templates/4.4.1.stable/" | head -20
+          godot --version
+
+      - name: Configure Godot Android export settings
+        run: |
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
+          [export/android]
+          android_sdk_path = "$ANDROID_HOME"
+          java_sdk_path = "$JAVA_HOME"
+          EOF
+          cat "$HOME/.config/godot/editor_settings-4.4.tres"
+
+      - name: Import project assets
+        run: cd godot-port && timeout 600 godot --headless --import
+
+      - name: Export APK
+        run: |
+          mkdir -p builds
+          cd godot-port && godot --headless --export-debug "Android" "$GITHUB_WORKSPACE/builds/InfiniteSeaworld.apk"
+          ls -lh "$GITHUB_WORKSPACE/builds/"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: infinite-seaworld-apk
+          path: builds/*.apk
+          if-no-files-found: error
