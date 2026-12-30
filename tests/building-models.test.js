@@ -50,6 +50,11 @@ test('every civilization carries GLB shells on all structural types', () => {
     assert.equal(shellPartFor({ civilization: civ, type: 'spire', variant: 'observatory' }),
       `shell-${civ}-observatory`, `${civ} observatory shell`);
   }
+  // Capital landmarks: one giant monument per civilization.
+  for (const civ of ['sacred', 'tech', 'demon', 'magic', 'xianxia']) {
+    assert.equal(shellPartFor({ civilization: civ, type: 'tower', variant: 'capital-landmark' }),
+      `shell-${civ}-capital-landmark`, `${civ} capital landmark shell`);
+  }
   assert.equal(shellPartFor({ civilization: null, type: 'flat' }), null);
 });
 

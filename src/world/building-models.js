@@ -60,6 +60,9 @@ const GENERATED_TYPE_MODELS = Object.freeze(
 const LANDMARK_VARIANT_MODELS = Object.freeze({
   lighthouse: 'lighthouse',
   observatory: 'observatory',
+  // One giant monument per civilization capital (reserved by the
+  // settlement layout on the central plaza ring).
+  'capital-landmark': 'capital-landmark',
 });
 
 // Annex/bay massing meets the main wall at a junction doorway. The generated

@@ -23,6 +23,7 @@ export const BUILDING_VARIANTS = Object.freeze({
   factory: Object.freeze({ label: 'مصنع حرفي', role: 'industry' }),
   observatory: Object.freeze({ label: 'مرصد فلكي', role: 'landmark' }),
   castle: Object.freeze({ label: 'حصن المستوطنة', role: 'fortification' }),
+  'capital-landmark': Object.freeze({ label: 'معلم العاصمة', role: 'landmark' }),
 });
 
 const VARIANT_IDS = new Set(Object.keys(BUILDING_VARIANTS));
@@ -187,6 +188,10 @@ function ensureShowcaseRoles(buildings) {
 /** Add deterministic visual roles after placement, so frontage RNG is unchanged. */
 export function assignBuildingVariants(buildings, options = {}) {
   for (const building of buildings) {
+    // Capital landmarks are authored by the layout (fixed giant dims
+    // and variant); clearances, the massing skip and GTA derivation
+    // below still apply to them.
+    if (building.capitalLandmark) continue;
     building.variant = buildingVariantFor(building, options);
   }
   if (options.preserveStructure) ensureShowcaseRoles(buildings);
@@ -326,7 +331,7 @@ function massingClearance(buildings, building, direction, maxDist = 3) {
   return best;
 }
 
-const MASSING_SKIP_VARIANTS = new Set(['castle', 'lighthouse', 'observatory']);
+const MASSING_SKIP_VARIANTS = new Set(['castle', 'lighthouse', 'observatory', 'capital-landmark']);
 
 /**
  * Pick a massing enhancement per building (side/rear annex wing, corner

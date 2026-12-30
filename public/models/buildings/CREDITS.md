@@ -3026,3 +3026,7 @@ Converted by `tools/build-bulk-assets.mjs` from the curated selection in `tools/
   civilization; tech appendages embed the CC0 colour/normal maps like
   the tech shells instead of palette roles. The shared `foundation`
   slab (inset shaft, top band, string course) grounds shells on slopes.
+
+## Capital landmarks (generated)
+
+One giant monument per civilization (`shell-{civ}-capital-landmark`): procedurally assembled with the same CC0 photo-texture set as the generated shells. Placed exactly once in each civilization's capital settlement.
