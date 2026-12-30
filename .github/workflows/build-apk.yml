@@ -72,6 +72,8 @@ jobs:
       - name: Configure Godot Android export settings
         run: |
           cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
           [export/android]
           android_sdk_path = "$ANDROID_HOME"
           java_sdk_path = "$JAVA_HOME"
@@ -94,7 +96,9 @@ jobs:
             SRC=$(find /tmp/androidsrc -maxdepth 3 -name gradlew -printf '%h\n' | head -1)
             echo "template src: $SRC"
             cp -r "$SRC"/. godot-port/android/
-            ls godot-port/android
+            mkdir -p godot-port/android/build
+            cp -r "$SRC"/. godot-port/android/build/
+            find godot-port/android -maxdepth 2 | sort | head -40
           } >> build.log 2>&1
 
       - name: Export APK
