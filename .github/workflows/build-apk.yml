@@ -71,14 +71,27 @@ jobs:
 
       - name: Configure Godot Android export settings
         run: |
-          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
-          [gd_resource type="EditorSettings" format=3]
-
-          [export/android]
-          android_sdk_path = "$ANDROID_HOME"
-          java_sdk_path = "$JAVA_HOME"
-          EOF
-          cat "$HOME/.config/godot/editor_settings-4.4.tres" >> build.log
+          set -x
+          # Let Godot generate a valid editor_settings file first, then
+          # insert the SDK/JDK paths into its [export/android] section.
+          "$HOME/bin/godot" --headless --editor --quit --path godot-port >> build.log 2>&1 || true
+          python3 - <<'PYEOF'
+          import os, re
+          p = os.path.expanduser("~/.config/godot/editor_settings-4.4.tres")
+          s = open(p).read() if os.path.exists(p) else ""
+          sdk = os.environ.get("ANDROID_HOME", "")
+          java = os.environ.get("JAVA_HOME", "")
+          s = re.sub(r'^android_sdk_path\s*=.*$', '', s, flags=re.M)
+          s = re.sub(r'^java_sdk_path\s*=.*$', '', s, flags=re.M)
+          block = '[export/android]\nandroid_sdk_path = "%s"\njava_sdk_path = "%s"\n' % (sdk, java)
+          if '[export/android]' in s:
+              s = s.replace('[export/android]', block.rstrip(), 1)
+          else:
+              s = s.rstrip() + '\n\n' + block
+          open(p, 'w').write(s)
+          print("=== editor_settings (head) ===")
+          print(open(p).read()[:600])
+          PYEOF
 
       - name: Import project assets
         run: |
@@ -98,6 +111,9 @@ jobs:
             cp -r "$SRC"/. godot-port/android/
             mkdir -p godot-port/android/build
             cp -r "$SRC"/. godot-port/android/build/
+            printf '4.4.1.stable' > godot-port/android/.build_version
+            touch godot-port/android/build/.gdignore
+            echo "build_version stamp:"; cat godot-port/android/.build_version; echo
             find godot-port/android -maxdepth 2 | sort | head -40
           } >> build.log 2>&1
 
