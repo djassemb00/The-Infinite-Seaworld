@@ -84,6 +84,19 @@ jobs:
           timeout 600 "$HOME/bin/godot" --headless --import >> "$GITHUB_WORKSPACE/build.log" 2>&1 || true
           tail -20 "$GITHUB_WORKSPACE/build.log"
 
+      - name: Install Android build template into project
+        run: |
+          set -x
+          {
+            echo "=== INSTALL ANDROID BUILD TEMPLATE ==="
+            mkdir -p godot-port/android /tmp/androidsrc
+            unzip -o "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_source.zip" -d /tmp/androidsrc
+            SRC=$(find /tmp/androidsrc -maxdepth 3 -name gradlew -printf '%h\n' | head -1)
+            echo "template src: $SRC"
+            cp -r "$SRC"/. godot-port/android/
+            ls godot-port/android
+          } >> build.log 2>&1
+
       - name: Export APK
         run: |
           mkdir -p builds
