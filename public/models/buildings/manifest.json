@@ -14636,6 +14636,1410 @@
         "license": "CC0-1.0"
       },
       "lazy": true
+    },
+    {
+      "id": "appendage-demon-annex-rear-flat",
+      "file": "appendage-demon-annex-rear-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.24,
+        "height": 3.2,
+        "depth": 2.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.12,
+          0.0,
+          -1.12
+        ],
+        "max": [
+          2.12,
+          3.2,
+          1.12
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon annex rear flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-demon-annex-rear-gable",
+      "file": "appendage-demon-annex-rear-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.4,
+        "height": 3.85,
+        "depth": 2.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.2,
+          0.0,
+          -1.2
+        ],
+        "max": [
+          2.2,
+          3.85,
+          1.2
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon annex rear gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-demon-annex-side-flat",
+      "file": "appendage-demon-annex-side-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.24,
+        "height": 3.2,
+        "depth": 4.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.12,
+          0.0,
+          -2.12
+        ],
+        "max": [
+          1.12,
+          3.2,
+          2.12
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon annex side flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-demon-annex-side-gable",
+      "file": "appendage-demon-annex-side-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.4,
+        "height": 3.85,
+        "depth": 4.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.2,
+          0.0,
+          -2.2
+        ],
+        "max": [
+          1.2,
+          3.85,
+          2.2
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon annex side gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-demon-bay-flat",
+      "file": "appendage-demon-bay-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.44,
+        "height": 2.8,
+        "depth": 1.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.22,
+          0.0,
+          -0.62
+        ],
+        "max": [
+          1.22,
+          2.8,
+          0.62
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon bay flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-demon-bay-gable",
+      "file": "appendage-demon-bay-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.6,
+        "height": 3.15,
+        "depth": 1.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.3,
+          0.0,
+          -0.7
+        ],
+        "max": [
+          1.3,
+          3.15,
+          0.7
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon bay gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-demon-penthouse",
+      "file": "appendage-demon-penthouse.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.64,
+        "height": 2.1,
+        "depth": 2.44,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.32,
+          0.0,
+          -1.22
+        ],
+        "max": [
+          1.32,
+          2.1,
+          1.22
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon penthouse appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-magic-annex-rear-flat",
+      "file": "appendage-magic-annex-rear-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.24,
+        "height": 3.2,
+        "depth": 2.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.12,
+          0.0,
+          -1.12
+        ],
+        "max": [
+          2.12,
+          3.2,
+          1.12
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic annex rear flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-magic-annex-rear-gable",
+      "file": "appendage-magic-annex-rear-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.4,
+        "height": 3.85,
+        "depth": 2.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.2,
+          0.0,
+          -1.2
+        ],
+        "max": [
+          2.2,
+          3.85,
+          1.2
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic annex rear gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-magic-annex-side-flat",
+      "file": "appendage-magic-annex-side-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.24,
+        "height": 3.2,
+        "depth": 4.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.12,
+          0.0,
+          -2.12
+        ],
+        "max": [
+          1.12,
+          3.2,
+          2.12
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic annex side flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-magic-annex-side-gable",
+      "file": "appendage-magic-annex-side-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.4,
+        "height": 3.85,
+        "depth": 4.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.2,
+          0.0,
+          -2.2
+        ],
+        "max": [
+          1.2,
+          3.85,
+          2.2
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic annex side gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-magic-bay-flat",
+      "file": "appendage-magic-bay-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.44,
+        "height": 2.8,
+        "depth": 1.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.22,
+          0.0,
+          -0.62
+        ],
+        "max": [
+          1.22,
+          2.8,
+          0.62
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic bay flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-magic-bay-gable",
+      "file": "appendage-magic-bay-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.6,
+        "height": 3.15,
+        "depth": 1.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.3,
+          0.0,
+          -0.7
+        ],
+        "max": [
+          1.3,
+          3.15,
+          0.7
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic bay gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-magic-penthouse",
+      "file": "appendage-magic-penthouse.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.64,
+        "height": 2.1,
+        "depth": 2.44,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.32,
+          0.0,
+          -1.22
+        ],
+        "max": [
+          1.32,
+          2.1,
+          1.22
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic penthouse appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-sacred-annex-rear-flat",
+      "file": "appendage-sacred-annex-rear-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.24,
+        "height": 3.2,
+        "depth": 2.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.12,
+          0.0,
+          -1.12
+        ],
+        "max": [
+          2.12,
+          3.2,
+          1.12
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred annex rear flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-sacred-annex-rear-gable",
+      "file": "appendage-sacred-annex-rear-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.4,
+        "height": 3.85,
+        "depth": 2.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.2,
+          0.0,
+          -1.2
+        ],
+        "max": [
+          2.2,
+          3.85,
+          1.2
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred annex rear gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-sacred-annex-side-flat",
+      "file": "appendage-sacred-annex-side-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.24,
+        "height": 3.2,
+        "depth": 4.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.12,
+          0.0,
+          -2.12
+        ],
+        "max": [
+          1.12,
+          3.2,
+          2.12
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred annex side flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-sacred-annex-side-gable",
+      "file": "appendage-sacred-annex-side-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.4,
+        "height": 3.85,
+        "depth": 4.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.2,
+          0.0,
+          -2.2
+        ],
+        "max": [
+          1.2,
+          3.85,
+          2.2
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred annex side gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-sacred-bay-flat",
+      "file": "appendage-sacred-bay-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.44,
+        "height": 2.8,
+        "depth": 1.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.22,
+          0.0,
+          -0.62
+        ],
+        "max": [
+          1.22,
+          2.8,
+          0.62
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred bay flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-sacred-bay-gable",
+      "file": "appendage-sacred-bay-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.6,
+        "height": 3.15,
+        "depth": 1.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.3,
+          0.0,
+          -0.7
+        ],
+        "max": [
+          1.3,
+          3.15,
+          0.7
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred bay gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-sacred-penthouse",
+      "file": "appendage-sacred-penthouse.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.64,
+        "height": 2.1,
+        "depth": 2.44,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.32,
+          0.0,
+          -1.22
+        ],
+        "max": [
+          1.32,
+          2.1,
+          1.22
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred penthouse appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-tech-annex-rear-flat",
+      "file": "appendage-tech-annex-rear-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.24,
+        "height": 3.2,
+        "depth": 2.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.12,
+          0.0,
+          -1.12
+        ],
+        "max": [
+          2.12,
+          3.2,
+          1.12
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated tech annex rear flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-tech-annex-rear-gable",
+      "file": "appendage-tech-annex-rear-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.4,
+        "height": 3.85,
+        "depth": 2.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.2,
+          0.0,
+          -1.2
+        ],
+        "max": [
+          2.2,
+          3.85,
+          1.2
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated tech annex rear gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-tech-annex-side-flat",
+      "file": "appendage-tech-annex-side-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.24,
+        "height": 3.2,
+        "depth": 4.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.12,
+          0.0,
+          -2.12
+        ],
+        "max": [
+          1.12,
+          3.2,
+          2.12
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated tech annex side flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-tech-annex-side-gable",
+      "file": "appendage-tech-annex-side-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.4,
+        "height": 3.85,
+        "depth": 4.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.2,
+          0.0,
+          -2.2
+        ],
+        "max": [
+          1.2,
+          3.85,
+          2.2
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated tech annex side gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-tech-bay-flat",
+      "file": "appendage-tech-bay-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.44,
+        "height": 2.8,
+        "depth": 1.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.22,
+          0.0,
+          -0.62
+        ],
+        "max": [
+          1.22,
+          2.8,
+          0.62
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated tech bay flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-tech-bay-gable",
+      "file": "appendage-tech-bay-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.6,
+        "height": 3.15,
+        "depth": 1.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.3,
+          0.0,
+          -0.7
+        ],
+        "max": [
+          1.3,
+          3.15,
+          0.7
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated tech bay gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-tech-penthouse",
+      "file": "appendage-tech-penthouse.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.64,
+        "height": 2.1,
+        "depth": 2.44,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.32,
+          0.0,
+          -1.22
+        ],
+        "max": [
+          1.32,
+          2.1,
+          1.22
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated tech penthouse appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-xianxia-annex-rear-flat",
+      "file": "appendage-xianxia-annex-rear-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.24,
+        "height": 3.2,
+        "depth": 2.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.12,
+          0.0,
+          -1.12
+        ],
+        "max": [
+          2.12,
+          3.2,
+          1.12
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia annex rear flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-xianxia-annex-rear-gable",
+      "file": "appendage-xianxia-annex-rear-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.4,
+        "height": 3.85,
+        "depth": 2.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.2,
+          0.0,
+          -1.2
+        ],
+        "max": [
+          2.2,
+          3.85,
+          1.2
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia annex rear gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-xianxia-annex-side-flat",
+      "file": "appendage-xianxia-annex-side-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.24,
+        "height": 3.2,
+        "depth": 4.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.12,
+          0.0,
+          -2.12
+        ],
+        "max": [
+          1.12,
+          3.2,
+          2.12
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia annex side flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-xianxia-annex-side-gable",
+      "file": "appendage-xianxia-annex-side-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.4,
+        "height": 3.85,
+        "depth": 4.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.2,
+          0.0,
+          -2.2
+        ],
+        "max": [
+          1.2,
+          3.85,
+          2.2
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia annex side gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-xianxia-bay-flat",
+      "file": "appendage-xianxia-bay-flat.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.44,
+        "height": 2.8,
+        "depth": 1.24,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.22,
+          0.0,
+          -0.62
+        ],
+        "max": [
+          1.22,
+          2.8,
+          0.62
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia bay flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-xianxia-bay-gable",
+      "file": "appendage-xianxia-bay-gable.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.6,
+        "height": 3.15,
+        "depth": 1.4,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.3,
+          0.0,
+          -0.7
+        ],
+        "max": [
+          1.3,
+          3.15,
+          0.7
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia bay gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-xianxia-penthouse",
+      "file": "appendage-xianxia-penthouse.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 2.64,
+        "height": 2.1,
+        "depth": 2.44,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.32,
+          0.0,
+          -1.22
+        ],
+        "max": [
+          1.32,
+          2.1,
+          1.22
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia penthouse appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "door-stairs",
+      "file": "door-stairs.glb",
+      "kind": "door-stairs",
+      "canonical": {
+        "width": 1.44,
+        "height": 0.9984,
+        "depth": 1.5442,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.72,
+          -0.1992,
+          -0.7721
+        ],
+        "max": [
+          0.72,
+          0.7992,
+          0.7721
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated entrance stairs GLB: solid stone treads with trim nosings and angled stringers; textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
     }
   ]
 }

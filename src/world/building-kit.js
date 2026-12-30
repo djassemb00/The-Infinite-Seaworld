@@ -5,7 +5,7 @@ import { addBuildingVariantDetails } from './building-variants.js';
 import { addExteriorDoorDress, courtyardDimensions, getAnnexSpec, getAnnexWallRects, getBalconySpec, getBaySpec, getChimneySpec, getDoorSpec, getDoorStepSpec, getPenthouseSpec, getWindowSpecs, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
 import { localToWorld } from './building-geometry.js';
 
-export const BUILDING_KIT_VERSION = 18;
+export const BUILDING_KIT_VERSION = 19;
 
 function rounded(value) {
   return Number(Number(value).toFixed(4));
@@ -185,6 +185,8 @@ export function resolveBuildingAssetMaterial(source, materials = {}) {
     'asset-wood-dark': materials.door || materials.trunk || source,
     'asset-stone': materials.plinth || materials.foundation || source,
     'asset-plaster': wall || source,
+    // Appendage volumes wear the next wall tone, like the kit massing did.
+    'asset-wall-secondary': materials.wallSecondary || wall || source,
     'asset-glass': materials.window || materials.glass || source,
     'asset-fabric': materials.fabric || materials.shutter || source,
     'asset-fabric-light': materials.ceiling || materials.fabric || source,
@@ -200,6 +202,40 @@ export function resolveBuildingAssetMaterial(source, materials = {}) {
     'asset-dome-metal': materials.walls?.[0] || materials.wall || materials.trim || materials.dome || roof,
   };
   return resolved[role] || source;
+}
+
+/**
+ * A mirrored instance (negative scale determinant, used to flip appendage
+ * GLBs to the opposite side) bakes reversed triangle winding into the
+ * geometry; flip it back so front faces stay outward after baking.
+ */
+function flipGeometryWinding(geometry) {
+  const index = geometry.index;
+  if (index) {
+    const array = index.array;
+    for (let i = 0; i + 2 < array.length; i += 3) {
+      const tmp = array[i + 1];
+      array[i + 1] = array[i + 2];
+      array[i + 2] = tmp;
+    }
+    index.needsUpdate = true;
+    return;
+  }
+  const position = geometry.attributes.position;
+  if (!position) return;
+  for (const attribute of Object.values(geometry.attributes)) {
+    const { array, itemSize } = attribute;
+    for (let i = 0; i + 2 < position.count; i += 3) {
+      for (let k = 0; k < itemSize; k += 1) {
+        const a = (i + 1) * itemSize + k;
+        const b = (i + 2) * itemSize + k;
+        const tmp = array[a];
+        array[a] = array[b];
+        array[b] = tmp;
+      }
+    }
+    attribute.needsUpdate = true;
+  }
 }
 
 const sourceBoundsCache = new WeakMap();
@@ -300,7 +336,9 @@ export class BuildingPartKit {
       if (!bounds) return false;
       const dimensions = bounds.getSize(new THREE.Vector3());
       if (![dimensions.x, dimensions.y, dimensions.z].every((value) => Number.isFinite(value) && value > 0.0001)) return false;
-      instanceScale = requestedSize.map((value, index) => value / [dimensions.x, dimensions.y, dimensions.z][index]);
+      // A negative scale component mirrors the part (appendages flipped
+      // to the opposite side); magnitude still comes from the size request.
+      instanceScale = requestedSize.map((value, index) => (value / [dimensions.x, dimensions.y, dimensions.z][index]) * (scale[index] < 0 ? -1 : 1));
       pivot = getSourcePivot(source, bounds, canonical);
     }
     const instance = new THREE.Group();
@@ -309,6 +347,7 @@ export class BuildingPartKit {
     instance.rotation.set(...rotation);
     instance.scale.set(...instanceScale);
     instance.updateMatrixWorld(true);
+    const mirrored = instance.matrixWorld.determinant() < 0;
     let pivotOffset = null;
     if (pivot) {
       const pivotWorld = pivot.clone().applyMatrix4(instance.matrixWorld);
@@ -334,6 +373,7 @@ export class BuildingPartKit {
         }
       }
       geometry.applyMatrix4(sourceMesh.matrixWorld);
+      if (mirrored) flipGeometryWinding(geometry);
       if (pivotOffset) geometry.translate(-pivotOffset.x, -pivotOffset.y, -pivotOffset.z);
       if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
       const resolve = (material) => this.materialResolver?.(material, materials || this.detailMaterials || {}) || material;
@@ -752,32 +792,159 @@ export class BuildingPartKit {
    * even-riser entrance steps bridging the threshold down to the
    * terrain the toes land on (profiled along the door ray).
    */
+  /** Door-step spec profiled along the door ray, or null (see above). */
+  _doorStepSpec(building, materials) {
+    if (!materials.lotHeightSampler || !building.position || building.variant === 'lighthouse') return null;
+    const doorSpec = getDoorSpec(building);
+    // Terrain profile along the door's facing ray (building-local
+    // heights): even risers are sized to the ground at the wall
+    // and at the toes, not one sample 2.5m ahead.
+    const groundAtLocal = (localZ) => {
+      const world = localToWorld(building, doorSpec.x, localZ);
+      const y = materials.lotHeightSampler(world.x, world.z);
+      return Number.isFinite(y) ? y - building.position.y : NaN;
+    };
+    return getDoorStepSpec(building, groundAtLocal);
+  }
+
   addGroundDetails(group, building, materials) {
     const id = building.id;
     const trim = materials.trim || materials.plinth || materials.foundation;
     // Entrance steps: on a downhill frontage the threshold (building
     // base = highest corner) floats above the road; stone treads
     // bridge from the door down to the terrain the toes land on.
-    if (materials.lotHeightSampler && building.position && building.variant !== 'lighthouse') {
-      const doorSpec = getDoorSpec(building);
-      // Terrain profile along the door's facing ray (building-local
-      // heights): even risers are sized to the ground at the wall
-      // and at the toes, not one sample 2.5m ahead.
-      const groundAtLocal = (localZ) => {
-        const world = localToWorld(building, doorSpec.x, localZ);
-        const y = materials.lotHeightSampler(world.x, world.z);
-        return Number.isFinite(y) ? y - building.position.y : NaN;
-      };
-      const stepSpec = getDoorStepSpec(building, groundAtLocal);
-      if (stepSpec) {
-          const stepMat = materials.foundation || trim;
-          for (let i = 0; i < stepSpec.steps.length; i += 1) {
-            const step = stepSpec.steps[i];
-            this.box(group, stepMat, [step.w, step.h, step.d], [step.x, step.y, step.z],
-              `${id}-door-step-${i}`, 'base', 'door-steps');
-          }
+    // Procedural path only — shells dress the threshold with the
+    // `door-stairs` GLB (see _addShellSteps).
+    const stepSpec = this._doorStepSpec(building, materials);
+    if (stepSpec) {
+      const stepMat = materials.foundation || trim;
+      for (let i = 0; i < stepSpec.steps.length; i += 1) {
+        const step = stepSpec.steps[i];
+        this.box(group, stepMat, [step.w, step.h, step.d], [step.x, step.y, step.z],
+          `${id}-door-step-${i}`, 'base', 'door-steps');
       }
     }
+  }
+
+  /**
+   * Entrance steps over a GLB shell: the shared `door-stairs` model
+   * (stone treads with trim nosings and stringers) stretched onto the
+   * door-step spec bounding box. Falls back to the procedural tread
+   * boxes when the part has not loaded, keeping the threshold grounded.
+   */
+  _addShellSteps(group, building, materials) {
+    const stepSpec = this._doorStepSpec(building, materials);
+    if (!stepSpec || !stepSpec.steps.length) return;
+    const steps = stepSpec.steps;
+    const x = steps[0].x;
+    const w = steps[0].w;
+    let zMin = Infinity;
+    let zMax = -Infinity;
+    let topY = -Infinity;
+    let bottomY = Infinity;
+    for (const step of steps) {
+      zMin = Math.min(zMin, step.z - step.d / 2);
+      zMax = Math.max(zMax, step.z + step.d / 2);
+      topY = Math.max(topY, step.topY);
+      bottomY = Math.min(bottomY, step.y - step.h / 2);
+    }
+    const source = this.assetLibrary?.parts?.get('door-stairs');
+    const placed = source?.scene && this.asset(group, 'door-stairs', {
+      // The canonical flight's origin sits inside its bounds (stringers
+      // dip below the toe), so lift by the below-origin fraction.
+      position: [x, bottomY - (source.bounds?.min?.[1] || 0) * ((topY - bottomY) / (source.canonical?.height || 1)), (zMin + zMax) / 2],
+      size: [w, topY - bottomY, zMax - zMin],
+      name: `${building.id}-door-stairs`,
+      detail: 'base',
+      part: 'door-stairs',
+      materials,
+    });
+    if (placed) return;
+    const stepMat = materials.foundation || materials.trim || materials.plinth;
+    for (let i = 0; i < steps.length; i += 1) {
+      const step = steps[i];
+      this.box(group, stepMat, [step.w, step.h, step.d], [step.x, step.y, step.z],
+        `${building.id}-door-step-${i}`, 'base', 'door-steps');
+    }
+  }
+
+  /**
+   * Massing volumes over a GLB shell as real appendage models: the
+   * per-civilization `appendage-*` GLBs (open junction side, real
+   * window openings) stretched onto the shared interior spec
+   * footprint/height, so the volume the player sees is the room the
+   * interior pass builds. Cap form inverts the main roof treatment
+   * (gable appendage on flat/dome mains, flat appendage on pitched
+   * ones), mirroring the procedural capFor rule. Turret and arcade
+   * are purely decorative procedural dressing with no interior spec,
+   * so over shells they are deleted outright. When an appendage part
+   * has not loaded, the procedural volume is the graceful fallback.
+   *
+   * Canonical appendage wall boxes (generator): annex-side 2.0x3.0x4.0
+   * (x extension, y wall height, z span), annex-rear 4.0x3.0x2.0,
+   * bay 2.2x2.6x1.0, penthouse 2.4x2.0x2.2. The size request scales by
+   * bounds/wall so caps and plinth overhangs keep their proportions.
+   */
+  _addShellAppendages(group, building, materials) {
+    const massing = building.massing;
+    if (!massing || massing.kind === 'none') return;
+    if (massing.kind === 'turret' || massing.kind === 'arcade') return;
+    const civ = building.civilization;
+    const roofStyle = materials.roofStyle || building.roofStyle || 'flat';
+    const cap = (roofStyle === 'flat' || roofStyle === 'dome') ? 'gable' : 'flat';
+    const place = (partId, canonWall, target, position, mirrorX) => {
+      const source = this.assetLibrary?.parts?.get(partId);
+      const boundsSize = source?.canonical;
+      if (!source?.scene || !boundsSize) return false;
+      return this.asset(group, partId, {
+        position,
+        rotation: [0, 0, 0],
+        scale: [mirrorX ? -1 : 1, 1, 1],
+        size: [
+          target[0] * boundsSize.width / canonWall[0],
+          target[1] * boundsSize.height / canonWall[1],
+          target[2] * boundsSize.depth / canonWall[2],
+        ],
+        name: `${building.id}-appendage`,
+        detail: 'base',
+        part: 'appendage',
+        materials,
+      });
+    };
+    let placed = false;
+    if (civ && (massing.kind === 'side-annex' || massing.kind === 'rear-annex')) {
+      const spec = getAnnexSpec(building);
+      if (spec) {
+        placed = massing.kind === 'side-annex'
+          ? place(`appendage-${civ}-annex-side-${cap}`, [2.0, 3.0, 4.0], [spec.w, spec.h, spec.d], [spec.cx, 0, spec.cz], spec.side < 0)
+          : place(`appendage-${civ}-annex-rear-${cap}`, [4.0, 3.0, 2.0], [spec.w, spec.h, spec.d], [spec.cx, 0, spec.cz], spec.side < 0);
+      }
+    } else if (civ && massing.kind === 'bay-front') {
+      // Placement follows the shared bay formulas (identical in the spec
+      // and the kit fallback) even when the enterable-bay spec bails out
+      // (door-axis clash, GTA facades keep a solid street bay), so the
+      // GLB volume always replaces the solid procedural bay over a shell.
+      const side = massing.side || 1;
+      const bayW = Math.min(Math.max(building.width * 0.36, 1.6), 2.7);
+      const bayD = massing.extension || 0.85;
+      const bayH = Math.min(Math.max(building.height * 0.58, 2.2), Math.max(2.2, building.height - 0.5));
+      placed = place(`appendage-${civ}-bay-${cap}`, [2.2, 2.6, 1.0],
+        [bayW, bayH, bayD],
+        [side * (building.width / 2 - bayW / 2 - 0.3), 0, building.depth / 2 + bayD / 2 - 0.06],
+        side < 0);
+    } else if (civ && massing.kind === 'penthouse') {
+      // Placement follows the shared penthouse formulas (spec.pw/pd/ph/
+      // cx/cz/floorY) even when the enterable-room spec itself bails out
+      // (short flight run), so the GLB volume always replaces the solid
+      // procedural penthouse box over a shell.
+      const pw = building.width * 0.44;
+      const pd = building.depth * 0.42;
+      const ph = Math.min(Math.max(building.height * 0.3, 1.7), 2.4);
+      const floorY = roofStyle === 'flat' ? building.height - 0.06 : building.height + 0.18;
+      placed = place(`appendage-${civ}-penthouse`, [2.4, 2.0, 2.2],
+        [pw, ph, pd], [building.width * 0.1, floorY, -building.depth * 0.14], false);
+    }
+    if (!placed) this._addMassing(group, building, materials);
   }
 
   /**
@@ -819,13 +986,13 @@ export class BuildingPartKit {
       const previousMaterials = this.detailMaterials;
       this.detailMaterials = materials;
       try {
-        // Annex/bay/penthouse/turret/arcade volumes grow beyond the shell
-        // footprint. Junction-variant shells carve the doorway where the
-        // annex/bay meets the main wall; the kit builds the volumes
-        // themselves from the shared interior spec in building-local
-        // metres, exactly as on the procedural path.
-        if (building.massing) this._addMassing(group, building, materials);
-        this.addGroundDetails(group, building, materials);
+        // Annex/bay/penthouse volumes grow beyond the shell footprint as
+        // GLB appendage models fitted to the shared interior spec
+        // (junction-variant shells carve the doorway where they meet the
+        // main wall); turret/arcade dressing is deleted over shells, and
+        // the threshold wears the door-stairs GLB instead of step boxes.
+        this._addShellAppendages(group, building, materials);
+        this._addShellSteps(group, building, materials);
       } finally {
         this.detailMaterials = previousMaterials;
       }

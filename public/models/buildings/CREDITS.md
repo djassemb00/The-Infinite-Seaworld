@@ -3004,3 +3004,20 @@ Converted by `tools/build-bulk-assets.mjs` from the curated selection in `tools/
   assemblies with the ground-floor bay at the junction wall substituted by
   the kit's large doorway piece (no door leaf), so annex/bay volumes built
   by the kit meet an open doorway.
+
+### appendage-{sacred,demon,magic,xianxia,tech}-* + door-stairs — generated appendage volumes
+
+- License: CC0 1.0. Geometry is generated in-repo (no external model);
+  the GLBs embed no images — their materials use the kit's asset-role
+  names (walls in the secondary-tone role) and resolve to the building
+  palette at runtime.
+- Normalization: open-sided annex/bay/penthouse volumes with real
+  window openings, recessed glass, trim frames, plinth strips and
+  gable/flat caps, authored to the shared interior specs
+  (`building-interior.js` annex/bay/penthouse) and stretched onto the
+  spec footprint by the kit, so no procedural box volumes are built
+  over GLB shells. `door-stairs` is a solid stone tread flight with
+  trim nosings and stringers replacing the procedural entrance-step
+  boxes over shells. 36 parts: seven appendage variants per
+  civilization (annex-side/-rear × gable/flat, bay × gable/flat,
+  penthouse) plus the shared door stairs.

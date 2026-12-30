@@ -22,8 +22,9 @@
  * which types a settlement may raise), with authored-variant overrides
  * for the obvious civic roles (workshop → garage, factory → depot…).
  * Annex/bay massing resolves to junction variants whose carved doorway
- * meets the kit-built annex volume; penthouse/turret/arcade volumes are
- * built by the kit over the type shell from the shared interior spec.
+ * meets the per-civilization GLB appendage volume the kit stretches onto
+ * the shared interior spec over the type shell (penthouse likewise);
+ * turret/arcade dressing is not built over shells at all.
  * The returned list is a fallback chain: variant override first, then
  * the type slot, so lazy parts degrade gracefully to the type shell.
  */
@@ -64,8 +65,9 @@ const LANDMARK_VARIANT_MODELS = Object.freeze({
 // Annex/bay massing meets the main wall at a junction doorway. The generated
 // civilizations ship junction variants of the massing-bearing types (main
 // block with the junction door/window carved at the canonical spec spot);
-// the annex/bay/penthouse volumes themselves are built by the kit from the
-// shared interior spec over whichever shell is placed. Tech ships junction
+// the annex/bay/penthouse volumes themselves are GLB appendage models
+// (`appendage-<civ>-*`) fitted by the kit to the shared interior spec over
+// whichever shell is placed. Tech ships junction
 // variants of its building-a/d assemblies; sacred dome junction slots use
 // the generated stone dome block (the church cannot take junction openings
 // and remains the plain-slot shell and fallback).
