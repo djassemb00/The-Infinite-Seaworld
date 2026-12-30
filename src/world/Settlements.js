@@ -349,7 +349,8 @@ function mergeSettlementBuildingParts(root) {
       // Foundations retain their terrain-specific placement and names. Hip
       // roofs stay identifiable for debugging and for the existing LOD audit.
       if (!child.isMesh || Array.isArray(child.material)
-        || child.name.endsWith('-foundation') || child.name.endsWith('-hip-roof')) continue;
+        || child.name.endsWith('-foundation') || child.userData.assetPart === 'foundation'
+        || child.name.endsWith('-hip-roof')) continue;
       const detail = child.userData.kitDetail || 'base';
       const interior = Boolean(child.userData.interior);
       // Exterior parts share settlement-wide batches. Interior parts are
@@ -551,13 +552,25 @@ export class SettlementField {
     const foundationBottom = Math.min(-0.25, lowestCorner - building.position.y - 0.25);
     const foundationTop = 0.25;
     const foundationHeight = foundationTop - foundationBottom;
-    addBox(
-      group,
-      palette.foundation,
-      [building.width + 0.35, foundationHeight, building.depth + 0.35],
-      [0, (foundationTop + foundationBottom) / 2, 0],
-      `${building.id}-foundation`,
-    );
+    // Terrain foundation as the shared GLB slab (inset shaft, top band,
+    // string course); the plain box remains only until the part loads.
+    const foundationPlaced = this.buildingKit.asset(group, 'foundation', {
+      position: [0, foundationBottom, 0],
+      size: [building.width + 0.35, foundationHeight, building.depth + 0.35],
+      name: `${building.id}-foundation`,
+      detail: 'base',
+      part: 'foundation',
+      materials: detailMaterials,
+    });
+    if (!foundationPlaced) {
+      addBox(
+        group,
+        palette.foundation,
+        [building.width + 0.35, foundationHeight, building.depth + 0.35],
+        [0, (foundationTop + foundationBottom) / 2, 0],
+        `${building.id}-foundation`,
+      );
+    }
 
     const wallMaterial = palette.wall;
     // Civilization GLB shell replaces the procedural

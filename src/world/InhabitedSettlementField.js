@@ -329,7 +329,13 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
   const foundationBottom = Math.min(-0.25, lowest - building.position.y - 0.25);
   const foundationTop = 0.25;
   const foundationHeight = Math.max(0.35, foundationTop - foundationBottom);
-  box(buckets.foundation, [building.width + 0.3, foundationHeight, building.depth + 0.3], [0, (foundationTop + foundationBottom) / 2, 0], matrix);
+  // With a kit the terrain foundation is the shared GLB slab, merged
+  // with the shell group below; the bucket box is the no-kit (and
+  // not-yet-loaded) fallback.
+  let foundationPlaced = false;
+  if (!buildingKit) {
+    box(buckets.foundation, [building.width + 0.3, foundationHeight, building.depth + 0.3], [0, (foundationTop + foundationBottom) / 2, 0], matrix);
+  }
 
   // Civilization GLB shells (realistic sets) replace walls/roofs/details when
   // the model is loaded; the shell meshes merge into material buckets
@@ -519,6 +525,20 @@ function addBuilding(buckets, building, heightSampler, city, origin, materials, 
     const variantGroup = shellGroup || new THREE.Group();
     if (!shelled) buildingKit.addDetails(variantGroup, building, detailMaterials);
     mergeKitGroup(variantGroup, building, matrix);
+    const foundationGroup = new THREE.Group();
+    foundationPlaced = buildingKit.asset(foundationGroup, 'foundation', {
+      position: [0, foundationBottom, 0],
+      size: [building.width + 0.3, foundationHeight, building.depth + 0.3],
+      name: `${building.id}-foundation`,
+      detail: 'base',
+      part: 'foundation',
+      materials: detailMaterials,
+    });
+    if (foundationPlaced) {
+      mergeKitGroup(foundationGroup, building, matrix);
+    } else {
+      box(buckets.foundation, [building.width + 0.3, foundationHeight, building.depth + 0.3], [0, (foundationTop + foundationBottom) / 2, 0], matrix);
+    }
     if (!shelled && (building.type === 'courtyard' || building.type === 'manor')) {
       // Wing window glass in the exterior scope, from the shared spec.
       const wingSpec = getCourtyardWingSpec(building);

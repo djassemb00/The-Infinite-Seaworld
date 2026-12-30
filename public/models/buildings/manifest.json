@@ -10806,45 +10806,6 @@
       "lazy": true
     },
     {
-      "id": "shell-demon-dome-rear-annex",
-      "file": "shell-demon-dome-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 11.2,
-        "height": 11.7,
-        "depth": 10.7,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -5.9,
-          0,
-          -4.3
-        ],
-        "max": [
-          5.3,
-          11.7,
-          6.4
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated demon junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
       "id": "shell-demon-dome-side-annex-l",
       "file": "shell-demon-dome-side-annex-l.glb",
       "kind": "shell",
@@ -11001,45 +10962,6 @@
       "lazy": true
     },
     {
-      "id": "shell-demon-flat-rear-annex",
-      "file": "shell-demon-flat-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 9.6,
-        "height": 10.76,
-        "depth": 8.9,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -4.8,
-          0,
-          -4.3
-        ],
-        "max": [
-          4.8,
-          10.76,
-          4.6
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated demon junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
       "id": "shell-demon-flat-side-annex-l",
       "file": "shell-demon-flat-side-annex-l.glb",
       "kind": "shell",
@@ -11190,45 +11112,6 @@
       },
       "source": {
         "asset": "Generated demon junction shell for bay-front massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
-      "id": "shell-demon-hall-rear-annex",
-      "file": "shell-demon-hall-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 14.6,
-        "height": 9.8,
-        "depth": 10.9,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -7.3,
-          0,
-          -5.3
-        ],
-        "max": [
-          7.3,
-          9.8,
-          5.6
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated demon junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },
@@ -11469,45 +11352,6 @@
       "lazy": true
     },
     {
-      "id": "shell-demon-terrace-rear-annex",
-      "file": "shell-demon-terrace-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 11.26,
-        "height": 9.15,
-        "depth": 8.48,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -5.63,
-          0,
-          -4.13
-        ],
-        "max": [
-          5.63,
-          9.15,
-          4.35
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated demon junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
       "id": "shell-demon-terrace-side-annex-l",
       "file": "shell-demon-terrace-side-annex-l.glb",
       "kind": "shell",
@@ -11658,45 +11502,6 @@
       },
       "source": {
         "asset": "Generated magic junction shell for bay-front massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
-      "id": "shell-magic-dome-rear-annex",
-      "file": "shell-magic-dome-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 10.68,
-        "height": 14.771,
-        "depth": 10.6066,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -4.68,
-          0,
-          -4.68
-        ],
-        "max": [
-          6,
-          14.771,
-          5.9266
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated magic junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },
@@ -11859,45 +11664,6 @@
       "lazy": true
     },
     {
-      "id": "shell-magic-flat-rear-annex",
-      "file": "shell-magic-flat-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 9.6,
-        "height": 11.6008,
-        "depth": 8.9,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -4.8,
-          0,
-          -4.3
-        ],
-        "max": [
-          4.8,
-          11.6008,
-          4.6
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated magic junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
       "id": "shell-magic-flat-side-annex-l",
       "file": "shell-magic-flat-side-annex-l.glb",
       "kind": "shell",
@@ -12048,45 +11814,6 @@
       },
       "source": {
         "asset": "Generated magic junction shell for bay-front massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
-      "id": "shell-magic-hall-rear-annex",
-      "file": "shell-magic-hall-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 14.6,
-        "height": 9.8,
-        "depth": 10.9,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -7.3,
-          0,
-          -5.3
-        ],
-        "max": [
-          7.3,
-          9.8,
-          5.6
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated magic junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },
@@ -12327,45 +12054,6 @@
       "lazy": true
     },
     {
-      "id": "shell-magic-terrace-rear-annex",
-      "file": "shell-magic-terrace-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 11.26,
-        "height": 10.184,
-        "depth": 8.48,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -5.63,
-          0,
-          -4.13
-        ],
-        "max": [
-          5.63,
-          10.184,
-          4.35
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated magic junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
       "id": "shell-magic-terrace-side-annex-l",
       "file": "shell-magic-terrace-side-annex-l.glb",
       "kind": "shell",
@@ -12522,45 +12210,6 @@
       "lazy": true
     },
     {
-      "id": "shell-sacred-flat-rear-annex",
-      "file": "shell-sacred-flat-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 9.76,
-        "height": 10.4152,
-        "depth": 8.98,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -4.88,
-          0,
-          -4.38
-        ],
-        "max": [
-          4.88,
-          10.4152,
-          4.6
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated sacred junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
       "id": "shell-sacred-flat-side-annex-l",
       "file": "shell-sacred-flat-side-annex-l.glb",
       "kind": "shell",
@@ -12711,45 +12360,6 @@
       },
       "source": {
         "asset": "Generated sacred junction shell for bay-front massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
-      "id": "shell-sacred-hall-rear-annex",
-      "file": "shell-sacred-hall-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 14.76,
-        "height": 8.4,
-        "depth": 10.98,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -7.38,
-          0,
-          -5.38
-        ],
-        "max": [
-          7.38,
-          8.4,
-          5.6
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated sacred junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },
@@ -12990,45 +12600,6 @@
       "lazy": true
     },
     {
-      "id": "shell-sacred-terrace-rear-annex",
-      "file": "shell-sacred-terrace-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 11.26,
-        "height": 9.984,
-        "depth": 8.48,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -5.63,
-          0,
-          -4.13
-        ],
-        "max": [
-          5.63,
-          9.984,
-          4.35
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated sacred junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
       "id": "shell-sacred-terrace-side-annex-l",
       "file": "shell-sacred-terrace-side-annex-l.glb",
       "kind": "shell",
@@ -13263,45 +12834,6 @@
       "lazy": true
     },
     {
-      "id": "shell-xianxia-dome-rear-annex",
-      "file": "shell-xianxia-dome-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 12.7236,
-        "height": 12.818,
-        "depth": 10.8118,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -6.3618,
-          0,
-          -5.3618
-        ],
-        "max": [
-          6.3618,
-          12.818,
-          5.45
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated xianxia junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
       "id": "shell-xianxia-dome-side-annex-l",
       "file": "shell-xianxia-dome-side-annex-l.glb",
       "kind": "shell",
@@ -13458,45 +12990,6 @@
       "lazy": true
     },
     {
-      "id": "shell-xianxia-flat-rear-annex",
-      "file": "shell-xianxia-flat-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 10.7236,
-        "height": 12.296,
-        "depth": 9.7236,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -5.3618,
-          0,
-          -4.8618
-        ],
-        "max": [
-          5.3618,
-          12.296,
-          4.8618
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated xianxia junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
       "id": "shell-xianxia-flat-side-annex-l",
       "file": "shell-xianxia-flat-side-annex-l.glb",
       "kind": "shell",
@@ -13647,45 +13140,6 @@
       },
       "source": {
         "asset": "Generated xianxia junction shell for bay-front massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
-      "id": "shell-xianxia-hall-rear-annex",
-      "file": "shell-xianxia-hall-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 15.7236,
-        "height": 10.74,
-        "depth": 11.8118,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -7.8618,
-          0,
-          -5.8618
-        ],
-        "max": [
-          7.8618,
-          10.74,
-          5.95
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated xianxia junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },
@@ -13920,45 +13374,6 @@
       },
       "source": {
         "asset": "Generated xianxia junction shell for bay-front massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
-      "id": "shell-xianxia-terrace-rear-annex",
-      "file": "shell-xianxia-terrace-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 12.2236,
-        "height": 12.035,
-        "depth": 9.2236,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -6.1118,
-          0,
-          -4.6118
-        ],
-        "max": [
-          6.1118,
-          12.035,
-          4.6118
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated xianxia junction shell for rear-annex massing: main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },
@@ -14515,45 +13930,6 @@
       },
       "source": {
         "asset": "Generated sacred dome junction shell for bay-front massing: stone gable block with the annex/bay junction doorway carved (the Romanesque Church cannot take junction openings; it remains the fallback for plain dome slots); textureless asset-role materials resolved to the building palette at runtime",
-        "author": "Infinite Seaworld procedural generator",
-        "license": "CC0-1.0"
-      },
-      "lazy": true
-    },
-    {
-      "id": "shell-sacred-dome-rear-annex",
-      "file": "shell-sacred-dome-rear-annex.glb",
-      "kind": "shell",
-      "canonical": {
-        "width": 10.76,
-        "height": 10.7496,
-        "depth": 9.98,
-        "anchor": "center-bottom",
-        "pivot": [
-          0,
-          0,
-          0
-        ]
-      },
-      "bounds": {
-        "min": [
-          -5.38,
-          0,
-          -4.88
-        ],
-        "max": [
-          5.38,
-          10.7496,
-          5.1
-        ]
-      },
-      "nominal": {
-        "width": 1,
-        "height": 1,
-        "depth": 1
-      },
-      "source": {
-        "asset": "Generated sacred dome junction shell for rear-annex massing: stone gable block with the annex/bay junction doorway carved (the Romanesque Church cannot take junction openings; it remains the fallback for plain dome slots); textureless asset-role materials resolved to the building palette at runtime",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },
@@ -15489,7 +14865,7 @@
         "depth": 1
       },
       "source": {
-        "asset": "Generated tech annex rear flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "asset": "Generated tech appendage GLB photo-textured using the game's CC0 building textures (plaster/stone/masonry/wood/roof sets, AmbientCG/Poly Haven) (photo-textured walls with real window openings, recessed glass, trim frames and cap roof); embedded CC0 colour/normal maps like the tech shells",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },
@@ -15528,7 +14904,7 @@
         "depth": 1
       },
       "source": {
-        "asset": "Generated tech annex rear gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "asset": "Generated tech appendage GLB photo-textured using the game's CC0 building textures (plaster/stone/masonry/wood/roof sets, AmbientCG/Poly Haven) (photo-textured walls with real window openings, recessed glass, trim frames and cap roof); embedded CC0 colour/normal maps like the tech shells",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },
@@ -15567,7 +14943,7 @@
         "depth": 1
       },
       "source": {
-        "asset": "Generated tech annex side flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "asset": "Generated tech appendage GLB photo-textured using the game's CC0 building textures (plaster/stone/masonry/wood/roof sets, AmbientCG/Poly Haven) (photo-textured walls with real window openings, recessed glass, trim frames and cap roof); embedded CC0 colour/normal maps like the tech shells",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },
@@ -15606,7 +14982,7 @@
         "depth": 1
       },
       "source": {
-        "asset": "Generated tech annex side gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "asset": "Generated tech appendage GLB photo-textured using the game's CC0 building textures (plaster/stone/masonry/wood/roof sets, AmbientCG/Poly Haven) (photo-textured walls with real window openings, recessed glass, trim frames and cap roof); embedded CC0 colour/normal maps like the tech shells",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },
@@ -15645,7 +15021,7 @@
         "depth": 1
       },
       "source": {
-        "asset": "Generated tech bay flat appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "asset": "Generated tech appendage GLB photo-textured using the game's CC0 building textures (plaster/stone/masonry/wood/roof sets, AmbientCG/Poly Haven) (photo-textured walls with real window openings, recessed glass, trim frames and cap roof); embedded CC0 colour/normal maps like the tech shells",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },
@@ -15684,7 +15060,7 @@
         "depth": 1
       },
       "source": {
-        "asset": "Generated tech bay gable appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "asset": "Generated tech appendage GLB photo-textured using the game's CC0 building textures (plaster/stone/masonry/wood/roof sets, AmbientCG/Poly Haven) (photo-textured walls with real window openings, recessed glass, trim frames and cap roof); embedded CC0 colour/normal maps like the tech shells",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },
@@ -15723,7 +15099,7 @@
         "depth": 1
       },
       "source": {
-        "asset": "Generated tech penthouse appendage GLB: open-sided volume with real window openings, recessed glass, trim frames and cap roof, authored to the shared interior spec (annex/bay/penthouse); textureless asset-role materials (walls in the secondary tone role) resolved to the building palette at runtime",
+        "asset": "Generated tech appendage GLB photo-textured using the game's CC0 building textures (plaster/stone/masonry/wood/roof sets, AmbientCG/Poly Haven) (photo-textured walls with real window openings, recessed glass, trim frames and cap roof); embedded CC0 colour/normal maps like the tech shells",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },
@@ -16036,6 +15412,1683 @@
       },
       "source": {
         "asset": "Generated entrance stairs GLB: solid stone treads with trim nosings and angled stringers; textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "foundation",
+      "file": "foundation.glb",
+      "kind": "foundation",
+      "canonical": {
+        "width": 2.06,
+        "height": 1.0,
+        "depth": 2.06,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -1.03,
+          0.0,
+          -1.03
+        ],
+        "max": [
+          1.03,
+          1.0,
+          1.03
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated terrain foundation GLB: inset stone shaft with protruding top band and trim string course, stretched from the lowest terrain the footprint meets to the plinth line; textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-sacred-turret",
+      "file": "appendage-sacred-turret.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 1.68,
+        "height": 5.0,
+        "depth": 1.68,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.84,
+          0.0,
+          -0.84
+        ],
+        "max": [
+          0.84,
+          5.0,
+          0.84
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred turret appendage GLB over civilization shells (walls in the secondary tone role); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-sacred-arcade",
+      "file": "appendage-sacred-arcade.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.0,
+        "height": 2.8055,
+        "depth": 1.099,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.0,
+          0.0,
+          -0.5295
+        ],
+        "max": [
+          2.0,
+          2.8055,
+          0.5695
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred arcade appendage GLB over civilization shells (walls in the secondary tone role); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-demon-turret",
+      "file": "appendage-demon-turret.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 1.68,
+        "height": 5.0,
+        "depth": 1.68,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.84,
+          0.0,
+          -0.84
+        ],
+        "max": [
+          0.84,
+          5.0,
+          0.84
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon turret appendage GLB over civilization shells (walls in the secondary tone role); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-demon-arcade",
+      "file": "appendage-demon-arcade.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.0,
+        "height": 2.8055,
+        "depth": 1.099,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.0,
+          0.0,
+          -0.5295
+        ],
+        "max": [
+          2.0,
+          2.8055,
+          0.5695
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon arcade appendage GLB over civilization shells (walls in the secondary tone role); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-magic-turret",
+      "file": "appendage-magic-turret.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 1.68,
+        "height": 5.0,
+        "depth": 1.68,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.84,
+          0.0,
+          -0.84
+        ],
+        "max": [
+          0.84,
+          5.0,
+          0.84
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic turret appendage GLB over civilization shells (walls in the secondary tone role); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-magic-arcade",
+      "file": "appendage-magic-arcade.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.0,
+        "height": 2.8055,
+        "depth": 1.099,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.0,
+          0.0,
+          -0.5295
+        ],
+        "max": [
+          2.0,
+          2.8055,
+          0.5695
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic arcade appendage GLB over civilization shells (walls in the secondary tone role); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-xianxia-turret",
+      "file": "appendage-xianxia-turret.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 1.68,
+        "height": 5.0,
+        "depth": 1.68,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.84,
+          0.0,
+          -0.84
+        ],
+        "max": [
+          0.84,
+          5.0,
+          0.84
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia turret appendage GLB over civilization shells (walls in the secondary tone role); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-xianxia-arcade",
+      "file": "appendage-xianxia-arcade.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.0,
+        "height": 2.8055,
+        "depth": 1.099,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.0,
+          0.0,
+          -0.5295
+        ],
+        "max": [
+          2.0,
+          2.8055,
+          0.5695
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia arcade appendage GLB over civilization shells (walls in the secondary tone role); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-tech-turret",
+      "file": "appendage-tech-turret.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 1.68,
+        "height": 5.0,
+        "depth": 1.68,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -0.84,
+          0.0,
+          -0.84
+        ],
+        "max": [
+          0.84,
+          5.0,
+          0.84
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated tech turret appendage GLB, photo-textured using the game's CC0 building textures (plaster/stone/masonry/wood/roof sets, AmbientCG/Poly Haven)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "appendage-tech-arcade",
+      "file": "appendage-tech-arcade.glb",
+      "kind": "appendage",
+      "canonical": {
+        "width": 4.0,
+        "height": 2.8055,
+        "depth": 1.099,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -2.0,
+          0.0,
+          -0.5295
+        ],
+        "max": [
+          2.0,
+          2.8055,
+          0.5695
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated tech arcade appendage GLB, photo-textured using the game's CC0 building textures (plaster/stone/masonry/wood/roof sets, AmbientCG/Poly Haven)",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-dome-rear-annex-r",
+      "file": "shell-demon-dome-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.2,
+        "height": 11.7,
+        "depth": 10.7,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.9,
+          0,
+          -4.3
+        ],
+        "max": [
+          5.3,
+          11.7,
+          6.4
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-dome-rear-annex-l",
+      "file": "shell-demon-dome-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.2,
+        "height": 11.7,
+        "depth": 10.7,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.9,
+          0,
+          -4.3
+        ],
+        "max": [
+          5.3,
+          11.7,
+          6.4
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-flat-rear-annex-r",
+      "file": "shell-demon-flat-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 9.6,
+        "height": 10.76,
+        "depth": 8.9,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.8,
+          0,
+          -4.3
+        ],
+        "max": [
+          4.8,
+          10.76,
+          4.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-flat-rear-annex-l",
+      "file": "shell-demon-flat-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 9.6,
+        "height": 10.76,
+        "depth": 8.9,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.8,
+          0,
+          -4.3
+        ],
+        "max": [
+          4.8,
+          10.76,
+          4.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-hall-rear-annex-r",
+      "file": "shell-demon-hall-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 14.6,
+        "height": 9.8,
+        "depth": 10.9,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -7.3,
+          0,
+          -5.3
+        ],
+        "max": [
+          7.3,
+          9.8,
+          5.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-hall-rear-annex-l",
+      "file": "shell-demon-hall-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 14.6,
+        "height": 9.8,
+        "depth": 10.9,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -7.3,
+          0,
+          -5.3
+        ],
+        "max": [
+          7.3,
+          9.8,
+          5.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-terrace-rear-annex-r",
+      "file": "shell-demon-terrace-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.26,
+        "height": 9.15,
+        "depth": 8.48,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.63,
+          0,
+          -4.13
+        ],
+        "max": [
+          5.63,
+          9.15,
+          4.35
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-demon-terrace-rear-annex-l",
+      "file": "shell-demon-terrace-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.26,
+        "height": 9.15,
+        "depth": 8.48,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.63,
+          0,
+          -4.13
+        ],
+        "max": [
+          5.63,
+          9.15,
+          4.35
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated demon junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-dome-rear-annex-r",
+      "file": "shell-magic-dome-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.68,
+        "height": 14.771,
+        "depth": 10.6066,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.68,
+          0,
+          -4.68
+        ],
+        "max": [
+          6,
+          14.771,
+          5.9266
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-dome-rear-annex-l",
+      "file": "shell-magic-dome-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.68,
+        "height": 14.771,
+        "depth": 10.6066,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.68,
+          0,
+          -4.68
+        ],
+        "max": [
+          6,
+          14.771,
+          5.9266
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-flat-rear-annex-r",
+      "file": "shell-magic-flat-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 9.6,
+        "height": 11.6008,
+        "depth": 8.9,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.8,
+          0,
+          -4.3
+        ],
+        "max": [
+          4.8,
+          11.6008,
+          4.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-flat-rear-annex-l",
+      "file": "shell-magic-flat-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 9.6,
+        "height": 11.6008,
+        "depth": 8.9,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.8,
+          0,
+          -4.3
+        ],
+        "max": [
+          4.8,
+          11.6008,
+          4.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-hall-rear-annex-r",
+      "file": "shell-magic-hall-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 14.6,
+        "height": 9.8,
+        "depth": 10.9,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -7.3,
+          0,
+          -5.3
+        ],
+        "max": [
+          7.3,
+          9.8,
+          5.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-hall-rear-annex-l",
+      "file": "shell-magic-hall-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 14.6,
+        "height": 9.8,
+        "depth": 10.9,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -7.3,
+          0,
+          -5.3
+        ],
+        "max": [
+          7.3,
+          9.8,
+          5.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-terrace-rear-annex-r",
+      "file": "shell-magic-terrace-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.26,
+        "height": 10.184,
+        "depth": 8.48,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.63,
+          0,
+          -4.13
+        ],
+        "max": [
+          5.63,
+          10.184,
+          4.35
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-magic-terrace-rear-annex-l",
+      "file": "shell-magic-terrace-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.26,
+        "height": 10.184,
+        "depth": 8.48,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.63,
+          0,
+          -4.13
+        ],
+        "max": [
+          5.63,
+          10.184,
+          4.35
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated magic junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-flat-rear-annex-r",
+      "file": "shell-sacred-flat-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 9.76,
+        "height": 10.4152,
+        "depth": 8.98,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.88,
+          0,
+          -4.38
+        ],
+        "max": [
+          4.88,
+          10.4152,
+          4.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-flat-rear-annex-l",
+      "file": "shell-sacred-flat-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 9.76,
+        "height": 10.4152,
+        "depth": 8.98,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -4.88,
+          0,
+          -4.38
+        ],
+        "max": [
+          4.88,
+          10.4152,
+          4.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-hall-rear-annex-r",
+      "file": "shell-sacred-hall-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 14.76,
+        "height": 8.4,
+        "depth": 10.98,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -7.38,
+          0,
+          -5.38
+        ],
+        "max": [
+          7.38,
+          8.4,
+          5.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-hall-rear-annex-l",
+      "file": "shell-sacred-hall-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 14.76,
+        "height": 8.4,
+        "depth": 10.98,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -7.38,
+          0,
+          -5.38
+        ],
+        "max": [
+          7.38,
+          8.4,
+          5.6
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-terrace-rear-annex-r",
+      "file": "shell-sacred-terrace-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.26,
+        "height": 9.984,
+        "depth": 8.48,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.63,
+          0,
+          -4.13
+        ],
+        "max": [
+          5.63,
+          9.984,
+          4.35
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-terrace-rear-annex-l",
+      "file": "shell-sacred-terrace-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 11.26,
+        "height": 9.984,
+        "depth": 8.48,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.63,
+          0,
+          -4.13
+        ],
+        "max": [
+          5.63,
+          9.984,
+          4.35
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-dome-rear-annex-r",
+      "file": "shell-xianxia-dome-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 12.7236,
+        "height": 12.818,
+        "depth": 10.8118,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -6.3618,
+          0,
+          -5.3618
+        ],
+        "max": [
+          6.3618,
+          12.818,
+          5.45
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-dome-rear-annex-l",
+      "file": "shell-xianxia-dome-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 12.7236,
+        "height": 12.818,
+        "depth": 10.8118,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -6.3618,
+          0,
+          -5.3618
+        ],
+        "max": [
+          6.3618,
+          12.818,
+          5.45
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-flat-rear-annex-r",
+      "file": "shell-xianxia-flat-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.7236,
+        "height": 12.296,
+        "depth": 9.7236,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.3618,
+          0,
+          -4.8618
+        ],
+        "max": [
+          5.3618,
+          12.296,
+          4.8618
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-flat-rear-annex-l",
+      "file": "shell-xianxia-flat-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.7236,
+        "height": 12.296,
+        "depth": 9.7236,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.3618,
+          0,
+          -4.8618
+        ],
+        "max": [
+          5.3618,
+          12.296,
+          4.8618
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-hall-rear-annex-r",
+      "file": "shell-xianxia-hall-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 15.7236,
+        "height": 10.74,
+        "depth": 11.8118,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -7.8618,
+          0,
+          -5.8618
+        ],
+        "max": [
+          7.8618,
+          10.74,
+          5.95
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-hall-rear-annex-l",
+      "file": "shell-xianxia-hall-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 15.7236,
+        "height": 10.74,
+        "depth": 11.8118,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -7.8618,
+          0,
+          -5.8618
+        ],
+        "max": [
+          7.8618,
+          10.74,
+          5.95
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-terrace-rear-annex-r",
+      "file": "shell-xianxia-terrace-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 12.2236,
+        "height": 12.035,
+        "depth": 9.2236,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -6.1118,
+          0,
+          -4.6118
+        ],
+        "max": [
+          6.1118,
+          12.035,
+          4.6118
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-xianxia-terrace-rear-annex-l",
+      "file": "shell-xianxia-terrace-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 12.2236,
+        "height": 12.035,
+        "depth": 9.2236,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -6.1118,
+          0,
+          -4.6118
+        ],
+        "max": [
+          6.1118,
+          12.035,
+          4.6118
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated xianxia junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): main block with the annex/bay junction doorway and window carved at the canonical spec position (the annex/bay volume itself is built by the kit from the shared interior spec); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-dome-rear-annex-r",
+      "file": "shell-sacred-dome-rear-annex-r.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.76,
+        "height": 10.7496,
+        "depth": 9.98,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.38,
+          0,
+          -4.88
+        ],
+        "max": [
+          5.38,
+          10.7496,
+          5.1
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred dome junction shell for rear-annex massing (side + variant: junction door/window carved at the median spec position for that side): stone gable block with the annex/bay junction doorway carved (the Romanesque Church cannot take junction openings; it remains the fallback for plain dome slots); textureless asset-role materials resolved to the building palette at runtime",
+        "author": "Infinite Seaworld procedural generator",
+        "license": "CC0-1.0"
+      },
+      "lazy": true
+    },
+    {
+      "id": "shell-sacred-dome-rear-annex-l",
+      "file": "shell-sacred-dome-rear-annex-l.glb",
+      "kind": "shell",
+      "canonical": {
+        "width": 10.76,
+        "height": 10.7496,
+        "depth": 9.98,
+        "anchor": "center-bottom",
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bounds": {
+        "min": [
+          -5.38,
+          0,
+          -4.88
+        ],
+        "max": [
+          5.38,
+          10.7496,
+          5.1
+        ]
+      },
+      "nominal": {
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "source": {
+        "asset": "Generated sacred dome junction shell for rear-annex massing (side - variant: junction door/window carved at the median spec position for that side): stone gable block with the annex/bay junction doorway carved (the Romanesque Church cannot take junction openings; it remains the fallback for plain dome slots); textureless asset-role materials resolved to the building palette at runtime",
         "author": "Infinite Seaworld procedural generator",
         "license": "CC0-1.0"
       },

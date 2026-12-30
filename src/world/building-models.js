@@ -78,7 +78,8 @@ function junctionModels(types) {
   for (const type of types) {
     models[`${type}:side-annex:1`] = `${type}-side-annex-r`;
     models[`${type}:side-annex:-1`] = `${type}-side-annex-l`;
-    models[`${type}:rear-annex:0`] = `${type}-rear-annex`;
+    models[`${type}:rear-annex:1`] = `${type}-rear-annex-r`;
+    models[`${type}:rear-annex:-1`] = `${type}-rear-annex-l`;
     models[`${type}:bay-front:1`] = `${type}-bay-front-r`;
     models[`${type}:bay-front:-1`] = `${type}-bay-front-l`;
   }
@@ -91,6 +92,8 @@ function techJunctions(assembly, types) {
     models[`${type}:side-annex:1`] = `${assembly}-side-annex-r`;
     models[`${type}:side-annex:-1`] = `${assembly}-side-annex-l`;
     models[`${type}:rear-annex:0`] = `${assembly}-rear-annex`;
+    models[`${type}:rear-annex:1`] = `${assembly}-rear-annex`;
+    models[`${type}:rear-annex:-1`] = `${assembly}-rear-annex`;
     models[`${type}:bay-front:1`] = `${assembly}-bay-front-r`;
     models[`${type}:bay-front:-1`] = `${assembly}-bay-front-l`;
   }
@@ -128,15 +131,17 @@ const CIVILIZATION_SHELLS = Object.freeze({
 });
 
 /**
- * Junction key for annex/bay massing (`<type>:<kind>:<side>`, rear-annex is
- * side-agnostic), or null for massing kinds the kit builds over any shell
- * (penthouse, turret, arcade) and for unmassed buildings.
+ * Junction key for annex/bay massing (`<type>:<kind>:<side>`), or null for
+ * massing kinds the kit builds over any shell (penthouse, turret, arcade)
+ * and for unmassed buildings. Rear-annex is side-specific for generated
+ * civilizations (the spec door position depends on massing.side, so the
+ * junction variants ship -r/-l carvings); tech assemblies stay `:0`.
  */
 function junctionKey(building) {
   const kind = building.massing?.kind || building.massingKind || null;
   if (!kind || !JUNCTION_MASSING_KINDS.has(kind)) return null;
   const side = building.massing?.side || 1;
-  return `${building.type}:${kind}:${kind === 'rear-annex' ? 0 : side}`;
+  return `${building.type}:${kind}:${side}`;
 }
 
 function isShellExcluded(building) {

@@ -5,7 +5,7 @@ import { addBuildingVariantDetails } from './building-variants.js';
 import { addExteriorDoorDress, courtyardDimensions, getAnnexSpec, getAnnexWallRects, getBalconySpec, getBaySpec, getChimneySpec, getDoorSpec, getDoorStepSpec, getPenthouseSpec, getWindowSpecs, INTERIOR_FLOOR_HEIGHT } from './building-interior.js';
 import { localToWorld } from './building-geometry.js';
 
-export const BUILDING_KIT_VERSION = 19;
+export const BUILDING_KIT_VERSION = 20;
 
 function rounded(value) {
   return Number(Number(value).toFixed(4));
@@ -876,9 +876,9 @@ export class BuildingPartKit {
    * interior pass builds. Cap form inverts the main roof treatment
    * (gable appendage on flat/dome mains, flat appendage on pitched
    * ones), mirroring the procedural capFor rule. Turret and arcade
-   * are purely decorative procedural dressing with no interior spec,
-   * so over shells they are deleted outright. When an appendage part
-   * has not loaded, the procedural volume is the graceful fallback.
+   * volumes are the matching decorative GLB appendages (no interior
+   * spec). When an appendage part has not loaded, the procedural
+   * volume is the graceful fallback.
    *
    * Canonical appendage wall boxes (generator): annex-side 2.0x3.0x4.0
    * (x extension, y wall height, z span), annex-rear 4.0x3.0x2.0,
@@ -888,7 +888,6 @@ export class BuildingPartKit {
   _addShellAppendages(group, building, materials) {
     const massing = building.massing;
     if (!massing || massing.kind === 'none') return;
-    if (massing.kind === 'turret' || massing.kind === 'arcade') return;
     const civ = building.civilization;
     const roofStyle = materials.roofStyle || building.roofStyle || 'flat';
     const cap = (roofStyle === 'flat' || roofStyle === 'dome') ? 'gable' : 'flat';
@@ -943,6 +942,39 @@ export class BuildingPartKit {
       const floorY = roofStyle === 'flat' ? building.height - 0.06 : building.height + 0.18;
       placed = place(`appendage-${civ}-penthouse`, [2.4, 2.0, 2.2],
         [pw, ph, pd], [building.width * 0.1, floorY, -building.depth * 0.14], false);
+    } else if (civ && massing.kind === 'turret') {
+      // Canonical turret: shaft diameter 1.3, drum top y=4.15, apex 5.0.
+      // Placement mirrors the procedural turret formulas: shaft from
+      // y=-0.3, drum top at H+1.1, shaft radius clamped from the plan.
+      const tr = Math.min(Math.max(Math.min(building.width, building.depth) * 0.105, 0.5), 0.8);
+      for (const corner of massing.corners || []) {
+        const one = place(`appendage-${civ}-turret`, [1.3, 4.15, 1.3],
+          [2 * tr, building.height + 1.4, 2 * tr],
+          [corner * (building.width / 2 - tr * 0.38), -0.3, building.depth / 2 - tr * 0.38], false);
+        placed = placed || one;
+      }
+    } else if (civ && massing.kind === 'arcade') {
+      // Canonical arcade: roof length 4.0, column tops y=2.45 at z=+0.33.
+      // Columns land 0.78m proud of the front wall (procedural rhythm):
+      // depth scale 1.15 puts the column line at D/2 + 0.78.
+      const topY = Math.min(building.height - 0.35, 2.55);
+      const source = this.assetLibrary?.parts?.get(`appendage-${civ}-arcade`);
+      if (source?.scene && source.canonical) {
+        const depthScale = 1.15;
+        placed = this.asset(group, `appendage-${civ}-arcade`, {
+          position: [0, 0, building.depth / 2 + 0.78 - 0.33 * depthScale],
+          rotation: [0, 0, 0],
+          size: [
+            building.width * 0.9 * source.canonical.width / 4.0,
+            topY * source.canonical.height / 2.45,
+            source.canonical.depth * depthScale,
+          ],
+          name: `${building.id}-appendage`,
+          detail: 'base',
+          part: 'appendage',
+          materials,
+        });
+      }
     }
     if (!placed) this._addMassing(group, building, materials);
   }
@@ -989,7 +1021,7 @@ export class BuildingPartKit {
         // Annex/bay/penthouse volumes grow beyond the shell footprint as
         // GLB appendage models fitted to the shared interior spec
         // (junction-variant shells carve the doorway where they meet the
-        // main wall); turret/arcade dressing is deleted over shells, and
+        // main wall; turret/arcade wear their GLB appendages too), and
         // the threshold wears the door-stairs GLB instead of step boxes.
         this._addShellAppendages(group, building, materials);
         this._addShellSteps(group, building, materials);

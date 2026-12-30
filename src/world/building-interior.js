@@ -722,10 +722,32 @@ export function getCollisionRects(building) {
     ...bay.windows,
   ] : [];
   const penthouse = getPenthouseSpec(building);
-  const penthouseRects = penthouse ? [
+  const volumeRects = penthouse ? [
     ...penthouse.walls.map((wall) => (wall.minY <= 0 ? { ...wall, minY: -20 } : wall)),
     ...penthouse.windows,
   ] : [];
+  // Solid-volume fallback colliders: when the enterable spec is null
+  // (GTA facades keep the solid street bay/penthouse, door-axis clash
+  // falls back to a solid bay, embedded multi-story penthouses have no
+  // stair), the kit still places the bay/penthouse volume from the
+  // shared formulas — give the footprint a solid rect matching that
+  // placement so the volume cannot be walked through.
+  const massingKind = building.massing?.kind;
+  if (!bay && massingKind === 'bay-front') {
+    const bayW = Math.min(Math.max(building.width * 0.36, 1.6), 2.7);
+    const bayD = building.massing.extension || 0.85;
+    const bayH = Math.min(Math.max(building.height * 0.58, 2.2), Math.max(2.2, building.height - 0.5));
+    const bayCx = (building.massing.side || 1) * (building.width / 2 - bayW / 2 - 0.3);
+    const bayCz = building.depth / 2 + bayD / 2 - 0.06;
+    volumeRects.push(rect(bayCx, bayCz, bayW, bayD, -20, bayH, 'bay'));
+  }
+  if (!penthouse && massingKind === 'penthouse') {
+    const pw = building.width * 0.44;
+    const pd = building.depth * 0.42;
+    const ph = Math.min(Math.max(building.height * 0.3, 1.7), 2.4);
+    const floorY = (building.roofStyle || 'flat') === 'flat' ? building.height - 0.06 : building.height + 0.18;
+    volumeRects.push(rect(building.width * 0.1, -building.depth * 0.14, pw, pd, floorY, floorY + ph, 'penthouse'));
+  }
   const rects = [
     ...structuralWalls,
     // Balcony doors are walkable openings, not glass: no collider.
@@ -735,7 +757,7 @@ export function getCollisionRects(building) {
     ...getRoomDividerRects(building),
     ...annexRects,
     ...bayRects,
-    ...penthouseRects,
+    ...volumeRects,
   ];
   if (building.gtaInterior) {
     // GTA-style separate interior: the facade doorway is dressed with a

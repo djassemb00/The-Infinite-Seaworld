@@ -75,7 +75,7 @@ test('variant overrides lead the fallback chain; embedded architectures stay pro
     ['shell-tech-lighthouse', 'shell-tech-building-e']);
   // Annex/bay massing resolves to junction variants (kit builds the volume).
   assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'rear-annex' } }),
-    ['shell-sacred-flat-rear-annex', 'shell-sacred-flat']);
+    ['shell-sacred-flat-rear-annex-r', 'shell-sacred-flat']);
   assert.deepEqual(shellPartsFor({ civilization: 'demon', type: 'hall', massing: { kind: 'side-annex', side: -1 } }),
     ['shell-demon-hall-side-annex-l', 'shell-demon-hall']);
   assert.deepEqual(shellPartsFor({ civilization: 'magic', type: 'terrace', massing: { kind: 'bay-front', side: 1 } }),
@@ -88,7 +88,7 @@ test('variant overrides lead the fallback chain; embedded architectures stay pro
   assert.deepEqual(shellPartsFor({ civilization: 'tech', type: 'hall', massing: { kind: 'bay-front', side: -1 } }),
     ['shell-tech-building-d-bay-front-l', 'shell-tech-building-d']);
   assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'dome', massing: { kind: 'rear-annex' } }),
-    ['shell-sacred-dome-rear-annex', 'shell-sacred-romanesque-church']);
+    ['shell-sacred-dome-rear-annex-r', 'shell-sacred-romanesque-church']);
   // Penthouse/turret massing resolves to the plain type shell (the
   // penthouse appendage GLB or nothing is placed over it by the kit).
   assert.deepEqual(shellPartsFor({ civilization: 'sacred', type: 'flat', massing: { kind: 'penthouse' } }), ['shell-sacred-flat']);
@@ -220,6 +220,7 @@ test('spawn village renders real GLB shells when the library carries them', asyn
     'shell-demon-flat', 'shell-xianxia-spire',
     'shell-demon-flat-side-annex-r', 'shell-sacred-lighthouse',
     'appendage-demon-annex-side-gable', 'appendage-demon-annex-side-flat', 'door-stairs',
+    'appendage-demon-turret', 'appendage-demon-arcade', 'foundation',
   ];
   const subManifest = {
     ...manifest,
@@ -259,7 +260,10 @@ test('spawn village renders real GLB shells when the library carries them', asyn
   let shellMeshes = countShellMeshes();
   let foundations = 0;
   scene.traverse((object) => {
-    if (object.name?.endsWith('-foundation')) foundations += 1;
+    // GLB foundation slabs flatten into `${id}-foundation-*` meshes tagged
+    // assetPart 'foundation' (the removed plain box was a single
+    // `${id}-foundation` mesh).
+    if (object.name?.endsWith('-foundation') || object.userData.assetPart === 'foundation') foundations += 1;
   });
   assert.ok(shellMeshes > 0, 'forced tech building wears its GLB shell');
   // The generated shells go through the same production path.
@@ -289,15 +293,28 @@ test('spawn village renders real GLB shells when the library carries them', asyn
   assert.ok(countShellMeshes() > beforeAnnex, 'annex demon building wears its junction shell');
   assert.equal(countMassingMeshes(), beforeAnnexMassing, 'no procedural massing boxes are built over the junction shell');
   assert.ok(countAppendageMeshes() > beforeAnnexAppendages, 'GLB annex appendage volume placed over the junction shell');
-  // Turret dressing is decorative only: over a shell it is deleted, not rebuilt.
+  // Turret + arcade dressing: over a shell the GLB appendages are placed
+  // (no procedural massing rebuild).
   const turretDemon = {
     ...demon, id: 'shell-test-turret', type: 'flat', variant: 'house',
     massing: { kind: 'turret', corners: [-1, 1] },
     position: { x: srcB.position.x + 80, y: srcB.position.y, z: srcB.position.z + 80 },
   };
   const beforeTurretMassing = countMassingMeshes();
+  const beforeTurretAppendages = countAppendageMeshes();
   field.buildBuilding(turretDemon, field.getBuildingMaterials(turretDemon));
-  assert.equal(countMassingMeshes(), beforeTurretMassing, 'turret dressing is deleted over the shell, not rebuilt procedurally');
+  assert.equal(countMassingMeshes(), beforeTurretMassing, 'no procedural turret rebuild over the shell');
+  assert.ok(countAppendageMeshes() > beforeTurretAppendages, 'GLB turret appendages placed over the shell');
+  const arcadeDemon = {
+    ...demon, id: 'shell-test-arcade', type: 'flat', variant: 'house',
+    massing: { kind: 'arcade', side: 1 },
+    position: { x: srcB.position.x - 80, y: srcB.position.y, z: srcB.position.z - 80 },
+  };
+  const beforeArcadeMassing = countMassingMeshes();
+  const beforeArcadeAppendages = countAppendageMeshes();
+  field.buildBuilding(arcadeDemon, field.getBuildingMaterials(arcadeDemon));
+  assert.equal(countMassingMeshes(), beforeArcadeMassing, 'no procedural arcade rebuild over the shell');
+  assert.ok(countAppendageMeshes() > beforeArcadeAppendages, 'GLB arcade appendage placed over the shell');
   const sacredLighthouse = {
     ...tech, id: 'shell-test-lighthouse', civilization: 'sacred', type: 'tower', variant: 'lighthouse',
     massing: null, massingKind: null,

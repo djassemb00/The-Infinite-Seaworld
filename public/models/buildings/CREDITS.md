@@ -3021,3 +3021,8 @@ Converted by `tools/build-bulk-assets.mjs` from the curated selection in `tools/
   boxes over shells. 36 parts: seven appendage variants per
   civilization (annex-side/-rear × gable/flat, bay × gable/flat,
   penthouse) plus the shared door stairs.
+  Turret appendages (shaft, collar, drum, cone cap, slit windows) and
+  front arcades (columns, beam, lean-to roof) complete the set per
+  civilization; tech appendages embed the CC0 colour/normal maps like
+  the tech shells instead of palette roles. The shared `foundation`
+  slab (inset shaft, top band, string course) grounds shells on slopes.

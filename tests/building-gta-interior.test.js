@@ -15,6 +15,7 @@ import {
   getEmbeddedInteriorLightSpecs,
   getGtaInteriorBounds,
   getBaySpec,
+  getCollisionRects,
   getCourtyardGallerySpec,
   getCourtyardWingSpec,
   getServiceDoorSpec,
@@ -448,6 +449,13 @@ test('GTA pseudo rooms get an enterable bay; facades and pseudo rooms get no ser
   assert.equal(isBuildingBlocked(pseudo, stand.x, stand.z, eye), false, 'pseudo bay standing room open');
   assert.equal(getServiceDoorSpec(pseudo), null, 'pseudo rooms get no service door');
   assert.equal(getServiceDoorSpec(facade), null, 'facades get no service door');
+  // The facade keeps a SOLID street bay: its volume carries a solid
+  // collision rect so the GLB bay cannot be walked through.
+  const bayRect = getCollisionRects(facade).find((r) => r.kind === 'bay');
+  assert.ok(bayRect, 'facade solid street bay carries a collision rect');
+  const bayWorld = localToWorld(facade, bayRect.x, bayRect.z);
+  assert.equal(isBuildingBlocked(facade, bayWorld.x, bayWorld.z, facade.position.y + 1.4), true,
+    'street bay volume is solid');
 });
 
 test('GTA pseudo penthouse is climbed from the top floor; facade stays solid', () => {
@@ -477,4 +485,12 @@ test('GTA pseudo penthouse is climbed from the top floor; facade stays solid', (
   assert.ok(Math.abs(surf - spec.floorY) < 0.05, 'climb arrives at the penthouse floor');
   const furn = getFurnitureSpecs(pseudo).filter((s) => Math.abs((s.baseY ?? 0) - spec.floorY) < 0.1);
   assert.ok(furn.some((s) => s.kind === 'bed'), 'penthouse bed furnished at roof level');
+  // The facade keeps a SOLID roof penthouse volume with collision.
+  const pentRect = getCollisionRects(facade).find((r) => r.kind === 'penthouse');
+  assert.ok(pentRect, 'facade solid roof penthouse carries a collision rect');
+  const pentWorld = localToWorld(facade, pentRect.x, pentRect.z);
+  assert.equal(
+    isBuildingBlocked(facade, pentWorld.x, pentWorld.z, facade.position.y + pentRect.minY + 0.9), true,
+    'facade penthouse volume is solid at roof level',
+  );
 });
