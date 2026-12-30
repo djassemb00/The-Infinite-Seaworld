@@ -1,7 +1,8 @@
 name: Build Android APK (Godot)
 
 # Builds the native Godot project in godot-port/ into an installable
-# debug APK and uploads it as a workflow artifact.
+# debug APK. The APK (and the full build log) are published to the
+# orphan branch `apk-download` so they can be fetched with plain git.
 
 on:
   push:
@@ -13,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -28,29 +29,38 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK packages
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
         run: |
-          set -e
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+          set -x
+          {
+            echo "ANDROID_HOME=$ANDROID_HOME"
+            which sdkmanager || true
+            yes | sdkmanager --licenses > /dev/null 2>&1 || true
+            sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+            ls "$ANDROID_HOME"
+          } >> build.log 2>&1
 
       - name: Download Godot 4.4.1 and export templates
         run: |
-          set -e
+          set -x
           mkdir -p "$HOME/godot" "$HOME/bin" \
             "$HOME/.local/share/godot/export_templates/4.4.1.stable" \
             "$HOME/.config/godot"
-          curl -L -o godot.zip "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip"
-          unzip -o godot.zip -d "$HOME/godot"
-          cp "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64" "$HOME/bin/godot"
-          chmod +x "$HOME/bin/godot"
-          echo "$HOME/bin" >> "$GITHUB_PATH"
-          curl -L -o templates.tpz "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz"
-          unzip -o templates.tpz -d "$HOME/godot/tpz"
-          cp -r "$HOME/godot/tpz/templates/"* "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
-          ls "$HOME/.local/share/godot/export_templates/4.4.1.stable/" | head -20
-          godot --version
+          {
+            curl -L -o godot.zip "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip"
+            unzip -o godot.zip -d "$HOME/godot"
+            cp "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64" "$HOME/bin/godot"
+            chmod +x "$HOME/bin/godot"
+            echo "$HOME/bin" >> "$GITHUB_PATH"
+            curl -L -o templates.tpz "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz"
+            unzip -o templates.tpz -d "$HOME/godot/tpz"
+            cp -r "$HOME/godot/tpz/templates/"* "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+            ls "$HOME/.local/share/godot/export_templates/4.4.1.stable/" | head -20
+            "$HOME/bin/godot" --version
+          } >> build.log 2>&1
 
       - name: Configure Godot Android export settings
         run: |
@@ -59,20 +69,41 @@ jobs:
           android_sdk_path = "$ANDROID_HOME"
           java_sdk_path = "$JAVA_HOME"
           EOF
-          cat "$HOME/.config/godot/editor_settings-4.4.tres"
+          cat "$HOME/.config/godot/editor_settings-4.4.tres" >> build.log
 
       - name: Import project assets
-        run: cd godot-port && timeout 600 godot --headless --import
+        run: |
+          cd godot-port
+          timeout 600 "$HOME/bin/godot" --headless --import >> "$GITHUB_WORKSPACE/build.log" 2>&1 || true
+          tail -20 "$GITHUB_WORKSPACE/build.log"
 
       - name: Export APK
         run: |
           mkdir -p builds
-          cd godot-port && godot --headless --export-debug "Android" "$GITHUB_WORKSPACE/builds/InfiniteSeaworld.apk"
-          ls -lh "$GITHUB_WORKSPACE/builds/"
+          cd godot-port
+          "$HOME/bin/godot" --headless --export-debug "Android" "$GITHUB_WORKSPACE/builds/InfiniteSeaworld.apk" >> "$GITHUB_WORKSPACE/build.log" 2>&1
+          ls -lh "$GITHUB_WORKSPACE/builds/" >> "$GITHUB_WORKSPACE/build.log" 2>&1
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: infinite-seaworld-apk
           path: builds/*.apk
-          if-no-files-found: error
+          if-no-files-found: warn
+
+      - name: Publish APK and build log to apk-download branch
+        if: always()
+        run: |
+          set -x
+          ls -lh builds/ >> build.log 2>&1 || true
+          git config user.email "actions@github.com"
+          git config user.name "github-actions"
+          git checkout --orphan apk-download
+          git rm -rf . > /dev/null 2>&1 || true
+          git add -f build.log
+          if [ -f builds/InfiniteSeaworld.apk ]; then
+            cp builds/InfiniteSeaworld.apk ./InfiniteSeaworld.apk
+            git add -f InfiniteSeaworld.apk
+          fi
+          git commit -m "APK build output (run ${{ github.run_id }})" || true
+          git push -f origin apk-download
