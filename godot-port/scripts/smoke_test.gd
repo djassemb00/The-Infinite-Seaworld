@@ -44,7 +44,7 @@ func _ready() -> void:
     await get_tree().physics_frame
 
     var space := get_world_3d().direct_space_state
-    var cs := chunk.get_node_or_null("StaticBody3D/CollisionShape3D") as CollisionShape3D
+    var cs := chunk.find_child("CollisionShape3D", true, false) as CollisionShape3D
     if cs != null and cs.shape != null:
         print("heightmap shape aabb: ", cs.shape.get_aabb(), " cs scale: ", cs.scale, " cs position: ", cs.position)
     for rx in [16.0, 32.0, 48.0, 64.0, 80.0, 96.0, 112.0]:

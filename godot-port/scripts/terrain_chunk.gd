@@ -131,14 +131,39 @@ func _build_mesh(heights: PackedFloat32Array, n: int, cell: float) -> void:
 
 
 func _build_collision(heights: PackedFloat32Array, n: int, cell: float) -> void:
-    var shape := HeightMapShape3D.new()
-    shape.map_width = n
-    shape.map_depth = n
-    shape.map_data = heights.duplicate()
+    # Triangle-mesh collision built from the same grid as the visual
+    # mesh. (A scaled HeightMapShape3D silently lost coverage beyond
+    # ~2/3 of the tile in GodotPhysics raycasts — verified by the CI
+    # smoke test — so the exact trimesh is used instead.)
+    var verts := PackedVector3Array()
+    verts.resize(RES * RES * 6)
+    var vi := 0
+    for zi in RES:
+        for xi in RES:
+            var x0: float = float(xi) * cell
+            var x1: float = x0 + cell
+            var z0: float = float(zi) * cell
+            var z1: float = z0 + cell
+            var a := Vector3(x0, heights[zi * n + xi], z0)
+            var b := Vector3(x1, heights[zi * n + xi + 1], z0)
+            var c := Vector3(x0, heights[(zi + 1) * n + xi], z1)
+            var d := Vector3(x1, heights[(zi + 1) * n + xi + 1], z1)
+            verts[vi] = a
+            vi += 1
+            verts[vi] = c
+            vi += 1
+            verts[vi] = b
+            vi += 1
+            verts[vi] = b
+            vi += 1
+            verts[vi] = c
+            vi += 1
+            verts[vi] = d
+            vi += 1
+    var shape := ConcavePolygonShape3D.new()
+    shape.set_faces(verts)
     var cs := CollisionShape3D.new()
     cs.shape = shape
-    cs.scale = Vector3(cell, 1.0, cell)
-    cs.position = Vector3(SIZE * 0.5, 0.0, SIZE * 0.5)
     var body := StaticBody3D.new()
     body.add_child(cs)
     add_child(body)
