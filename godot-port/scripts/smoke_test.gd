@@ -88,6 +88,46 @@ func _ready() -> void:
             if absf(hyz - 3.6) > 0.6:
                 failures.append("heightfield y at z=%.0f (x=32) expected 3.6 got %.2f" % [rz, hyz])
 
+    # Capital chunk: flattened plaza + true-scale 2400 m landmark
+    # with the civ's house ring (houses are near-player content).
+    var cap_chunk := TerrainChunk.new()
+    cap_chunk.build(Vector2i(1, 0), noise)
+    add_child(cap_chunk)
+    await get_tree().physics_frame
+    await get_tree().physics_frame
+    if TerrainChunk.capital_civ(Vector2i(1, 0)) != 2:
+        failures.append("forced capital at (1,0) not recognised")
+    var lm_node := cap_chunk.find_child("CapitalLandmark", true, false)
+    if lm_node == null:
+        failures.append("capital chunk missing CapitalLandmark")
+    else:
+        var meshes := lm_node.find_children("*", "MeshInstance3D", true, false)
+        if lm_node is MeshInstance3D:
+            meshes.append(lm_node)
+        var top_y := -1.0e9
+        var bot_y := 1.0e9
+        for mi in meshes:
+            var m3 := mi as MeshInstance3D
+            var ga: AABB = m3.global_transform * m3.get_aabb()
+            top_y = maxf(top_y, ga.position.y + ga.size.y)
+            bot_y = minf(bot_y, ga.position.y)
+        var tower_h := top_y - bot_y
+        print("capital landmark height: ", tower_h)
+        if tower_h < 2000.0:
+            failures.append("capital landmark height %.0f < 2000 (expect 2400 m / 1000 floors)" % tower_h)
+    var pq := PhysicsRayQueryParameters3D.create(Vector3(216.0, 60.0, 64.0), Vector3(216.0, -10.0, 64.0), 0xFFFFFFFF)
+    pq.collide_with_bodies = true
+    var phit := space.intersect_ray(pq)
+    if phit.is_empty():
+        failures.append("capital plaza raycast missed")
+    else:
+        var phy: float = (phit["position"] as Vector3).y
+        print("capital plaza y=", phy, " expected ~3.0")
+        if absf(phy - 3.0) > 0.8:
+            failures.append("capital plaza height %.2f expected ~3.0" % phy)
+    cap_chunk.queue_free()
+    await get_tree().physics_frame
+
     # Integration: the real world scene boots, streams chunks, and the
     # player settles on the terrain instead of falling through it.
     var world_scene := load("res://scenes/main.tscn") as PackedScene

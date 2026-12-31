@@ -3,10 +3,11 @@ extends Node3D
 ## One 128 m terrain tile of the endless world.
 ##
 ## Builds its mesh from the shared SeaNoise (so neighbouring tiles match
-## seamlessly), a trimesh collision from the same heights,
-## vertex colours by height/slope, scattered houses on gentle land,
-## MultiMesh trees, and — rarely — a capital landmark tower (the same
-## 1000-floor GLB as the web game, scaled into the mobile world).
+## seamlessly), a trimesh collision from the same heights, vertex
+## colours by height/slope, scattered houses on gentle land, trees,
+## and — on capital tiles — a flattened plaza ringed with houses
+## around the civ's 2400 m / 1000-floor capital landmark (the same
+## GLB as the web game, at true scale).
 
 const SIZE := 128.0
 const RES := 48  # segments per side (49x49 vertices)
@@ -22,16 +23,55 @@ const HOUSE_PATHS: Array[String] = [
     "res://assets/buildings/shell-xianxia-tower.glb",
     "res://assets/buildings/shell-tech-lighthouse.glb",
 ]
-const LANDMARK_PATH := "res://assets/buildings/shell-magic-capital-landmark.glb"
+const CIV_LANDMARK_PATHS: Array[String] = [
+    "res://assets/buildings/shell-sacred-capital-landmark.glb",
+    "res://assets/buildings/shell-demon-capital-landmark.glb",
+    "res://assets/buildings/shell-magic-capital-landmark.glb",
+    "res://assets/buildings/shell-xianxia-capital-landmark.glb",
+    "res://assets/buildings/shell-tech-capital-landmark.glb",
+]
+# Capital cities: one per CAPITAL_CELL x CAPITAL_CELL block of tiles,
+# chosen deterministically, plus a forced capital next to spawn.
+const CAPITAL_CELL := 8
+const PLAZA_HEIGHT := 3.0
+const PLAZA_FLAT_R := 42.0
+const PLAZA_BLEND_R := 60.0
+const LANDMARK_HEIGHT := 2400.0
 
 static var _house_scenes: Array[PackedScene] = []
-static var _landmark_scene: PackedScene = null
+static var _landmark_scenes: Array[PackedScene] = []
 static var _trunk_mesh: CylinderMesh = null
 static var _canopy_mesh: CylinderMesh = null
 static var _terrain_mat: StandardMaterial3D = null
+static var _plaza_mat: StandardMaterial3D = null
 static var _assets_ready := false
 
 var chunk_coord: Vector2i
+var _civ := -1
+
+
+static func _hash2(a: int, b: int) -> int:
+    var h: int = (a * 374761393 + b * 668265263) ^ 1442695041
+    h = (h ^ (h >> 13)) * 1274126177
+    return absi(h ^ (h >> 16))
+
+
+## Civ index (0..4) when this tile hosts a capital city, else -1.
+## One capital per CAPITAL_CELL-sized block at a hashed tile; the
+## tile next to spawn is always the magic capital so the giant
+## 1000-floor landmark is part of the first view.
+static func capital_civ(coord: Vector2i) -> int:
+    if coord == Vector2i(1, 0):
+        return 2
+    var cell := Vector2i(
+        int(floor(float(coord.x) / float(CAPITAL_CELL))),
+        int(floor(float(coord.y) / float(CAPITAL_CELL))))
+    var ch := _hash2(cell.x * 7919 + 13, cell.y * 104729 + 7)
+    var want := Vector2i(ch % CAPITAL_CELL, (ch / CAPITAL_CELL) % CAPITAL_CELL)
+    var local := coord - cell * CAPITAL_CELL
+    if local != want:
+        return -1
+    return _hash2(coord.x * 31 + 5, coord.y * 57 + 11) % 5
 
 
 static func preload_assets() -> void:
@@ -42,11 +82,19 @@ static func preload_assets() -> void:
         var sc := load(p) as PackedScene
         if sc != null:
             _house_scenes.append(sc)
-    _landmark_scene = load(LANDMARK_PATH) as PackedScene
+    for p in CIV_LANDMARK_PATHS:
+        var lsc := load(p) as PackedScene
+        _landmark_scenes.append(lsc)
+        if lsc != null:
+            _make_landmark_fogproof(lsc)
 
     _terrain_mat = StandardMaterial3D.new()
     _terrain_mat.vertex_color_use_as_albedo = true
     _terrain_mat.roughness = 1.0
+
+    _plaza_mat = StandardMaterial3D.new()
+    _plaza_mat.albedo_color = Color(0.62, 0.58, 0.52)
+    _plaza_mat.roughness = 0.95
 
     _trunk_mesh = CylinderMesh.new()
     _trunk_mesh.top_radius = 0.16
@@ -67,10 +115,28 @@ static func preload_assets() -> void:
     _canopy_mesh.material = leaf_mat
 
 
+static func _make_landmark_fogproof(scene: PackedScene) -> void:
+    # The 2400 m capital towers must pierce the fog (in the web game
+    # they dominate the skyline from far away); disabling fog on
+    # their materials keeps them readable across the world.
+    var tmp := scene.instantiate()
+    for mi in tmp.find_children("*", "MeshInstance3D", true, false):
+        var mesh_node := mi as MeshInstance3D
+        if mesh_node.mesh == null:
+            continue
+        for si in mesh_node.mesh.get_surface_count():
+            var m := mesh_node.mesh.surface_get_material(si) as BaseMaterial3D
+            if m != null:
+                m.disable_fog = true
+    tmp.free()
+
+
 func build(coord: Vector2i, noise: SeaNoise, height_override: Callable = Callable(), near_player: bool = true) -> void:
     chunk_coord = coord
     position = Vector3(coord.x * SIZE, 0.0, coord.y * SIZE)
     var origin := Vector2(coord.x * SIZE, coord.y * SIZE)
+    var plaza_centre := origin + Vector2(SIZE * 0.5, SIZE * 0.5)
+    _civ = capital_civ(coord) if not height_override.is_valid() else -1
     var n := RES + 1
     var cell := SIZE / float(RES)
     var heights := PackedFloat32Array()
@@ -80,6 +146,15 @@ func build(coord: Vector2i, noise: SeaNoise, height_override: Callable = Callabl
             var wx: float = origin.x + float(xi) * cell
             var wz: float = origin.y + float(zi) * cell
             var h: float = float(height_override.call(wx, wz)) if height_override.is_valid() else noise.height_at(wx, wz)
+            if _civ >= 0:
+                # Flatten the capital plaza (and blend back to the
+                # natural terrain before the tile edge, so
+                # neighbouring tiles still match seamlessly).
+                var d := Vector2(wx - plaza_centre.x, wz - plaza_centre.y).length()
+                if d < PLAZA_BLEND_R:
+                    var t := clampf((PLAZA_BLEND_R - d) / (PLAZA_BLEND_R - PLAZA_FLAT_R), 0.0, 1.0)
+                    t = t * t * (3.0 - 2.0 * t)
+                    h = lerpf(h, PLAZA_HEIGHT, t)
             heights[zi * n + xi] = h
     _build_mesh(heights, n, cell)
     _build_collision(heights, n, cell)
@@ -180,6 +255,70 @@ func _build_collision(heights: PackedFloat32Array, n: int, cell: float) -> void:
     add_child(body)
 
 
+func _place_house(scene_idx: int, pos: Vector3, yaw: float, s: float) -> Node3D:
+    if scene_idx < 0 or scene_idx >= _house_scenes.size():
+        return null
+    var inst := _house_scenes[scene_idx].instantiate() as Node3D
+    if inst == null:
+        return null
+    inst.position = pos
+    inst.rotation.y = yaw
+    inst.scale = Vector3(s, s, s)
+    inst.add_to_group("houses")
+    add_child(inst)
+    return inst
+
+
+func _build_capital(rng: RandomNumberGenerator, near_player: bool) -> void:
+    var centre := Vector3(SIZE * 0.5, PLAZA_HEIGHT, SIZE * 0.5)
+    # Plaza disc (visual only; the flattened terrain carries the
+    # collision and tells the player where the square is).
+    var plaza := MeshInstance3D.new()
+    plaza.name = "CapitalPlaza"
+    var cm := CylinderMesh.new()
+    cm.top_radius = 17.0
+    cm.bottom_radius = 17.0
+    cm.height = 0.3
+    cm.radial_segments = 36
+    cm.material = _plaza_mat
+    plaza.mesh = cm
+    plaza.position = centre + Vector3(0.0, 0.15, 0.0)
+    plaza.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(plaza)
+
+    # The giant landmark at the plaza centre, at true web scale
+    # (32.7 m footprint, 2400 m tall = 1000 floors). A simple box
+    # keeps the player from walking through the tower base.
+    if _civ < _landmark_scenes.size() and _landmark_scenes[_civ] != null:
+        var lm := _landmark_scenes[_civ].instantiate() as Node3D
+        if lm != null:
+            lm.name = "CapitalLandmark"
+            lm.position = centre + Vector3(0.0, -0.5, 0.0)
+            add_child(lm)
+            var body := StaticBody3D.new()
+            body.position = centre + Vector3(0.0, LANDMARK_HEIGHT * 0.5 - 0.5, 0.0)
+            var cs := CollisionShape3D.new()
+            var bs := BoxShape3D.new()
+            bs.size = Vector3(28.0, LANDMARK_HEIGHT, 28.0)
+            cs.shape = bs
+            body.add_child(cs)
+            add_child(body)
+
+    if not near_player or _house_scenes.is_empty():
+        return
+    # Ring of houses around the plaza, fronts to the centre.
+    var count := 16
+    for i in count:
+        var ang: float = TAU * float(i) / float(count) + rng.randf_range(-0.07, 0.07)
+        var rad: float = rng.randf_range(25.0, 52.0)
+        var p := Vector2(SIZE * 0.5, SIZE * 0.5) + Vector2(cos(ang), sin(ang)) * rad
+        if p.x < 7.0 or p.x > SIZE - 7.0 or p.y < 7.0 or p.y > SIZE - 7.0:
+            continue
+        var hs: float = rng.randf_range(0.9, 1.25)
+        var yaw: float = atan2(-cos(ang), -sin(ang)) + rng.randf_range(-0.15, 0.15)
+        _place_house(rng.randi_range(0, _house_scenes.size() - 1), Vector3(p.x, PLAZA_HEIGHT - 0.3, p.y), yaw, hs)
+
+
 func _color_for(h: float, slope: float, xi: int, zi: int) -> Color:
     var base: Color
     if h < 0.4:
@@ -197,6 +336,21 @@ func _color_for(h: float, slope: float, xi: int, zi: int) -> Color:
     return Color(base.r * shade, base.g * shade, base.b * shade)
 
 
+# Height of the built terrain (with capital-plaza flattening) at a
+# world position, given the natural noise height there. Used for
+# placing scatter content so nothing floats over the plaza blend.
+func _ground_h(wx: float, wz: float, natural_h: float) -> float:
+    if _civ < 0:
+        return natural_h
+    var origin := Vector2(chunk_coord.x * SIZE, chunk_coord.y * SIZE)
+    var d := Vector2(wx - origin.x - SIZE * 0.5, wz - origin.y - SIZE * 0.5).length()
+    if d >= PLAZA_BLEND_R:
+        return natural_h
+    var t := clampf((PLAZA_BLEND_R - d) / (PLAZA_BLEND_R - PLAZA_FLAT_R), 0.0, 1.0)
+    t = t * t * (3.0 - 2.0 * t)
+    return lerpf(natural_h, PLAZA_HEIGHT, t)
+
+
 func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool) -> void:
     var rng := RandomNumberGenerator.new()
     var seed_basis: int = (chunk_coord.x * 73856093) ^ (chunk_coord.y * 19349663) ^ 987643210
@@ -204,7 +358,7 @@ func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool) -> void:
 
     # Village cluster on gentle land (near chunks only: far chunks are
     # terrain-only, which also keeps draw calls phone-friendly).
-    if near_player and not _house_scenes.is_empty():
+    if near_player and _civ < 0 and not _house_scenes.is_empty():
         var center_p := Vector2.ZERO
         var found := false
         var tries := 0
@@ -238,14 +392,10 @@ func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool) -> void:
                 if not ok:
                     continue
                 placed.append(p)
-                var inst := _house_scenes[rng.randi_range(0, _house_scenes.size() - 1)].instantiate() as Node3D
-                if inst == null:
-                    continue
-                inst.position = Vector3(p.x, h - 0.3, p.y)
-                inst.rotation.y = rng.randf_range(0.0, TAU)
                 var hs: float = rng.randf_range(0.85, 1.15)
-                inst.scale = Vector3(hs, hs, hs)
-                add_child(inst)
+                var to_centre := center_p - p
+                var yaw: float = atan2(to_centre.x, to_centre.y) + rng.randf_range(-0.35, 0.35)
+                _place_house(rng.randi_range(0, _house_scenes.size() - 1), Vector3(p.x, h - 0.3, p.y), yaw, hs)
 
     # Trees as two MultiMeshes (trunks + canopies) for one draw call each.
     var tree_xforms: Array[Transform3D] = []
@@ -254,8 +404,10 @@ func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool) -> void:
         tree_tries += 1
         var p := Vector2(rng.randf_range(3.0, SIZE - 3.0), rng.randf_range(3.0, SIZE - 3.0))
         var w := origin + p
-        var h: float = noise.height_at(w.x, w.y)
+        var h: float = _ground_h(w.x, w.y, noise.height_at(w.x, w.y))
         if h < 0.8 or h > 40.0:
+            continue
+        if _civ >= 0 and Vector2(w.x - origin.x - SIZE * 0.5, w.y - origin.y - SIZE * 0.5).length() < 22.0:
             continue
         var sc: float = rng.randf_range(0.8, 1.5)
         var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc, sc))
@@ -264,19 +416,9 @@ func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool) -> void:
         _add_multimesh(_trunk_mesh, tree_xforms, Vector3(0.0, 1.15, 0.0))
         _add_multimesh(_canopy_mesh, tree_xforms, Vector3(0.0, 3.55, 0.0))
 
-    # Rare capital island: the 1000-floor landmark at the tile centre.
-    if _landmark_scene != null:
-        var key: int = absi(chunk_coord.x * 31 + chunk_coord.y * 57 + 7)
-        if key % 17 == 0:
-            var c := Vector2(SIZE * 0.5, SIZE * 0.5)
-            var w := origin + c
-            var h: float = noise.height_at(w.x, w.y)
-            if h > 2.5:
-                var lm := _landmark_scene.instantiate() as Node3D
-                if lm != null:
-                    lm.position = Vector3(c.x, h - 0.5, c.y)
-                    lm.scale = Vector3(0.45, 0.07, 0.45)
-                    add_child(lm)
+    # Capital city (landmark + plaza always, house ring near player).
+    if _civ >= 0:
+        _build_capital(rng, near_player)
 
 
 func _add_multimesh(mesh: Mesh, xforms: Array[Transform3D], local_offset: Vector3) -> void:
