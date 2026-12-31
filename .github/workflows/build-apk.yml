@@ -148,6 +148,13 @@ jobs:
           set -x
           mkdir -p builds
           cd godot-port
+          # Sign with the generated debug keystore via the PRESET fields
+          # (Godot's gradle export reads signing from the preset, not
+          # only from editor settings; empty fields produced unsigned APKs).
+          sed -i -E "s|^keystore/debug=.*|keystore/debug=\"$HOME/.local/share/godot/keystores/debug.keystore\"|" export_presets.cfg
+          sed -i -E "s|^keystore/debug_user=.*|keystore/debug_user=\"androiddebugkey\"|" export_presets.cfg
+          sed -i -E "s|^keystore/debug_password=.*|keystore/debug_password=\"android\"|" export_presets.cfg
+          grep '^keystore/debug' export_presets.cfg >> "$GITHUB_WORKSPACE/build.log" 2>&1
           set_abi() {
             sed -i -E "s|^architectures/armeabi-v7a=.*|architectures/armeabi-v7a=$1|" export_presets.cfg
             sed -i -E "s|^architectures/arm64-v8a=.*|architectures/arm64-v8a=$2|" export_presets.cfg
