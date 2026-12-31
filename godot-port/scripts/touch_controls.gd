@@ -26,7 +26,16 @@ var _mode_button: Button = null
 func _ready() -> void:
     add_to_group("touch_controls")
     mouse_filter = Control.MOUSE_FILTER_IGNORE
-    set_anchors_preset(Control.PRESET_FULL_RECT)
+    # Size explicitly to the viewport. Anchoring this CanvasLayer
+    # child with set_anchors_preset(FULL_RECT) alone left it at
+    # size (0,0) — buttons anchored to its bottom-right corner then
+    # landed off-screen and the joystick zone collapsed to nothing
+    # (the "controls missing on device" bug). Explicit sizing plus
+    # size_changed tracking is deterministic on every platform.
+    anchor_right = 0.0
+    anchor_bottom = 0.0
+    get_viewport().size_changed.connect(_on_viewport_resized)
+    _on_viewport_resized()
 
     var jb := _make_button("JUMP", Vector2(-16, -16), Vector2(116, 116), true)
     jb.button_down.connect(_on_jump_down)
@@ -39,6 +48,10 @@ func _ready() -> void:
     db.button_up.connect(_on_down_up)
     _mode_button = _make_button("FLY", Vector2(-16, -128), Vector2(116, 96), false)
     _mode_button.button_down.connect(_on_mode_down)
+
+
+func _on_viewport_resized() -> void:
+    size = get_viewport().get_visible_rect().size
 
 
 func _make_button(text: String, corner_offset: Vector2, btn_size: Vector2, accent: bool) -> Button:
