@@ -37,6 +37,10 @@ const PLAZA_HEIGHT := 3.0
 const PLAZA_FLAT_R := 42.0
 const PLAZA_BLEND_R := 60.0
 const LANDMARK_HEIGHT := 2400.0
+# Door faces per HOUSE_PATHS entry, measured by raycasting the
+# GLBs at door height: bit 1 = door on local +Z (front), bit 2 =
+# door on local -Z (back). All doors are centred on their wall.
+const HOUSE_DOOR_MASK: Array[int] = [3, 1, 3, 3, 3, 3, 3, 3, 1]
 
 static var _house_scenes: Array[PackedScene] = []
 static var _landmark_scenes: Array[PackedScene] = []
@@ -44,6 +48,10 @@ static var _trunk_mesh: CylinderMesh = null
 static var _canopy_mesh: CylinderMesh = null
 static var _terrain_mat: StandardMaterial3D = null
 static var _plaza_mat: StandardMaterial3D = null
+static var _house_aabbs: Array[AABB] = []
+static var _wood_mat: StandardMaterial3D = null
+static var _furniture_meshes: Array[Mesh] = []
+static var _furniture_sizes: Array[Vector3] = []
 static var _assets_ready := false
 
 var chunk_coord: Vector2i
@@ -82,6 +90,7 @@ static func preload_assets() -> void:
         var sc := load(p) as PackedScene
         if sc != null:
             _house_scenes.append(sc)
+            _house_aabbs.append(_measure_house(sc))
     for p in CIV_LANDMARK_PATHS:
         var lsc := load(p) as PackedScene
         _landmark_scenes.append(lsc)
@@ -95,6 +104,14 @@ static func preload_assets() -> void:
     _plaza_mat = StandardMaterial3D.new()
     _plaza_mat.albedo_color = Color(0.62, 0.58, 0.52)
     _plaza_mat.roughness = 0.95
+
+    _wood_mat = StandardMaterial3D.new()
+    _wood_mat.albedo_color = Color(0.42, 0.30, 0.18)
+    _wood_mat.roughness = 0.9
+    _add_furniture(Vector3(1.8, 0.75, 1.0), Color(0.45, 0.32, 0.20))
+    _add_furniture(Vector3(2.1, 0.55, 1.3), Color(0.35, 0.42, 0.55))
+    _add_furniture(Vector3(1.7, 1.9, 0.45), Color(0.40, 0.28, 0.17))
+    _add_furniture(Vector3(1.1, 0.62, 0.65), Color(0.30, 0.20, 0.12))
 
     _trunk_mesh = CylinderMesh.new()
     _trunk_mesh.top_radius = 0.16
@@ -255,17 +272,161 @@ func _build_collision(heights: PackedFloat32Array, n: int, cell: float) -> void:
     add_child(body)
 
 
-func _place_house(scene_idx: int, pos: Vector3, yaw: float, s: float) -> Node3D:
+static func _measure_house(scene: PackedScene) -> AABB:
+    # Local AABB of the shell (for collision boxes); also makes the
+    # shell materials double-sided so interiors are visible inside.
+    var tmp := scene.instantiate() as Node3D
+    var box := AABB()
+    var have := false
+    var stack: Array = [[tmp, Transform3D.IDENTITY]]
+    while not stack.is_empty():
+        var item: Array = stack.pop_back()
+        var node := item[0] as Node
+        var parent_xf: Transform3D = item[1]
+        var xf: Transform3D = parent_xf * ((node as Node3D).transform if node is Node3D else Transform3D.IDENTITY)
+        if node is MeshInstance3D:
+            var m3 := node as MeshInstance3D
+            if m3.mesh != null:
+                var la: AABB = xf * m3.get_aabb()
+                box = la if not have else box.merge(la)
+                have = true
+                for si in m3.mesh.get_surface_count():
+                    var mat := m3.mesh.surface_get_material(si) as BaseMaterial3D
+                    if mat != null:
+                        mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+        for c in node.get_children():
+            stack.append([c, xf])
+    tmp.free()
+    return box
+
+
+static func _add_furniture(size: Vector3, col: Color) -> void:
+    var bm := BoxMesh.new()
+    bm.size = size
+    var m := StandardMaterial3D.new()
+    m.albedo_color = col
+    m.roughness = 0.9
+    bm.material = m
+    _furniture_meshes.append(bm)
+    _furniture_sizes.append(size)
+
+
+func _add_box(body: StaticBody3D, size: Vector3, pos: Vector3) -> void:
+    var cs := CollisionShape3D.new()
+    var bs := BoxShape3D.new()
+    bs.size = size
+    cs.shape = bs
+    cs.position = pos
+    body.add_child(cs)
+
+
+func _door_wall(body: StaticBody3D, w0: float, w1: float, gap_c: float, wall_z: float, y0: float, hh: float, gap_h: float, th: float) -> void:
+    # A wall run along X at fixed z, with a centred door gap.
+    var g0 := gap_c - 0.8
+    var g1 := gap_c + 0.8
+    if g0 - w0 > 0.15:
+        _add_box(body, Vector3(g0 - w0, hh, th), Vector3((w0 + g0) * 0.5, y0 + hh * 0.5, wall_z))
+    if w1 - g1 > 0.15:
+        _add_box(body, Vector3(w1 - g1, hh, th), Vector3((g1 + w1) * 0.5, y0 + hh * 0.5, wall_z))
+    if hh - gap_h > 0.15:
+        _add_box(body, Vector3(g1 - g0, hh - gap_h, th), Vector3(gap_c, y0 + gap_h + (hh - gap_h) * 0.5, wall_z))
+
+
+func _build_house_collision(body: StaticBody3D, a: AABB, door_mask: int) -> void:
+    var x0 := a.position.x + 0.12
+    var x1 := a.position.x + a.size.x - 0.12
+    var z0 := a.position.z + 0.12
+    var z1 := a.position.z + a.size.z - 0.12
+    var y0 := a.position.y
+    var hh := a.size.y
+    var cx := (x0 + x1) * 0.5
+    var cz := (z0 + z1) * 0.5
+    var midy := y0 + hh * 0.5
+    var th := 0.45
+    var door_h := minf(2.6, hh * 0.5)
+    _add_box(body, Vector3(th, hh, z1 - z0), Vector3(x0 + th * 0.5, midy, cz))
+    _add_box(body, Vector3(th, hh, z1 - z0), Vector3(x1 - th * 0.5, midy, cz))
+    if (door_mask & 1) != 0:
+        _door_wall(body, x0, x1, cx, z1 - th * 0.5, y0, hh, door_h, th)
+    else:
+        _add_box(body, Vector3(x1 - x0, hh, th), Vector3(cx, midy, z1 - th * 0.5))
+    if (door_mask & 2) != 0:
+        _door_wall(body, x0, x1, cx, z0 + th * 0.5, y0, hh, door_h, th)
+    else:
+        _add_box(body, Vector3(x1 - x0, hh, th), Vector3(cx, midy, z0 + th * 0.5))
+
+
+func _build_house_interior(inst: Node3D, body: StaticBody3D, a: AABB, rng: RandomNumberGenerator) -> void:
+    var x0 := a.position.x + 0.3
+    var x1 := a.position.x + a.size.x - 0.3
+    var z0 := a.position.z + 0.3
+    var z1 := a.position.z + a.size.z - 0.3
+    var cx := a.position.x + a.size.x * 0.5
+    var cz := a.position.z + a.size.z * 0.5
+    var floor_mi := MeshInstance3D.new()
+    var fm := BoxMesh.new()
+    fm.size = Vector3(a.size.x * 0.92, 0.12, a.size.z * 0.92)
+    fm.material = _wood_mat
+    floor_mi.mesh = fm
+    floor_mi.position = Vector3(cx, a.position.y + 0.32, cz)
+    floor_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    inst.add_child(floor_mi)
+    var placed: Array[Vector3] = []
+    var tries := 0
+    while placed.size() < 4 and tries < 24:
+        tries += 1
+        var fi := rng.randi_range(0, _furniture_meshes.size() - 1)
+        var fs: Vector3 = _furniture_sizes[fi]
+        var px := rng.randf_range(x0 + fs.x * 0.5, x1 - fs.x * 0.5)
+        var pz := rng.randf_range(z0 + fs.z * 0.5, z1 - fs.z * 0.5)
+        if absf(px - cx) < 1.5 and (pz > z1 - 3.2 or pz < z0 + 3.2):
+            continue
+        var ok := true
+        for q in placed:
+            if Vector2(q.x - px, q.z - pz).length() < 1.7:
+                ok = false
+                break
+        if not ok:
+            continue
+        placed.append(Vector3(px, 0.0, pz))
+        var yaw := rng.randf_range(0.0, TAU)
+        var py := a.position.y + 0.38 + fs.y * 0.5
+        var mi := MeshInstance3D.new()
+        mi.mesh = _furniture_meshes[fi]
+        mi.rotation.y = yaw
+        mi.position = Vector3(px, py, pz)
+        mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        inst.add_child(mi)
+        var cs := CollisionShape3D.new()
+        var bs := BoxShape3D.new()
+        bs.size = fs
+        cs.shape = bs
+        cs.rotation.y = yaw
+        cs.position = Vector3(px, py, pz)
+        body.add_child(cs)
+
+
+func _place_house(scene_idx: int, pos: Vector3, face_dir: Vector2, s: float, rng: RandomNumberGenerator) -> Node3D:
     if scene_idx < 0 or scene_idx >= _house_scenes.size():
         return null
     var inst := _house_scenes[scene_idx].instantiate() as Node3D
     if inst == null:
         return null
     inst.position = pos
-    inst.rotation.y = yaw
+    # Every shell's front door is centred on its local +Z face
+    # (measured by raycasting the GLBs); face the street with it.
+    inst.rotation.y = atan2(face_dir.x, face_dir.y)
     inst.scale = Vector3(s, s, s)
     inst.add_to_group("houses")
     add_child(inst)
+    if scene_idx < _house_aabbs.size():
+        var dmask := 3
+        if scene_idx < HOUSE_DOOR_MASK.size():
+            dmask = HOUSE_DOOR_MASK[scene_idx]
+        var body := StaticBody3D.new()
+        inst.add_child(body)
+        _build_house_collision(body, _house_aabbs[scene_idx], dmask)
+        _build_house_interior(inst, body, _house_aabbs[scene_idx], rng)
     return inst
 
 
@@ -315,8 +476,8 @@ func _build_capital(rng: RandomNumberGenerator, near_player: bool) -> void:
         if p.x < 7.0 or p.x > SIZE - 7.0 or p.y < 7.0 or p.y > SIZE - 7.0:
             continue
         var hs: float = rng.randf_range(0.9, 1.25)
-        var yaw: float = atan2(-cos(ang), -sin(ang)) + rng.randf_range(-0.15, 0.15)
-        _place_house(rng.randi_range(0, _house_scenes.size() - 1), Vector3(p.x, PLAZA_HEIGHT - 0.3, p.y), yaw, hs)
+        var face_dir := Vector2(-cos(ang), -sin(ang)).rotated(rng.randf_range(-0.15, 0.15))
+        _place_house(rng.randi_range(0, _house_scenes.size() - 1), Vector3(p.x, PLAZA_HEIGHT - 0.3, p.y), face_dir, hs, rng)
 
 
 func _color_for(h: float, slope: float, xi: int, zi: int) -> Color:
@@ -393,9 +554,8 @@ func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool) -> void:
                     continue
                 placed.append(p)
                 var hs: float = rng.randf_range(0.85, 1.15)
-                var to_centre := center_p - p
-                var yaw: float = atan2(to_centre.x, to_centre.y) + rng.randf_range(-0.35, 0.35)
-                _place_house(rng.randi_range(0, _house_scenes.size() - 1), Vector3(p.x, h - 0.3, p.y), yaw, hs)
+                var to_centre := (center_p - p).normalized().rotated(rng.randf_range(-0.35, 0.35))
+                _place_house(rng.randi_range(0, _house_scenes.size() - 1), Vector3(p.x, h - 0.3, p.y), to_centre, hs, rng)
 
     # Trees as two MultiMeshes (trunks + canopies) for one draw call each.
     var tree_xforms: Array[Transform3D] = []

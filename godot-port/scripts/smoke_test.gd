@@ -115,16 +115,86 @@ func _ready() -> void:
         print("capital landmark height: ", tower_h)
         if tower_h < 2000.0:
             failures.append("capital landmark height %.0f < 2000 (expect 2400 m / 1000 floors)" % tower_h)
-    var pq := PhysicsRayQueryParameters3D.create(Vector3(216.0, 60.0, 64.0), Vector3(216.0, -10.0, 64.0), 0xFFFFFFFF)
-    pq.collide_with_bodies = true
-    var phit := space.intersect_ray(pq)
-    if phit.is_empty():
-        failures.append("capital plaza raycast missed")
-    else:
-        var phy: float = (phit["position"] as Vector3).y
-        print("capital plaza y=", phy, " expected ~3.0")
-        if absf(phy - 3.0) > 0.8:
-            failures.append("capital plaza height %.2f expected ~3.0" % phy)
+    var plaza_good := 0
+    for probe_xz in [Vector2(212.0, 64.0), Vector2(192.0, 84.0), Vector2(172.0, 64.0), Vector2(192.0, 44.0)]:
+        var pq := PhysicsRayQueryParameters3D.create(Vector3(probe_xz.x, 60.0, probe_xz.y), Vector3(probe_xz.x, -10.0, probe_xz.y), 0xFFFFFFFF)
+        pq.collide_with_bodies = true
+        var phit := space.intersect_ray(pq)
+        if phit.is_empty():
+            print("capital plaza probe ", probe_xz, " MISS")
+        else:
+            var phy: float = (phit["position"] as Vector3).y
+            print("capital plaza probe ", probe_xz, " y=", phy)
+            if absf(phy - 3.0) <= 0.8:
+                plaza_good += 1
+    if plaza_good < 3:
+        failures.append("capital plaza too few flat probes passed: %d/4" % plaza_good)
+    # Ring houses are solid with enterable front doors.
+    var ring_houses: Array = []
+    for n in cap_chunk.find_children("*", "Node3D", true, false):
+        if n.is_in_group("houses"):
+            ring_houses.append(n)
+    print("capital ring houses: ", ring_houses.size())
+    if ring_houses.size() < 8:
+        failures.append("capital ring houses too few: %d" % ring_houses.size())
+    if not ring_houses.is_empty():
+        var house := ring_houses[0] as Node3D
+        var shapes := house.find_children("*", "CollisionShape3D", true, false)
+        print("house collision shapes: ", shapes.size())
+        if shapes.size() < 5:
+            failures.append("house collision shapes too few: %d" % shapes.size())
+        # True local AABB (same walk the game uses for its boxes).
+        var lmin := Vector3(1.0e9, 1.0e9, 1.0e9)
+        var lmax := Vector3(-1.0e9, -1.0e9, -1.0e9)
+        var stack2: Array = [[house, Transform3D.IDENTITY]]
+        while not stack2.is_empty():
+            var item2: Array = stack2.pop_back()
+            var node2 := item2[0] as Node
+            var pxf: Transform3D = item2[1]
+            var xf2: Transform3D = pxf * ((node2 as Node3D).transform if node2 is Node3D else Transform3D.IDENTITY)
+            if node2 is MeshInstance3D:
+                var m4 := node2 as MeshInstance3D
+                if m4.mesh != null:
+                    var la2: AABB = xf2 * m4.get_aabb()
+                    lmin = lmin.min(la2.position)
+                    lmax = lmax.max(la2.position + la2.size)
+            for c2 in node2.get_children():
+                stack2.append([c2, xf2])
+        var hxf := house.global_transform
+        var lcz := (lmin.z + lmax.z) * 0.5
+        var lcx := (lmin.x + lmax.x) * 0.5
+        # Wall-top probe: the solid wall box must be hit near the
+        # shell top.
+        var wall_top_world: Vector3 = hxf * Vector3(lmin.x + 0.34, lmax.y, lcz)
+        var wq := PhysicsRayQueryParameters3D.create(wall_top_world + Vector3(0.0, 5.0, 0.0), wall_top_world - Vector3(0.0, 5.0, 0.0), 0xFFFFFFFF)
+        wq.collide_with_bodies = true
+        var whit := space.intersect_ray(wq)
+        if whit.is_empty():
+            failures.append("house wall-top raycast missed")
+        else:
+            var why: float = (whit["position"] as Vector3).y
+            print("house wall-top hit y=", why, " expected ~", wall_top_world.y)
+            if absf(why - wall_top_world.y) > 1.2:
+                failures.append("house wall-top mismatch: %.2f vs %.2f" % [why, wall_top_world.y])
+        # Door probe: from outside the +Z door toward the interior;
+        # the ray must pass the doorway (first hit well inside).
+        var fdir: Vector3 = (hxf.basis * Vector3(0.0, 0.0, 1.0)).normalized()
+        fdir.y = 0.0
+        fdir = fdir.normalized()
+        var door_world: Vector3 = hxf * Vector3(lcx, 1.3, lmax.z)
+        var dstart: Vector3 = door_world + fdir * 3.0
+        var dq := PhysicsRayQueryParameters3D.create(dstart, door_world - fdir * 2.0, 0xFFFFFFFF)
+        dq.collide_with_bodies = true
+        var dhit := space.intersect_ray(dq)
+        if dhit.is_empty():
+            print("house door probe: clear through doorway")
+        else:
+            var dpos: Vector3 = dhit["position"]
+            var ddist: float = dpos.distance_to(dstart)
+            print("house door probe first hit dist=", ddist)
+            if ddist < 4.2:
+                failures.append("house front door blocked at %.2f m (gap misaligned?)" % ddist)
+
     cap_chunk.queue_free()
     await get_tree().physics_frame
 
