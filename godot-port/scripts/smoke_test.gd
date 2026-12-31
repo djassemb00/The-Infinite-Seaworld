@@ -242,17 +242,18 @@ func _ready() -> void:
         var hxf2 := house2.global_transform
         var slab_good := 0
         var slab_y_local: float = lmin2.y + 3.0
-        for probe_frac in [0.3, 0.5, 0.7]:
+        for probe_frac in [0.0, 0.35, 0.7, 1.0]:
             var lp := Vector3(lerpf(lmin2.x + 2.3, lmax2.x - 0.8, probe_frac), slab_y_local, (lmin2.z + lmax2.z) * 0.5)
             var wp2: Vector3 = hxf2 * lp
             var sq := PhysicsRayQueryParameters3D.create(wp2 + Vector3(0.0, 4.0, 0.0), wp2 - Vector3(0.0, 4.0, 0.0), 0xFFFFFFFF)
             sq.collide_with_bodies = true
             var shit := space.intersect_ray(sq)
+            print("slab probe hit: ", shit.get("position", "none"))
             if not shit.is_empty():
                 var shy: float = (shit["position"] as Vector3).y
                 if absf(shy - wp2.y) < 1.0:
                     slab_good += 1
-        print("upper floor slab probes good: ", slab_good, "/3")
+        print("upper floor slab probes good: ", slab_good, "/4")
         if slab_good < 1:
             failures.append("house upper floor slab not hit")
     var road_count := 0
