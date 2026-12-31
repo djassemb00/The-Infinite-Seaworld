@@ -1,7 +1,7 @@
 extends Node3D
 ## Self-test (open scenes/smoke_test.tscn and run it with F6).
 ## Verifies: deterministic noise, land+ocean exist, and the
-## HeightMapShape3D collision orientation matches the terrain mesh
+## trimesh terrain collision matches the terrain mesh
 ## (raycasts down a synthetic ramp that rises along +x).
 
 
@@ -44,12 +44,23 @@ func _ready() -> void:
     await get_tree().physics_frame
 
     var space := get_world_3d().direct_space_state
-    var cs := chunk.find_child("CollisionShape3D", true, false) as CollisionShape3D
-    print("chunk children: ", chunk.get_children().map(func(c): return c.name))
-    var body_node := chunk.find_child("StaticBody3D", true, false)
-    print("body found: ", body_node != null, " cs found: ", cs != null)
-    if cs != null and cs.shape != null:
-        print("collision shape aabb: ", cs.shape.get_aabb(), " cs scale: ", cs.scale, " cs position: ", cs.position)
+    # Nodes created in code carry auto-names like "@CollisionShape3D@5",
+    # so look them up by type, not by name pattern.
+    var cs_nodes := chunk.find_children("*", "CollisionShape3D", true, false)
+    var cs := cs_nodes[0] as CollisionShape3D if not cs_nodes.is_empty() else null
+    var body_nodes := chunk.find_children("*", "StaticBody3D", true, false)
+    print("body found: ", not body_nodes.is_empty(), " cs found: ", cs != null)
+    if cs == null:
+        failures.append("synthetic chunk has no CollisionShape3D")
+    elif cs.shape != null:
+        var shp := cs.shape
+        var face_count := -1
+        if shp is ConcavePolygonShape3D:
+            face_count = (shp as ConcavePolygonShape3D).get_faces().size()
+        var bf = shp.get("backface_collision") if "backface_collision" in shp else "n/a"
+        print("collision shape faces=", face_count, " aabb=", shp.get_aabb(), " backface_collision=", bf)
+        if face_count != TerrainChunk.RES * TerrainChunk.RES * 6:
+            failures.append("trimesh face count %d, expected %d" % [face_count, TerrainChunk.RES * TerrainChunk.RES * 6])
     await get_tree().create_timer(1.0).timeout
     print("--- late raycasts after 1s ---")
     for rx in [16.0, 32.0, 48.0, 64.0, 80.0, 96.0, 112.0]:

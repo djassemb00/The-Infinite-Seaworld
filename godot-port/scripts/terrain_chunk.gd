@@ -3,7 +3,7 @@ extends Node3D
 ## One 128 m terrain tile of the endless world.
 ##
 ## Builds its mesh from the shared SeaNoise (so neighbouring tiles match
-## seamlessly), a HeightMapShape3D collision from the same heights,
+## seamlessly), a trimesh collision from the same heights,
 ## vertex colours by height/slope, scattered houses on gentle land,
 ## MultiMesh trees, and — rarely — a capital landmark tower (the same
 ## 1000-floor GLB as the web game, scaled into the mobile world).
@@ -135,6 +135,15 @@ func _build_collision(heights: PackedFloat32Array, n: int, cell: float) -> void:
     # mesh. (A scaled HeightMapShape3D silently lost coverage beyond
     # ~2/3 of the tile in GodotPhysics raycasts — verified by the CI
     # smoke test — so the exact trimesh is used instead.)
+    #
+    # NOTE: GodotPhysics expects the opposite triangle winding to the
+    # render mesh (front faces are clockwise seen from above), and its
+    # raycast is single-sided by default. Using the render order here
+    # made every raycast from above pass through the terrain (the
+    # character sweep still collided, which masked it). The flipped
+    # order [a,b,c]/[b,d,c] plus backface_collision keeps both
+    # raycasts and floor normals correct — verified by the CI smoke
+    # test's synthetic-ramp raycasts.
     var verts := PackedVector3Array()
     verts.resize(RES * RES * 6)
     var vi := 0
@@ -150,18 +159,20 @@ func _build_collision(heights: PackedFloat32Array, n: int, cell: float) -> void:
             var d := Vector3(x1, heights[(zi + 1) * n + xi + 1], z1)
             verts[vi] = a
             vi += 1
-            verts[vi] = c
-            vi += 1
-            verts[vi] = b
-            vi += 1
             verts[vi] = b
             vi += 1
             verts[vi] = c
+            vi += 1
+            verts[vi] = b
             vi += 1
             verts[vi] = d
             vi += 1
+            verts[vi] = c
+            vi += 1
     var shape := ConcavePolygonShape3D.new()
     shape.set_faces(verts)
+    if "backface_collision" in shape:
+        shape.set("backface_collision", true)
     var cs := CollisionShape3D.new()
     cs.shape = shape
     var body := StaticBody3D.new()
