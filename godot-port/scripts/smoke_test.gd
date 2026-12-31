@@ -259,6 +259,73 @@ func _ready() -> void:
             if pp.y < gh - 3.0:
                 failures.append("player fell through terrain: y=%.2f ground=%.2f" % [pp.y, gh])
             print("world boot ok: player at ", pp, " ground ", gh, " chunks ", chunks.size())
+        # Touch controls: present, on-screen, and responsive to
+        # injected touch/mouse input (regression guard for the
+        # "controls missing on device" report).
+        var tc := get_tree().get_first_node_in_group("touch_controls") as TouchControls
+        if tc == null:
+            failures.append("touch controls node missing")
+        else:
+            print("touch controls rect: ", tc.get_global_rect(), " visible: ", tc.is_visible_in_tree())
+            var btns := tc.find_children("*", "Button", true, false)
+            print("touch buttons: ", btns.size())
+            if btns.size() < 4:
+                failures.append("touch buttons missing: %d" % btns.size())
+            var vp_size: Vector2 = get_viewport().get_visible_rect().size
+            print("viewport size: ", vp_size)
+            var fly_btn: Button = null
+            for b in btns:
+                var bb := b as Button
+                var r: Rect2 = bb.get_global_rect()
+                print("button ", bb.text, " rect=", r, " visible=", bb.is_visible_in_tree())
+                if bb.text == "FLY" or bb.text == "WALK":
+                    fly_btn = bb
+                if r.size.x < 40.0 or r.size.y < 40.0 or r.position.x < -5.0 or r.position.y < -5.0 or r.position.x + r.size.x > vp_size.x + 5.0 or r.position.y + r.size.y > vp_size.y + 5.0:
+                    failures.append("button %s off-screen/degenerate: %s" % [bb.text, str(r)])
+            var joy_start := Vector2(vp_size.x * 0.15, vp_size.y * 0.75)
+            var tev := InputEventScreenTouch.new()
+            tev.index = 7
+            tev.position = joy_start
+            tev.pressed = true
+            Input.parse_input_event(tev)
+            await get_tree().process_frame
+            var dev := InputEventScreenDrag.new()
+            dev.index = 7
+            dev.position = joy_start + Vector2(60.0, -40.0)
+            dev.relative = Vector2(60.0, -40.0)
+            Input.parse_input_event(dev)
+            await get_tree().process_frame
+            print("joystick move_axis after drag: ", tc.move_axis)
+            if tc.move_axis.length() < 0.15:
+                failures.append("joystick unresponsive: move_axis=%s" % str(tc.move_axis))
+            var tev2 := InputEventScreenTouch.new()
+            tev2.index = 7
+            tev2.position = joy_start
+            tev2.pressed = false
+            Input.parse_input_event(tev2)
+            await get_tree().process_frame
+            if fly_btn != null:
+                var fc: Vector2 = fly_btn.get_global_rect().get_center()
+                var mb := InputEventMouseButton.new()
+                mb.button_index = MOUSE_BUTTON_LEFT
+                mb.position = fc
+                mb.pressed = true
+                Input.parse_input_event(mb)
+                await get_tree().process_frame
+                var mb2 := InputEventMouseButton.new()
+                mb2.button_index = MOUSE_BUTTON_LEFT
+                mb2.position = fc
+                mb2.pressed = false
+                Input.parse_input_event(mb2)
+                await get_tree().process_frame
+                await get_tree().physics_frame
+                var pmode: int = int(pl.get("mode"))
+                print("mode after FLY press: ", pmode)
+                if pmode != 2:
+                    failures.append("FLY button did not toggle fly mode (mode=%d)" % pmode)
+            else:
+                failures.append("FLY/WALK mode button not found")
+
         world.queue_free()
 
     if failures.is_empty():

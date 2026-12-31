@@ -28,16 +28,16 @@ func _ready() -> void:
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     set_anchors_preset(Control.PRESET_FULL_RECT)
 
-    var jb := _make_button("JUMP", Vector2(-20, -20), Vector2(104, 104), true)
+    var jb := _make_button("JUMP", Vector2(-16, -16), Vector2(116, 116), true)
     jb.button_down.connect(_on_jump_down)
     jb.button_up.connect(_on_jump_up)
-    var ub := _make_button("UP", Vector2(-140, -20), Vector2(100, 104), false)
+    var ub := _make_button("UP", Vector2(-144, -16), Vector2(112, 116), false)
     ub.button_down.connect(_on_up_down)
     ub.button_up.connect(_on_up_up)
-    var db := _make_button("DOWN", Vector2(-140, -136), Vector2(100, 88), false)
+    var db := _make_button("DOWN", Vector2(-144, -128), Vector2(112, 96), false)
     db.button_down.connect(_on_down_down)
     db.button_up.connect(_on_down_up)
-    _mode_button = _make_button("FLY", Vector2(-20, -136), Vector2(104, 88), false)
+    _mode_button = _make_button("FLY", Vector2(-16, -128), Vector2(116, 96), false)
     _mode_button.button_down.connect(_on_mode_down)
 
 
@@ -54,7 +54,7 @@ func _make_button(text: String, corner_offset: Vector2, btn_size: Vector2, accen
     b.offset_top = corner_offset.y - btn_size.y
     b.offset_bottom = corner_offset.y
     var style := StyleBoxFlat.new()
-    style.bg_color = Color(0.10, 0.16, 0.24, 0.62) if not accent else Color(0.85, 0.45, 0.15, 0.82)
+    style.bg_color = Color(0.08, 0.14, 0.22, 0.80) if not accent else Color(0.85, 0.45, 0.15, 0.92)
     style.set_corner_radius_all(18)
     style.border_color = Color(1.0, 1.0, 1.0, 0.35)
     style.set_border_width_all(2)
@@ -64,7 +64,7 @@ func _make_button(text: String, corner_offset: Vector2, btn_size: Vector2, accen
     b.add_theme_stylebox_override("pressed", pressed)
     b.add_theme_stylebox_override("hover", style)
     b.add_theme_stylebox_override("focus", style)
-    b.add_theme_font_size_override("font_size", 20)
+    b.add_theme_font_size_override("font_size", 22)
     add_child(b)
     _buttons.append(b)
     return b
@@ -171,6 +171,6 @@ func _draw() -> void:
         draw_circle(knob, 38.0, Color(1.0, 1.0, 1.0, 0.40))
     else:
         var c := Vector2(130.0, size.y - 130.0)
-        draw_circle(c, 84.0, Color(1.0, 1.0, 1.0, 0.08))
-        draw_arc(c, 84.0, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.25), 3.0)
-        draw_circle(c, 38.0, Color(1.0, 1.0, 1.0, 0.18))
+        draw_circle(c, 84.0, Color(1.0, 1.0, 1.0, 0.20))
+        draw_arc(c, 84.0, 0.0, TAU, 64, Color(1.0, 1.0, 1.0, 0.75), 4.0)
+        draw_circle(c, 38.0, Color(1.0, 1.0, 1.0, 0.35))
