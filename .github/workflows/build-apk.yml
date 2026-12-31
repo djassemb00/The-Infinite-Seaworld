@@ -171,6 +171,22 @@ jobs:
           "$HOME/bin/godot" --headless --export-debug "Android" "$GITHUB_WORKSPACE/builds/InfiniteSeaworld.apk" >> "$GITHUB_WORKSPACE/build.log" 2>&1
           ls -lh "$GITHUB_WORKSPACE/builds/" >> "$GITHUB_WORKSPACE/build.log" 2>&1
 
+      - name: Sign APKs with debug keystore
+        run: |
+          set -x
+          {
+            # Godot's gradle export leaves APKs unsigned in this setup;
+            # align + sign them ourselves with the generated keystore.
+            for f in builds/*.apk; do
+              aligned="${f%.apk}-aligned.apk"
+              "$ANDROID_HOME/build-tools/34.0.0/zipalign" -f -p 4 "$f" "$aligned"
+              "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign --ks "$HOME/.local/share/godot/keystores/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --out "$f.signed" "$aligned"
+              mv "$f.signed" "$f"
+              rm -f "$aligned"
+            done
+            ls -lh builds/
+          } >> build.log 2>&1
+
       - name: Verify APK (aapt badging + signature)
         run: |
           {
