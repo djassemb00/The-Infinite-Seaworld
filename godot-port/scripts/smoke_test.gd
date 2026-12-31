@@ -45,10 +45,16 @@ func _ready() -> void:
 
     var space := get_world_3d().direct_space_state
     var cs := chunk.find_child("CollisionShape3D", true, false) as CollisionShape3D
+    print("chunk children: ", chunk.get_children().map(func(c): return c.name))
+    var body_node := chunk.find_child("StaticBody3D", true, false)
+    print("body found: ", body_node != null, " cs found: ", cs != null)
     if cs != null and cs.shape != null:
-        print("heightmap shape aabb: ", cs.shape.get_aabb(), " cs scale: ", cs.scale, " cs position: ", cs.position)
+        print("collision shape aabb: ", cs.shape.get_aabb(), " cs scale: ", cs.scale, " cs position: ", cs.position)
+    await get_tree().create_timer(1.0).timeout
+    print("--- late raycasts after 1s ---")
     for rx in [16.0, 32.0, 48.0, 64.0, 80.0, 96.0, 112.0]:
-        var q := PhysicsRayQueryParameters3D.create(Vector3(rx, 60.0, 64.0), Vector3(rx, -10.0, 64.0))
+        var q := PhysicsRayQueryParameters3D.create(Vector3(rx, 60.0, 64.0), Vector3(rx, -10.0, 64.0), 0xFFFFFFFF)
+        q.collide_with_bodies = true
         var hit := space.intersect_ray(q)
         var expected: float = 2.0 + rx * 0.05
         if hit.is_empty():
