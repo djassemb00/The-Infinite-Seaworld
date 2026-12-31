@@ -108,6 +108,10 @@ static func preload_assets() -> void:
     _terrain_mat = StandardMaterial3D.new()
     _terrain_mat.vertex_color_use_as_albedo = true
     _terrain_mat.roughness = 1.0
+    # Double-sided + explicitly opaque: the ground must never
+    # vanish on any GPU/driver due to winding or alpha handling.
+    _terrain_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+    _terrain_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 
     _plaza_mat = StandardMaterial3D.new()
     _plaza_mat.albedo_color = Color(0.62, 0.58, 0.52)
@@ -238,7 +242,7 @@ func _build_mesh(heights: PackedFloat32Array, n: int, cell: float) -> void:
             var b := a + 1
             var c := a + n
             var d := c + 1
-            indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
+            indices.append_array(PackedInt32Array([a, b, c, b, d, c]))
     var arr := []
     arr.resize(Mesh.ARRAY_MAX)
     arr[Mesh.ARRAY_VERTEX] = verts
@@ -260,14 +264,14 @@ func _build_collision(heights: PackedFloat32Array, n: int, cell: float) -> void:
     # ~2/3 of the tile in GodotPhysics raycasts — verified by the CI
     # smoke test — so the exact trimesh is used instead.)
     #
-    # NOTE: GodotPhysics expects the opposite triangle winding to the
-    # render mesh (front faces are clockwise seen from above), and its
-    # raycast is single-sided by default. Using the render order here
-    # made every raycast from above pass through the terrain (the
-    # character sweep still collided, which masked it). The flipped
-    # order [a,b,c]/[b,d,c] plus backface_collision keeps both
-    # raycasts and floor normals correct — verified by the CI smoke
-    # test's synthetic-ramp raycasts.
+    # Godot front faces wind clockwise seen from above; the order
+    # [a,b,c]/[b,d,c] is used for BOTH the render mesh and this
+    # collision mesh. (The render mesh previously used the reverse
+    # [a,c,b] order, which made the terrain invisible from above on
+    # device: faces were back-facing and culled. The terrain
+    # material now also disables culling as a safeguard.)
+    # backface_collision keeps raycasts robust from any side --
+    # verified by the CI smoke test's synthetic-ramp raycasts.
     var verts := PackedVector3Array()
     verts.resize(RES * RES * 6)
     var vi := 0

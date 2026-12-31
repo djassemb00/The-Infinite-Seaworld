@@ -270,6 +270,41 @@ func _ready() -> void:
     print("capital roads: ", road_count)
     if road_count < 4:
         failures.append("capital roads missing: %d" % road_count)
+    # Terrain visibility contract (regression guard for the
+    # "transparent ground on device" report): Godot front faces
+    # wind clockwise seen from above, so the visual mesh uses
+    # [a,b,c]/[b,d,c]; the shared terrain material additionally
+    # disables culling and transparency so the ground can never
+    # vanish due to winding/alpha on any driver.
+    var terr_checked := false
+    for ch in cap_chunk.get_children():
+        var tmi := ch as MeshInstance3D
+        if tmi == null or tmi.mesh == null:
+            continue
+        var tmat := tmi.mesh.surface_get_material(0) as BaseMaterial3D
+        if tmat == null or not tmat.vertex_color_use_as_albedo:
+            continue
+        terr_checked = true
+        print("terrain material cull_mode: ", tmat.cull_mode, " transparency: ", tmat.transparency)
+        if tmat.cull_mode != BaseMaterial3D.CULL_DISABLED:
+            failures.append("terrain material not cull-disabled: %d" % tmat.cull_mode)
+        if tmat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+            failures.append("terrain material transparency enabled: %d" % tmat.transparency)
+        var tarr: Array = tmi.mesh.surface_get_arrays(0)
+        var tverts: PackedVector3Array = tarr[Mesh.ARRAY_VERTEX]
+        var tind: PackedInt32Array = tarr[Mesh.ARRAY_INDEX]
+        if tind.size() >= 3 and tverts.size() > 2:
+            var tv0: Vector3 = tverts[tind[0]]
+            var tv1: Vector3 = tverts[tind[1]]
+            var tv2: Vector3 = tverts[tind[2]]
+            var tcross: Vector3 = (tv1 - tv0).cross(tv2 - tv0)
+            print("terrain first-triangle winding cross.y: ", tcross.y)
+            if tcross.y >= 0.0:
+                failures.append("terrain winding not clockwise-from-above (cross.y=%f)" % tcross.y)
+        break
+    if not terr_checked:
+        failures.append("terrain mesh/material not found in capital chunk")
+
     if cap_chunk.find_child("Treasure", true, false) == null:
         failures.append("capital treasure chest missing")
 
@@ -399,6 +434,26 @@ func _ready() -> void:
         # Moon, save roundtrip, and world-map toggle.
         if world.find_child("Moon", true, false) == null:
             failures.append("moon missing from world scene")
+        # Ocean visibility contract: a large PlaneMesh with a live
+        # shader at water level (regression guard for the
+        # "transparent sea on device" report).
+        var ocean_checked := false
+        for omi in world.find_children("*", "MeshInstance3D", true, false):
+            var om_node := omi as MeshInstance3D
+            var pm := om_node.mesh as PlaneMesh
+            if pm == null or pm.size.x < 1000.0:
+                continue
+            ocean_checked = true
+            var omat := pm.material as ShaderMaterial
+            var oshader_ok: bool = omat != null and omat.shader != null
+            print("ocean plane size: ", pm.size, " shader ok: ", oshader_ok, " y: ", om_node.global_position.y)
+            if not oshader_ok:
+                failures.append("ocean shader material missing/invalid")
+            if absf(om_node.global_position.y) > 1.0:
+                failures.append("ocean not at water level: y=%f" % om_node.global_position.y)
+            break
+        if not ocean_checked:
+            failures.append("ocean plane not found")
         world.call("_save_game")
         var cfg := ConfigFile.new()
         var cfg_err := cfg.load("user://seaworld_save.cfg")

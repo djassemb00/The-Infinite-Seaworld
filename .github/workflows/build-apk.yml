@@ -201,16 +201,27 @@ jobs:
           export_retry "$GITHUB_WORKSPACE/builds/InfiniteSeaworld.apk" || exit 1
           ls -lh "$GITHUB_WORKSPACE/builds/" >> "$GITHUB_WORKSPACE/build.log" 2>&1
 
-      - name: Sign APKs with debug keystore
+      - name: Sign APKs (fixed keystore)
         run: |
           set -x
           {
             # Godot's gradle export leaves APKs unsigned in this setup;
-            # align + sign them ourselves with the generated keystore.
+            # align + sign them ourselves. Primary key: the FIXED repo
+            # keystore (.github/signing/seaworld.p12) so every build
+            # shares one signature and updates install over previous
+            # builds. Fallback: the per-run generated debug keystore.
+            KS="$GITHUB_WORKSPACE/.github/signing/seaworld.p12"
+            KS_TYPE="PKCS12"; KS_ALIAS="seaworld"; KS_PASS='SeaWorld2026!fixed'
+            if [ ! -f "$KS" ]; then
+              KS="$HOME/.local/share/godot/keystores/debug.keystore"
+              KS_TYPE="JKS"; KS_ALIAS="androiddebugkey"; KS_PASS="android"
+              echo "WARN: fixed keystore missing - using per-run debug key" >&2
+            fi
+            echo "Signing keystore: $KS (type $KS_TYPE, alias $KS_ALIAS)"
             for f in builds/*.apk; do
               aligned="${f%.apk}-aligned.apk"
               "$ANDROID_HOME/build-tools/34.0.0/zipalign" -f -p 4 "$f" "$aligned"
-              "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign --ks "$HOME/.local/share/godot/keystores/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --out "$f.signed" "$aligned"
+              "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign --ks "$KS" --ks-type "$KS_TYPE" --ks-key-alias "$KS_ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" --v1-signing-enabled true --v2-signing-enabled true --out "$f.signed" "$aligned"
               mv "$f.signed" "$f"
               rm -f "$aligned"
             done
@@ -232,6 +243,8 @@ jobs:
                 *) echo "ERROR: unexpected apksigner output for $f" >&2; exit 1 ;;
               esac
             done
+            echo "=== SIGNING CERTIFICATE (must stay identical across builds) ==="
+            for f in builds/*.apk; do "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$f" 2>&1 | grep -i "SHA-256" ; done | sort -u
             touch builds/.signed-ok
             echo "ALL APKS SIGNED OK"
             stat -c '%n %s bytes' builds/*.apk || true

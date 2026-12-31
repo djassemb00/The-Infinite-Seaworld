@@ -64,7 +64,7 @@ func _setup_environment() -> void:
     _env.ambient_light_energy = 0.45
     _env.fog_enabled = true
     _env.fog_light_color = Color(0.65, 0.80, 0.95)
-    _env.fog_density = 0.0030
+    _env.fog_density = 0.0016
     _env.fog_sky_affect = 0.6
     we.environment = _env
     add_child(we)
@@ -143,7 +143,7 @@ func _process(delta: float) -> void:
     _total_days += delta / DAY_LENGTH
     _update_sun()
     _storm_t += delta
-    _env.fog_density = 0.0030 * (1.0 + 0.18 * sin(_storm_t * 0.11) + 0.12 * sin(_storm_t * 0.043 + 1.7))
+    _env.fog_density = 0.0016 * (1.0 + 0.18 * sin(_storm_t * 0.11) + 0.12 * sin(_storm_t * 0.043 + 1.7))
     _save_timer -= delta
     if _save_timer <= 0.0:
         _save_timer = 10.0

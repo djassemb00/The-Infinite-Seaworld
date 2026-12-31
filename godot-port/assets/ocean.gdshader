@@ -5,8 +5,8 @@ render_mode blend_mix, cull_disabled;
 // grid in world.gd); all wave motion is computed from world position
 // so the surface never visibly swims while the plane re-centres.
 
-uniform vec4 shallow_color : source_color = vec4(0.16, 0.48, 0.55, 0.78);
-uniform vec4 deep_color : source_color = vec4(0.03, 0.20, 0.38, 0.88);
+uniform vec4 shallow_color : source_color = vec4(0.10, 0.42, 0.52, 0.90);
+uniform vec4 deep_color : source_color = vec4(0.02, 0.15, 0.33, 0.96);
 uniform float wave_speed = 1.1;
 
 varying vec3 world_position;
