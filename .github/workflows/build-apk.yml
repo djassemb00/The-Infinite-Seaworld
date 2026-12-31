@@ -138,6 +138,8 @@ jobs:
           "$HOME/bin/godot" --headless --export-debug "Android" "$GITHUB_WORKSPACE/builds/InfiniteSeaworld-armeabi-v7a.apk" >> "$GITHUB_WORKSPACE/build.log" 2>&1
           set_abi false false true
           "$HOME/bin/godot" --headless --export-debug "Android" "$GITHUB_WORKSPACE/builds/InfiniteSeaworld-x86_64.apk" >> "$GITHUB_WORKSPACE/build.log" 2>&1
+          set_abi true true true
+          "$HOME/bin/godot" --headless --export-debug "Android" "$GITHUB_WORKSPACE/builds/InfiniteSeaworld.apk" >> "$GITHUB_WORKSPACE/build.log" 2>&1
           ls -lh "$GITHUB_WORKSPACE/builds/" >> "$GITHUB_WORKSPACE/build.log" 2>&1
 
       - name: Verify APK (aapt badging + signature)
@@ -147,8 +149,10 @@ jobs:
             for f in builds/*.apk; do
               echo "--- $f"
               "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$f" | grep -E "package:|sdkVersion|targetSdkVersion|native-code" || true
-              "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$f" 2>&1 | head -3 || true
+              "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$f" 2>&1 | head -6 || true
             done
+            stat -c '%n %s bytes' builds/*.apk || true
+            sha256sum builds/*.apk || true
           } >> build.log 2>&1
 
       - name: Upload APK artifact
@@ -157,6 +161,13 @@ jobs:
           name: infinite-seaworld-apk
           path: builds/*.apk
           if-no-files-found: warn
+
+      - name: Publish GitHub Release with APKs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="android-build-${{ github.run_id }}"
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Infinite Seaworld Android — build ${{ github.run_id }}" --notes "Native Godot Android builds of Infinite Seaworld. InfiniteSeaworld.apk is the UNIVERSAL build (arm64 + 32-bit ARM + x86_64) — use this one if unsure. Per-architecture APKs are attached too. Install: download on your phone, allow installs from unknown sources, open the APK." builds/*.apk
 
       - name: Publish APK and build log to apk-download branch
         if: always()
@@ -170,6 +181,7 @@ jobs:
           git add -f build.log
           for f in builds/*.apk; do
             [ -f "$f" ] || continue
+            [ "$f" = "builds/InfiniteSeaworld.apk" ] && continue
             cp "$f" ./
             git add -f "./$(basename "$f")"
           done
