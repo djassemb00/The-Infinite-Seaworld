@@ -77,8 +77,8 @@ static func _sr_range(e0: float, e1: float, x: float) -> float:
 
 
 static func value_noise_2d(x: float, y: float, seed: int) -> float:
-    var fx := floor(x)
-    var fy := floor(y)
+    var fx: float = floor(x)
+    var fy: float = floor(y)
     var ix := int(fx)
     var iy := int(fy)
     var tx: float = fx - float(ix)

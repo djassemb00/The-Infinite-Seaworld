@@ -383,10 +383,13 @@ func _ready() -> void:
             [-12000.0, -8000.0, 6.195265196315985],
         ]
         for gp in golden:
-            var gh2: float = noise.height_at(gp[0], gp[1])
-            print("golden height ", gp[0], ",", gp[1], ": ", gh2, " expected ", gp[2])
-            if absf(gh2 - gp[2]) > 0.02:
-                failures.append("height parity mismatch at (%s,%s): got %f want %f" % [str(gp[0]), str(gp[1]), gh2, gp[2]])
+            var gx: float = gp[0]
+            var gz: float = gp[1]
+            var gexp: float = gp[2]
+            var gh2: float = noise.height_at(gx, gz)
+            print("golden height ", gx, ",", gz, ": ", gh2, " expected ", gexp)
+            if absf(gh2 - gexp) > 0.02:
+                failures.append("height parity mismatch at (%s,%s): got %f want %f" % [str(gx), str(gz), gh2, gexp])
         var gmoist: float = noise.moisture_at(120.0, 40.0)
         print("golden moisture: ", gmoist)
         if absf(gmoist - 0.26575275240568497) > 0.002:
@@ -622,7 +625,7 @@ func _ready() -> void:
             failures.append("no deep water spot for bobbing test")
         else:
             var saved_pos2: Vector3 = pl.global_position
-            pl.global_position = Vector3(deep_spot.x, -0.5, deep_spot.z)
+            pl.global_position = Vector3(deep_spot.x, -0.5, deep_spot.y)
             pl.velocity = Vector3.ZERO
             for fi in 12:
                 await get_tree().physics_frame

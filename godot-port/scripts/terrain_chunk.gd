@@ -716,7 +716,8 @@ static func _hsl(h: float, s: float, l: float) -> Color:
 
 
 static func _pal(key: String) -> Color:
-    return _palette[key]
+    var c: Color = _palette[key]
+    return c
 
 
 static func _sr2(e0: float, e1: float, x: float) -> float:
