@@ -383,13 +383,13 @@ func _ready() -> void:
             [-12000.0, -8000.0, 6.195265196315985],
         ]
         for gp in golden:
-            var gx: float = gp[0]
-            var gz: float = gp[1]
-            var gexp: float = gp[2]
-            var gh2: float = noise.height_at(gx, gz)
-            print("golden height ", gx, ",", gz, ": ", gh2, " expected ", gexp)
-            if absf(gh2 - gexp) > 0.02:
-                failures.append("height parity mismatch at (%s,%s): got %f want %f" % [str(gx), str(gz), gh2, gexp])
+            var gold_x: float = gp[0]
+            var gold_z: float = gp[1]
+            var gold_exp: float = gp[2]
+            var gold_h: float = noise.height_at(gold_x, gold_z)
+            print("golden height ", gold_x, ",", gold_z, ": ", gold_h, " expected ", gold_exp)
+            if absf(gold_h - gold_exp) > 0.02:
+                failures.append("height parity mismatch at (%s,%s): got %f want %f" % [str(gold_x), str(gold_z), gold_h, gold_exp])
         var gmoist: float = noise.moisture_at(120.0, 40.0)
         print("golden moisture: ", gmoist)
         if absf(gmoist - 0.26575275240568497) > 0.002:
