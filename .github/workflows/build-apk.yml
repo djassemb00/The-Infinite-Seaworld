@@ -78,8 +78,8 @@ jobs:
           # insert the SDK/JDK paths into its [export/android] section.
           # Also generate a debug keystore: without it Godot exports
           # UNSIGNED APKs, which Android refuses to install.
-          mkdir -p "$HOME/.android"
-          keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -keypass android -storepass android -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=Android Debug,O=Android,C=US" -noprompt >> build.log 2>&1 || true
+          mkdir -p "$HOME/.local/share/godot/keystores"
+          keytool -genkeypair -keystore "$HOME/.local/share/godot/keystores/debug.keystore" -alias androiddebugkey -keypass android -storepass android -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=Android Debug,O=Android,C=US" -noprompt >> build.log 2>&1 || true
           "$HOME/bin/godot" --headless --editor --quit --path godot-port >> build.log 2>&1 || true
           python3 - <<'PYEOF'
           import os, re
@@ -87,18 +87,34 @@ jobs:
           s = open(p).read() if os.path.exists(p) else ""
           sdk = os.environ.get("ANDROID_HOME", "")
           java = os.environ.get("JAVA_HOME", "")
-          ks = os.path.expanduser("~/.android/debug.keystore")
-          for key in ("android_sdk_path", "java_sdk_path", "debug_keystore", "debug_keystore_user", "debug_keystore_pass"):
-              s = re.sub(r'^%s\s*=.*$' % key, '', s, flags=re.M)
-          block = ('[export/android]\nandroid_sdk_path = "%s"\njava_sdk_path = "%s"\n'
-                   'debug_keystore = "%s"\ndebug_keystore_user = "androiddebugkey"\ndebug_keystore_pass = "android"\n') % (sdk, java, ks)
-          if '[export/android]' in s:
-              s = s.replace('[export/android]', block.rstrip(), 1)
-          else:
-              s = s.rstrip() + '\n\n' + block
+          ks = os.path.expanduser("~/.local/share/godot/keystores/debug.keystore")
+          # EditorSettings stores flat prefixed keys under [resource]:
+          # export/android/android_sdk_path = "..." etc. Edit those.
+          vals = [
+              ("export/android/android_sdk_path", sdk),
+              ("export/android/java_sdk_path", java),
+              ("export/android/debug_keystore", ks),
+              ("export/android/debug_keystore_user", "androiddebugkey"),
+              ("export/android/debug_keystore_pass", "android"),
+          ]
+          for key, val in vals:
+              newline = '%s = "%s"' % (key, val)
+              pat = re.escape(key) + r'\s*=.*$'
+              if re.search(pat, s, flags=re.M):
+                  s = re.sub(pat, lambda m: newline, s, flags=re.M)
+              elif '[resource]' in s:
+                  s = s.replace('[resource]\n', '[resource]\n' + newline + '\n', 1)
+              else:
+                  s = s + newline + '\n'
+          # strip any bogus custom [export/android] section from earlier patches
+          s = re.sub(r'^\[export/android\]\n(?:(?!^\[).*\n?)*', '', s, flags=re.M)
           open(p, 'w').write(s)
           print("=== editor_settings (head) ===")
           print(open(p).read()[:600])
+          print("=== export/android settings ===")
+          for line in open(p).read().splitlines():
+              if line.startswith("export/android/"):
+                  print(line)
           PYEOF
           echo "=== full editor_settings-4.4.tres ===" >> build.log
           cat "$HOME/.config/godot/editor_settings-4.4.tres" >> build.log
