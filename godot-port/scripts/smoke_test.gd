@@ -289,11 +289,14 @@ func _ready() -> void:
             tev.pressed = true
             Input.parse_input_event(tev)
             await get_tree().process_frame
+            await get_tree().process_frame
+            print("joystick id after touch press: ", tc.get("_joy_id"))
             var dev := InputEventScreenDrag.new()
             dev.index = 7
             dev.position = joy_start + Vector2(60.0, -40.0)
             dev.relative = Vector2(60.0, -40.0)
             Input.parse_input_event(dev)
+            await get_tree().process_frame
             await get_tree().process_frame
             print("joystick move_axis after drag: ", tc.move_axis)
             if tc.move_axis.length() < 0.15:
@@ -318,6 +321,8 @@ func _ready() -> void:
                 mb2.pressed = false
                 Input.parse_input_event(mb2)
                 await get_tree().process_frame
+                await get_tree().process_frame
+                await get_tree().physics_frame
                 await get_tree().physics_frame
                 var pmode: int = int(pl.get("mode"))
                 print("mode after FLY press: ", pmode)
