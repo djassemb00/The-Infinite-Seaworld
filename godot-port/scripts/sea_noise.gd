@@ -43,8 +43,8 @@ func height_at(x: float, z: float) -> float:
     var mask: float = smoothstep(-0.25, 0.45, m)
     var hills: float = _hills.get_noise_2d(x, z) * 0.5 + 0.5
     var detail: float = _detail.get_noise_2d(x, z)
-    var land: float = 30.0 + hills * 52.0
-    return -16.0 + mask * land + detail * 1.4 * mask
+    var land: float = 34.0 + hills * 58.0
+    return -16.0 + mask * land + detail * 2.0 * mask
 
 
 func slope_at(x: float, z: float) -> float:

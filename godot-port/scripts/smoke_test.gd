@@ -62,8 +62,31 @@ func _ready() -> void:
         if absf(y2 - 6.8) > 0.6:
             failures.append("heightfield y at x=96 expected ~6.8 got %.2f" % y2)
 
+    # Integration: the real world scene boots, streams chunks, and the
+    # player settles on the terrain instead of falling through it.
+    var world_scene := load("res://scenes/main.tscn") as PackedScene
+    if world_scene == null:
+        failures.append("main.tscn failed to load")
+    else:
+        var world := world_scene.instantiate()
+        add_child(world)
+        var chunks: Dictionary = world.get("_chunks")
+        if chunks.size() < 9:
+            failures.append("world streamed too few chunks at boot: %d" % chunks.size())
+        await get_tree().create_timer(2.0).timeout
+        var pl := world.get("player") as Node3D
+        if pl == null:
+            failures.append("world player missing after boot")
+        else:
+            var pp: Vector3 = pl.global_position
+            var gh: float = noise.height_at(pp.x, pp.z)
+            if pp.y < gh - 3.0:
+                failures.append("player fell through terrain: y=%.2f ground=%.2f" % [pp.y, gh])
+            print("world boot ok: player at ", pp, " ground ", gh, " chunks ", chunks.size())
+        world.queue_free()
+
     if failures.is_empty():
-        print("SMOKE TEST PASSED: noise deterministic, land+ocean present, heightfield collision aligned")
+        print("SMOKE TEST PASSED: noise deterministic, land+ocean present, heightfield aligned, world boots and player stands on terrain")
         get_tree().quit(0)
     else:
         for f in failures:

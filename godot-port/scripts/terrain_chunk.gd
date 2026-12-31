@@ -67,7 +67,7 @@ static func preload_assets() -> void:
     _canopy_mesh.material = leaf_mat
 
 
-func build(coord: Vector2i, noise: SeaNoise, height_override: Callable = Callable()) -> void:
+func build(coord: Vector2i, noise: SeaNoise, height_override: Callable = Callable(), near_player: bool = true) -> void:
     chunk_coord = coord
     position = Vector3(coord.x * SIZE, 0.0, coord.y * SIZE)
     var origin := Vector2(coord.x * SIZE, coord.y * SIZE)
@@ -84,7 +84,7 @@ func build(coord: Vector2i, noise: SeaNoise, height_override: Callable = Callabl
     _build_mesh(heights, n, cell)
     _build_collision(heights, n, cell)
     if not height_override.is_valid():
-        _scatter(noise, origin)
+        _scatter(noise, origin, near_player)
 
 
 func _build_mesh(heights: PackedFloat32Array, n: int, cell: float) -> void:
@@ -161,42 +161,55 @@ func _color_for(h: float, slope: float, xi: int, zi: int) -> Color:
     return Color(base.r * shade, base.g * shade, base.b * shade)
 
 
-func _scatter(noise: SeaNoise, origin: Vector2) -> void:
+func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool) -> void:
     var rng := RandomNumberGenerator.new()
     var seed_basis: int = (chunk_coord.x * 73856093) ^ (chunk_coord.y * 19349663) ^ 987643210
     rng.seed = absi(seed_basis)
 
-    # Houses on gentle land (the imported GLB shells).
-    if not _house_scenes.is_empty():
-        var house_points: Array[Vector2] = []
+    # Village cluster on gentle land (near chunks only: far chunks are
+    # terrain-only, which also keeps draw calls phone-friendly).
+    if near_player and not _house_scenes.is_empty():
+        var center_p := Vector2.ZERO
+        var found := false
         var tries := 0
-        while house_points.size() < 6 and tries < 60:
+        while not found and tries < 40:
             tries += 1
-            var p := Vector2(rng.randf_range(6.0, SIZE - 6.0), rng.randf_range(6.0, SIZE - 6.0))
-            var w := origin + p
-            var h: float = noise.height_at(w.x, w.y)
-            if h < 1.2 or h > 26.0:
-                continue
-            if noise.slope_at(w.x, w.y) > 0.55:
-                continue
-            var ok := true
-            for q in house_points:
-                if q.distance_to(p) < 14.0:
-                    ok = false
-                    break
-            if ok:
-                house_points.append(p)
-        for p in house_points:
-            var w := origin + p
-            var h: float = noise.height_at(w.x, w.y)
-            var inst := _house_scenes[rng.randi_range(0, _house_scenes.size() - 1)].instantiate() as Node3D
-            if inst == null:
-                continue
-            inst.position = Vector3(p.x, h - 0.25, p.y)
-            inst.rotation.y = rng.randf_range(0.0, TAU)
-            var s: float = rng.randf_range(0.85, 1.2)
-            inst.scale = Vector3(s, s, s)
-            add_child(inst)
+            var cand := Vector2(rng.randf_range(18.0, SIZE - 18.0), rng.randf_range(18.0, SIZE - 18.0))
+            var cw := origin + cand
+            var ch: float = noise.height_at(cw.x, cw.y)
+            if ch > 1.2 and ch < 30.0 and noise.slope_at(cw.x, cw.y) < 0.45:
+                center_p = cand
+                found = true
+        if found:
+            var placed: Array[Vector2] = []
+            var htries := 0
+            while placed.size() < 5 and htries < 50:
+                htries += 1
+                var ang := rng.randf_range(0.0, TAU)
+                var rad := rng.randf_range(5.0, 17.0)
+                var p := center_p + Vector2(cos(ang), sin(ang)) * rad
+                if p.x < 4.0 or p.x > SIZE - 4.0 or p.y < 4.0 or p.y > SIZE - 4.0:
+                    continue
+                var w := origin + p
+                var h: float = noise.height_at(w.x, w.y)
+                if h < 1.0 or h > 32.0 or noise.slope_at(w.x, w.y) > 0.6:
+                    continue
+                var ok := true
+                for q in placed:
+                    if q.distance_to(p) < 7.0:
+                        ok = false
+                        break
+                if not ok:
+                    continue
+                placed.append(p)
+                var inst := _house_scenes[rng.randi_range(0, _house_scenes.size() - 1)].instantiate() as Node3D
+                if inst == null:
+                    continue
+                inst.position = Vector3(p.x, h - 0.3, p.y)
+                inst.rotation.y = rng.randf_range(0.0, TAU)
+                var hs: float = rng.randf_range(0.85, 1.15)
+                inst.scale = Vector3(hs, hs, hs)
+                add_child(inst)
 
     # Trees as two MultiMeshes (trunks + canopies) for one draw call each.
     var tree_xforms: Array[Transform3D] = []
@@ -212,13 +225,13 @@ func _scatter(noise: SeaNoise, origin: Vector2) -> void:
         var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc, sc))
         tree_xforms.append(Transform3D(basis, Vector3(p.x, h - 0.1, p.y)))
     if not tree_xforms.is_empty():
-        _add_multimesh(_trunk_mesh, tree_xforms, Vector3.ZERO)
-        _add_multimesh(_canopy_mesh, tree_xforms, Vector3(0.0, 3.8, 0.0))
+        _add_multimesh(_trunk_mesh, tree_xforms, Vector3(0.0, 1.15, 0.0))
+        _add_multimesh(_canopy_mesh, tree_xforms, Vector3(0.0, 3.55, 0.0))
 
     # Rare capital island: the 1000-floor landmark at the tile centre.
     if _landmark_scene != null:
         var key: int = absi(chunk_coord.x * 31 + chunk_coord.y * 57 + 7)
-        if key % 23 == 0:
+        if key % 17 == 0:
             var c := Vector2(SIZE * 0.5, SIZE * 0.5)
             var w := origin + c
             var h: float = noise.height_at(w.x, w.y)

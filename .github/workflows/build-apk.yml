@@ -125,6 +125,11 @@ jobs:
           timeout 600 "$HOME/bin/godot" --headless --import >> "$GITHUB_WORKSPACE/build.log" 2>&1 || true
           tail -20 "$GITHUB_WORKSPACE/build.log"
 
+      - name: Run world smoke test
+        run: |
+          cd godot-port
+          timeout 180 "$HOME/bin/godot" --headless "res://scenes/smoke_test.tscn" >> "$GITHUB_WORKSPACE/build.log" 2>&1
+
       - name: Install Android build template into project
         run: |
           set -x

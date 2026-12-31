@@ -7,7 +7,7 @@ extends Node3D
 
 const OceanShader := preload("res://assets/ocean.gdshader")
 
-const RENDER_RADIUS := 2
+const RENDER_RADIUS := 3
 const DAY_LENGTH := 360.0
 const WATER_Y := 0.0
 
@@ -50,9 +50,10 @@ func _setup_environment() -> void:
     _env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
     _env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
     _env.tonemap_mode = Environment.TONE_MAPPER_ACES
+    _env.ambient_light_energy = 0.45
     _env.fog_enabled = true
     _env.fog_light_color = Color(0.65, 0.80, 0.95)
-    _env.fog_density = 0.0035
+    _env.fog_density = 0.0045
     _env.fog_sky_affect = 0.6
     we.environment = _env
     add_child(we)
@@ -151,7 +152,7 @@ func _stream(force: bool) -> void:
     var center := Vector2i(
         int(floor(player.global_position.x / TerrainChunk.SIZE)),
         int(floor(player.global_position.z / TerrainChunk.SIZE)))
-    var deadline: int = 0 if force else Time.get_ticks_msec() + 6
+    var deadline: int = Time.get_ticks_msec() + (150 if force else 8)
     for ring in range(RENDER_RADIUS + 1):
         for dz in range(-ring, ring + 1):
             for dx in range(-ring, ring + 1):
@@ -160,11 +161,12 @@ func _stream(force: bool) -> void:
                 var c := center + Vector2i(dx, dz)
                 if _chunks.has(c):
                     continue
-                if not force and Time.get_ticks_msec() >= deadline:
+                var must := force and ring <= 2
+                if not must and Time.get_ticks_msec() >= deadline:
                     _unload_far(center)
                     return
                 var chunk := TerrainChunk.new()
-                chunk.build(c, noise)
+                chunk.build(c, noise, Callable(), maxi(absi(dx), absi(dz)) <= 1)
                 add_child(chunk)
                 _chunks[c] = chunk
     _unload_far(center)

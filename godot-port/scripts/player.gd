@@ -18,6 +18,7 @@ var noise: SeaNoise
 var _yaw_node: Node3D
 var _pitch_node: Node3D
 var _body: Node3D
+var _camera: Camera3D
 var _yaw := 0.0
 var _pitch := -0.30
 var _prev_jump := false
@@ -78,10 +79,10 @@ func _ready() -> void:
     add_child(_yaw_node)
     _pitch_node = Node3D.new()
     _yaw_node.add_child(_pitch_node)
-    var camera := Camera3D.new()
-    camera.position = Vector3(0.0, 0.0, 7.5)
-    camera.fov = 65.0
-    _pitch_node.add_child(camera)
+    _camera = Camera3D.new()
+    _camera.position = Vector3(0.0, 0.0, 7.5)
+    _camera.fov = 65.0
+    _pitch_node.add_child(_camera)
     _yaw_node.rotation.y = _yaw
     _pitch_node.rotation.x = _pitch
 
@@ -121,6 +122,19 @@ func _physics_process(delta: float) -> void:
         _pitch = clampf(_pitch + look.y * 0.0045, -1.15, 0.40)
     _yaw_node.rotation.y = _yaw
     _pitch_node.rotation.x = _pitch
+
+    # Keep the camera out of the terrain (pull in on a raycast hit).
+    var head_pos: Vector3 = _yaw_node.global_position
+    var cam_target: Vector3 = _pitch_node.global_transform.origin + _pitch_node.global_transform.basis.z * 7.5
+    var cam_dist := 7.5
+    var space := get_world_3d().direct_space_state
+    var query := PhysicsRayQueryParameters3D.create(head_pos, cam_target)
+    query.exclude = [get_rid()]
+    var cam_hit := space.intersect_ray(query)
+    if not cam_hit.is_empty():
+        var hit_pos: Vector3 = cam_hit["position"]
+        cam_dist = maxf(head_pos.distance_to(hit_pos) * 0.9, 0.4)
+    _camera.position = Vector3(0.0, 0.0, cam_dist)
 
     var ground_h: float = noise.height_at(global_position.x, global_position.z) if noise != null else -16.0
     var depth_here: float = WATER_Y - ground_h
