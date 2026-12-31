@@ -146,7 +146,9 @@ func _ready() -> void:
         # True local AABB (same walk the game uses for its boxes).
         var lmin := Vector3(1.0e9, 1.0e9, 1.0e9)
         var lmax := Vector3(-1.0e9, -1.0e9, -1.0e9)
-        var stack2: Array = [[house, Transform3D.IDENTITY]]
+        var stack2: Array = []
+        for c0 in house.get_children():
+            stack2.append([c0, Transform3D.IDENTITY])
         while not stack2.is_empty():
             var item2: Array = stack2.pop_back()
             var node2 := item2[0] as Node
