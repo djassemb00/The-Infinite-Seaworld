@@ -207,8 +207,14 @@ func _ready() -> void:
     var house2: Node3D = null
     for n2 in cap_chunk.find_children("*", "Node3D", true, false):
         if n2.is_in_group("houses"):
-            house2 = n2
-            break
+            var has_ramp2 := false
+            for sh2 in (n2 as Node3D).find_children("*", "CollisionShape3D", true, false):
+                if absf((sh2 as CollisionShape3D).rotation.x) > 0.05:
+                    has_ramp2 = true
+                    break
+            if has_ramp2:
+                house2 = n2
+                break
     if house2 == null:
         failures.append("no capital house for interior test")
     else:
