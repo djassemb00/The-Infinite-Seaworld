@@ -257,7 +257,8 @@ func _ready() -> void:
             print("slab probe hit: ", shit.get("position", "none"))
             if not shit.is_empty():
                 var shy: float = (shit["position"] as Vector3).y
-                if absf(shy - wp2.y) < 1.0:
+                var local_hit_y: float = (hxf2.affine_inverse() * (shit["position"] as Vector3)).y
+                if local_hit_y > lmin2.y + 1.4 and local_hit_y < lmax2.y - 0.1:
                     slab_good += 1
         print("upper floor slab probes good: ", slab_good, "/4")
         if slab_good < 1:
