@@ -58,7 +58,7 @@ func _ready() -> void:
         if shp is ConcavePolygonShape3D:
             face_count = (shp as ConcavePolygonShape3D).get_faces().size()
         var bf = shp.get("backface_collision") if "backface_collision" in shp else "n/a"
-        print("collision shape faces=", face_count, " aabb=", shp.get_aabb(), " backface_collision=", bf)
+        print("collision shape faces=", face_count, " backface_collision=", bf)
         if face_count != TerrainChunk.RES * TerrainChunk.RES * 6:
             failures.append("trimesh face count %d, expected %d" % [face_count, TerrainChunk.RES * TerrainChunk.RES * 6])
     await get_tree().create_timer(1.0).timeout
