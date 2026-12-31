@@ -81,8 +81,8 @@ static func value_noise_2d(x: float, y: float, seed: int) -> float:
     var fy: float = floor(y)
     var ix := int(fx)
     var iy := int(fy)
-    var tx: float = fx - float(ix)
-    var ty: float = fy - float(iy)
+    var tx: float = x - fx
+    var ty: float = y - fy
     tx = tx * tx * (3.0 - 2.0 * tx)
     ty = ty * ty * (3.0 - 2.0 * ty)
     var a := float(hash2(ix, iy, seed)) / 4294967295.0
