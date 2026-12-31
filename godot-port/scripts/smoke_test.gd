@@ -18,6 +18,7 @@ func _ready() -> void:
 
     var found_land := false
     var found_sea := false
+    var min_h := 0.0
     var gx := -3000.0
     while gx < 3000.0:
         var gz := -3000.0
@@ -27,12 +28,16 @@ func _ready() -> void:
                 found_land = true
             if h < -6.0:
                 found_sea = true
+            min_h = minf(min_h, h)
             gz += 37.0
         gx += 37.0
     if not found_land:
         failures.append("no land found in sample grid")
     if not found_sea:
         failures.append("no ocean found in sample grid")
+    print("deepest sampled height: ", min_h)
+    if min_h > -28.0:
+        failures.append("no deep underwater canyons sampled (min %.1f)" % min_h)
 
     TerrainChunk.preload_assets()
     var chunk := TerrainChunk.new()
@@ -197,8 +202,41 @@ func _ready() -> void:
             if ddist < 4.2:
                 failures.append("house front door blocked at %.2f m (gap misaligned?)" % ddist)
 
+    var cap_villagers := 0
+    for nv in get_tree().get_nodes_in_group("villagers"):
+        if cap_chunk.is_ancestor_of(nv):
+            cap_villagers += 1
+    print("capital villagers: ", cap_villagers)
+    if cap_villagers < 6:
+        failures.append("capital villagers too few: %d" % cap_villagers)
     cap_chunk.queue_free()
     await get_tree().physics_frame
+
+    # Sky islands + underwater ruins exist in the endless world.
+    var found_sky := false
+    var found_ruin := false
+    for scx in range(-5, 6):
+        for scz in range(-5, 6):
+            var probe_h: float = noise.height_at(scx * 128.0 + 64.0, scz * 128.0 + 64.0)
+            var want_ruin := probe_h < -4.0 and TerrainChunk.capital_civ(Vector2i(scx, scz)) < 0
+            if found_sky and (found_ruin or not want_ruin):
+                continue
+            var probe_chunk := TerrainChunk.new()
+            probe_chunk.build(Vector2i(scx, scz), noise)
+            if not found_sky and probe_chunk.find_child("SkyIsland", true, false) != null:
+                found_sky = true
+            if want_ruin and probe_chunk.find_child("UnderwaterRuin", true, false) != null:
+                found_ruin = true
+            probe_chunk.free()
+            if found_sky and found_ruin:
+                break
+        if found_sky and found_ruin:
+            break
+    print("sky island found: ", found_sky, " ruin found: ", found_ruin)
+    if not found_sky:
+        failures.append("no sky island in scanned chunks")
+    if not found_ruin:
+        failures.append("no underwater ruin in scanned chunks")
 
     # Integration: the real world scene boots, streams chunks, and the
     # player settles on the terrain instead of falling through it.

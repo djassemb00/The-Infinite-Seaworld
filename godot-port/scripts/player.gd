@@ -8,6 +8,9 @@ enum Mode { WALK, SWIM, FLY }
 const WALK_SPEED := 8.0
 const SWIM_SPEED := 6.5
 const FLY_SPEED := 26.0
+const WALK_SPRINT := 16.0
+const SWIM_SPRINT := 10.0
+const FLY_SPRINT := 44.0
 const GRAVITY := 24.0
 const JUMP_VELOCITY := 8.5
 const WATER_Y := 0.0
@@ -22,6 +25,7 @@ var _camera: Camera3D
 var _yaw := 0.0
 var _pitch := -0.30
 var _prev_jump := false
+var sprinting := false
 var _prev_mode_key := false
 
 
@@ -82,6 +86,7 @@ func _ready() -> void:
     _camera = Camera3D.new()
     _camera.position = Vector3(0.0, 0.0, 7.5)
     _camera.fov = 65.0
+    _camera.far = 5000.0
     _pitch_node.add_child(_camera)
     _yaw_node.rotation.y = _yaw
     _pitch_node.rotation.x = _pitch
@@ -157,12 +162,20 @@ func _physics_process(delta: float) -> void:
     var right := Vector3(cos(_yaw), 0.0, -sin(_yaw))
     var desired: Vector3 = right * move_input.x + fwd * (-move_input.y)
 
-    var speed := WALK_SPEED
+    sprinting = Input.is_physical_key_pressed(KEY_SHIFT) or joy.length() > 0.95
+    var speed := WALK_SPRINT if sprinting else WALK_SPEED
     if mode == Mode.SWIM:
-        speed = SWIM_SPEED
+        speed = SWIM_SPRINT if sprinting else SWIM_SPEED
     elif mode == Mode.FLY:
-        speed = FLY_SPEED
+        speed = FLY_SPRINT if sprinting else FLY_SPEED
     var target: Vector3 = desired * speed
+    if mode == Mode.FLY:
+        # Drifting wind (web parity): a slowly turning breeze with
+        # gusts carries a flying player leeward at 70% strength.
+        var wt: float = Time.get_ticks_msec() * 0.001
+        var wdir := Vector2(sin(wt * 0.021), cos(wt * 0.017))
+        var gust: float = 3.5 + sin(wt * 0.35) * 1.2 + sin(wt * 1.7) * 0.5
+        target += Vector3(wdir.x, 0.0, wdir.y) * gust * 0.7
     velocity.x = move_toward(velocity.x, target.x, 60.0 * delta)
     velocity.z = move_toward(velocity.z, target.z, 60.0 * delta)
 

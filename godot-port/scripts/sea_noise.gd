@@ -15,6 +15,7 @@ const WORLD_SEED := 20260620
 var _mask: FastNoiseLite
 var _hills: FastNoiseLite
 var _detail: FastNoiseLite
+var _canyon: FastNoiseLite
 
 
 func _init() -> void:
@@ -37,6 +38,12 @@ func _init() -> void:
     _detail.frequency = 0.035
     _detail.fractal_octaves = 1
 
+    _canyon = FastNoiseLite.new()
+    _canyon.seed = WORLD_SEED + 303
+    _canyon.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+    _canyon.frequency = 0.0016
+    _canyon.fractal_octaves = 2
+
 
 func height_at(x: float, z: float) -> float:
     var m: float = _mask.get_noise_2d(x, z)
@@ -44,7 +51,9 @@ func height_at(x: float, z: float) -> float:
     var hills: float = _hills.get_noise_2d(x, z) * 0.5 + 0.5
     var detail: float = _detail.get_noise_2d(x, z)
     var land: float = 34.0 + hills * 58.0
-    return -16.0 + mask * land + detail * 2.0 * mask
+    var canyon: float = _canyon.get_noise_2d(x, z)
+    var channel: float = pow(maxf(canyon, 0.0), 1.5) * 36.0 * (1.0 - mask)
+    return -16.0 + mask * land + detail * 2.0 * mask - channel
 
 
 func slope_at(x: float, z: float) -> float:

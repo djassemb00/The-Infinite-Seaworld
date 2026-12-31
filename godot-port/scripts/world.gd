@@ -7,8 +7,8 @@ extends Node3D
 
 const OceanShader := preload("res://assets/ocean.gdshader")
 
-const RENDER_RADIUS := 3
-const DAY_LENGTH := 360.0
+const RENDER_RADIUS := 4
+const DAY_LENGTH := 1800.0
 const WATER_Y := 0.0
 
 var noise: SeaNoise
@@ -53,7 +53,7 @@ func _setup_environment() -> void:
     _env.ambient_light_energy = 0.45
     _env.fog_enabled = true
     _env.fog_light_color = Color(0.65, 0.80, 0.95)
-    _env.fog_density = 0.0045
+    _env.fog_density = 0.0030
     _env.fog_sky_affect = 0.6
     we.environment = _env
     add_child(we)
@@ -196,5 +196,7 @@ func _update_hud() -> void:
         mode_name = "fly"
     _hud_label.text = "Infinite Seaworld\npos %.0f, %.0f   ground %.0f m   %s   %d fps" % [
         p.x, p.z, h, mode_name, Engine.get_frames_per_second()]
+    if bool(player.get("sprinting")):
+        mode_name += " run"
     _tc.set_mode_label(m == 2)
     _underwater.visible = p.y + 1.2 < WATER_Y

@@ -52,10 +52,16 @@ static var _house_aabbs: Array[AABB] = []
 static var _wood_mat: StandardMaterial3D = null
 static var _furniture_meshes: Array[Mesh] = []
 static var _furniture_sizes: Array[Vector3] = []
+static var _grass_mat: StandardMaterial3D = null
+static var _rock_mat: StandardMaterial3D = null
+static var _stone_mat: StandardMaterial3D = null
+static var _crystal_mat: StandardMaterial3D = null
 static var _assets_ready := false
 
 var chunk_coord: Vector2i
 var _civ := -1
+var _hgrid: PackedFloat32Array
+var _hcell := 1.0
 
 
 static func _hash2(a: int, b: int) -> int:
@@ -112,6 +118,21 @@ static func preload_assets() -> void:
     _add_furniture(Vector3(2.1, 0.55, 1.3), Color(0.35, 0.42, 0.55))
     _add_furniture(Vector3(1.7, 1.9, 0.45), Color(0.40, 0.28, 0.17))
     _add_furniture(Vector3(1.1, 0.62, 0.65), Color(0.30, 0.20, 0.12))
+
+    _grass_mat = StandardMaterial3D.new()
+    _grass_mat.albedo_color = Color(0.35, 0.55, 0.25)
+    _grass_mat.roughness = 1.0
+    _rock_mat = StandardMaterial3D.new()
+    _rock_mat.albedo_color = Color(0.45, 0.40, 0.35)
+    _rock_mat.roughness = 1.0
+    _stone_mat = StandardMaterial3D.new()
+    _stone_mat.albedo_color = Color(0.55, 0.53, 0.48)
+    _stone_mat.roughness = 0.95
+    _crystal_mat = StandardMaterial3D.new()
+    _crystal_mat.albedo_color = Color(0.3, 0.9, 0.95)
+    _crystal_mat.emission_enabled = true
+    _crystal_mat.emission = Color(0.25, 0.85, 0.9)
+    _crystal_mat.emission_energy_multiplier = 2.0
 
     _trunk_mesh = CylinderMesh.new()
     _trunk_mesh.top_radius = 0.16
@@ -173,6 +194,8 @@ func build(coord: Vector2i, noise: SeaNoise, height_override: Callable = Callabl
                     t = t * t * (3.0 - 2.0 * t)
                     h = lerpf(h, PLAZA_HEIGHT, t)
             heights[zi * n + xi] = h
+    _hgrid = heights
+    _hcell = cell
     _build_mesh(heights, n, cell)
     _build_collision(heights, n, cell)
     if not height_override.is_valid():
@@ -478,6 +501,13 @@ func _build_capital(rng: RandomNumberGenerator, near_player: bool) -> void:
         var hs: float = rng.randf_range(0.9, 1.25)
         var face_dir := Vector2(-cos(ang), -sin(ang)).rotated(rng.randf_range(-0.15, 0.15))
         _place_house(rng.randi_range(0, _house_scenes.size() - 1), Vector3(p.x, PLAZA_HEIGHT - 0.3, p.y), face_dir, hs, rng)
+    for vi in 10:
+        var va: float = rng.randf_range(0.0, TAU)
+        var vr: float = rng.randf_range(24.0, 44.0)
+        var vp := Vector2(SIZE * 0.5, SIZE * 0.5) + Vector2(cos(va), sin(va)) * vr
+        var villager := Villager.new()
+        villager.setup(self, Vector3(vp.x, 0.0, vp.y), 7.0, rng.randi_range(0, 1000000000))
+        add_child(villager)
 
 
 func _color_for(h: float, slope: float, xi: int, zi: int) -> Color:
@@ -510,6 +540,162 @@ func _ground_h(wx: float, wz: float, natural_h: float) -> float:
     var t := clampf((PLAZA_BLEND_R - d) / (PLAZA_BLEND_R - PLAZA_FLAT_R), 0.0, 1.0)
     t = t * t * (3.0 - 2.0 * t)
     return lerpf(natural_h, PLAZA_HEIGHT, t)
+
+
+## Bilinear height of the built terrain at a chunk-local (x, z).
+## Includes capital-plaza flattening, unlike SeaNoise.height_at.
+func height_at_local(p: Vector2) -> float:
+    if _hgrid.is_empty():
+        return 0.0
+    var n := RES + 1
+    var gx := clampf(p.x / _hcell, 0.0, float(RES - 1) - 0.001)
+    var gz := clampf(p.y / _hcell, 0.0, float(RES - 1) - 0.001)
+    var x0 := int(gx)
+    var z0 := int(gz)
+    var fx := gx - float(x0)
+    var fz := gz - float(z0)
+    var h00: float = _hgrid[z0 * n + x0]
+    var h10: float = _hgrid[z0 * n + x0 + 1]
+    var h01: float = _hgrid[(z0 + 1) * n + x0]
+    var h11: float = _hgrid[(z0 + 1) * n + x0 + 1]
+    return lerpf(lerpf(h00, h10, fx), lerpf(h01, h11, fx), fz)
+
+
+func _build_sky_island(rng: RandomNumberGenerator) -> void:
+    # Floating island (hash-distributed, ~1 per 9 tiles): grassy top
+    # with a walkable cylinder collider, rocky cone beneath, trees,
+    # and sometimes a hut. Reachable by flying up.
+    var root := Node3D.new()
+    root.name = "SkyIsland"
+    var cx := rng.randf_range(30.0, SIZE - 30.0)
+    var cz := rng.randf_range(30.0, SIZE - 30.0)
+    var alt := rng.randf_range(90.0, 240.0)
+    var top_r := rng.randf_range(13.0, 22.0)
+    root.position = Vector3(cx, alt, cz)
+    add_child(root)
+    var top := MeshInstance3D.new()
+    var tm := CylinderMesh.new()
+    tm.top_radius = top_r
+    tm.bottom_radius = top_r * 0.92
+    tm.height = 3.0
+    tm.radial_segments = 20
+    tm.material = _grass_mat
+    top.mesh = tm
+    top.position.y = -1.5
+    top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    root.add_child(top)
+    var cone_h := top_r * 1.7
+    var cone := MeshInstance3D.new()
+    var cm2 := CylinderMesh.new()
+    cm2.top_radius = top_r * 0.92
+    cm2.bottom_radius = 0.4
+    cm2.height = cone_h
+    cm2.radial_segments = 14
+    cm2.material = _rock_mat
+    cone.mesh = cm2
+    cone.position.y = -3.0 - cone_h * 0.5 + 0.6
+    cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    root.add_child(cone)
+    var body := StaticBody3D.new()
+    var cs := CollisionShape3D.new()
+    var cyl := CylinderShape3D.new()
+    cyl.radius = top_r * 0.98
+    cyl.height = 3.0
+    cs.shape = cyl
+    cs.position.y = -1.5
+    body.add_child(cs)
+    root.add_child(body)
+    var ntrees := rng.randi_range(1, 3)
+    for i in ntrees:
+        var ta := rng.randf_range(0.0, TAU)
+        var tr := rng.randf_range(0.0, top_r * 0.62)
+        var tp := Vector3(cos(ta) * tr, 0.0, sin(ta) * tr)
+        var sc: float = rng.randf_range(0.9, 1.4)
+        var trunk := MeshInstance3D.new()
+        trunk.mesh = _trunk_mesh
+        trunk.scale = Vector3(sc, sc, sc)
+        trunk.position = tp + Vector3(0.0, 1.15 * sc, 0.0)
+        trunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        root.add_child(trunk)
+        var canopy := MeshInstance3D.new()
+        canopy.mesh = _canopy_mesh
+        canopy.scale = Vector3(sc, sc, sc)
+        canopy.position = tp + Vector3(0.0, 3.55 * sc, 0.0)
+        canopy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        root.add_child(canopy)
+    if rng.randf() < 0.35 and not _house_scenes.is_empty():
+        var hut_dir := Vector2(cos(rng.randf_range(0.0, TAU)), sin(rng.randf_range(0.0, TAU)))
+        _place_house(rng.randi_range(0, _house_scenes.size() - 1), root.position + Vector3(rng.randf_range(-4.0, 4.0), 0.0, rng.randf_range(-4.0, 4.0)), hut_dir, 0.8, rng)
+
+
+func _build_ruins(noise: SeaNoise, origin: Vector2, rng: RandomNumberGenerator) -> void:
+    # Sunken ruins on the seabed: broken columns, fallen slabs and
+    # glowing crystals to discover while diving.
+    var root := Node3D.new()
+    root.name = "UnderwaterRuin"
+    var cx := rng.randf_range(34.0, SIZE - 34.0)
+    var cz := rng.randf_range(34.0, SIZE - 34.0)
+    var wp := origin + Vector2(cx, cz)
+    var base_y: float = noise.height_at(wp.x, wp.y)
+    root.position = Vector3(cx, base_y, cz)
+    add_child(root)
+    var body := StaticBody3D.new()
+    root.add_child(body)
+    var ncols := rng.randi_range(4, 6)
+    for i in ncols:
+        var a := TAU * float(i) / float(ncols) + rng.randf_range(-0.2, 0.2)
+        var rr := rng.randf_range(4.0, 11.0)
+        var px := cos(a) * rr
+        var pz := sin(a) * rr
+        var ch: float = rng.randf_range(2.5, 8.0)
+        var cr := rng.randf_range(0.7, 1.1)
+        var col := MeshInstance3D.new()
+        var cm3 := CylinderMesh.new()
+        cm3.top_radius = cr
+        cm3.bottom_radius = cr * 1.12
+        cm3.height = ch
+        cm3.radial_segments = 10
+        cm3.material = _stone_mat
+        col.mesh = cm3
+        var fallen := rng.randf() < 0.3
+        if fallen:
+            col.rotation = Vector3(PI * 0.5, rng.randf_range(0.0, TAU), 0.0)
+            col.position = Vector3(px, cr * 0.9, pz)
+        else:
+            col.rotation = Vector3(rng.randf_range(-0.05, 0.05), 0.0, rng.randf_range(-0.05, 0.05))
+            col.position = Vector3(px, ch * 0.5 - 0.3, pz)
+            var cs2 := CollisionShape3D.new()
+            var cyl2 := CylinderShape3D.new()
+            cyl2.radius = cr
+            cyl2.height = ch
+            cs2.shape = cyl2
+            cs2.position = col.position
+            body.add_child(cs2)
+        col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        root.add_child(col)
+    for i in 3:
+        var slab := MeshInstance3D.new()
+        var sm := BoxMesh.new()
+        sm.size = Vector3(rng.randf_range(2.5, 4.5), 0.7, rng.randf_range(1.2, 1.8))
+        sm.material = _stone_mat
+        slab.mesh = sm
+        slab.rotation.y = rng.randf_range(0.0, TAU)
+        slab.position = Vector3(rng.randf_range(-8.0, 8.0), 0.35, rng.randf_range(-8.0, 8.0))
+        slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        root.add_child(slab)
+    for i in rng.randi_range(2, 4):
+        var cry := MeshInstance3D.new()
+        var sm2 := SphereMesh.new()
+        var crad: float = rng.randf_range(0.25, 0.5)
+        sm2.radius = crad
+        sm2.height = crad * 2.0
+        sm2.radial_segments = 8
+        sm2.rings = 6
+        sm2.material = _crystal_mat
+        cry.mesh = sm2
+        cry.position = Vector3(rng.randf_range(-9.0, 9.0), crad * 0.7, rng.randf_range(-9.0, 9.0))
+        cry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        root.add_child(cry)
 
 
 func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool) -> void:
@@ -556,6 +742,13 @@ func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool) -> void:
                 var hs: float = rng.randf_range(0.85, 1.15)
                 var to_centre := (center_p - p).normalized().rotated(rng.randf_range(-0.35, 0.35))
                 _place_house(rng.randi_range(0, _house_scenes.size() - 1), Vector3(p.x, h - 0.3, p.y), to_centre, hs, rng)
+            for vi in 3:
+                var va: float = rng.randf_range(0.0, TAU)
+                var vr: float = rng.randf_range(3.0, 12.0)
+                var vp := center_p + Vector2(cos(va), sin(va)) * vr
+                var villager := Villager.new()
+                villager.setup(self, Vector3(vp.x, 0.0, vp.y), 10.0, rng.randi_range(0, 1000000000))
+                add_child(villager)
 
     # Trees as two MultiMeshes (trunks + canopies) for one draw call each.
     var tree_xforms: Array[Transform3D] = []
@@ -575,6 +768,15 @@ func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool) -> void:
     if not tree_xforms.is_empty():
         _add_multimesh(_trunk_mesh, tree_xforms, Vector3(0.0, 1.15, 0.0))
         _add_multimesh(_canopy_mesh, tree_xforms, Vector3(0.0, 3.55, 0.0))
+
+    # Floating sky island (~1 per 9 tiles, hash-distributed).
+    if _hash2(chunk_coord.x * 17 + 3, chunk_coord.y * 23 + 9) % 9 == 0:
+        _build_sky_island(rng)
+
+    # Sunken ruins in deep ocean tiles (hash-distributed).
+    var centre_h: float = noise.height_at(origin.x + SIZE * 0.5, origin.y + SIZE * 0.5)
+    if _civ < 0 and centre_h < -4.0 and _hash2(chunk_coord.x * 41 + 8, chunk_coord.y * 53 + 2) % 5 == 0:
+        _build_ruins(noise, origin, rng)
 
     # Capital city (landmark + plaza always, house ring near player).
     if _civ >= 0:
