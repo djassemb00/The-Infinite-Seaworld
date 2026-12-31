@@ -454,6 +454,25 @@ func _ready() -> void:
             break
         if not ocean_checked:
             failures.append("ocean plane not found")
+        var omat_live := world.get("_ocean_mat") as ShaderMaterial
+        if omat_live == null:
+            failures.append("ocean material missing on world")
+        else:
+            world.call("_refresh_depth_texture")
+            var dtex = omat_live.get_shader_parameter("terrain_height")
+            var denabled: float = float(omat_live.get_shader_parameter("depth_enabled"))
+            var dcenter: Vector2 = omat_live.get_shader_parameter("depth_center")
+            var opl := (world.get("_ocean") as MeshInstance3D).mesh as PlaneMesh
+            print("ocean depth tex: ", dtex != null, " enabled: ", denabled, " center: ", dcenter, " subdiv: ", opl.subdivide_width if opl != null else -1)
+            if dtex == null:
+                failures.append("ocean terrain_height texture missing")
+            if denabled < 0.5:
+                failures.append("ocean depth disabled at sea level")
+            if dcenter.distance_to(Vector2(pl.global_position.x, pl.global_position.z)) > 2.0:
+                failures.append("ocean depth center mismatch: %s" % str(dcenter))
+            if opl == null or opl.subdivide_width < 64:
+                failures.append("ocean plane subdivision too coarse")
+
         world.call("_save_game")
         var cfg := ConfigFile.new()
         var cfg_err := cfg.load("user://seaworld_save.cfg")
@@ -487,6 +506,29 @@ func _ready() -> void:
             await get_tree().process_frame
             if wmap.visible:
                 failures.append("world map did not close")
+
+        # Underwater sea state: fog must thicken/blue and the ocean
+        # shader must switch to its from-below transparent mode.
+        if omat_live != null:
+            var saved_pos := pl.global_position
+            pl.set_physics_process(false)
+            pl.global_position = Vector3(saved_pos.x, -6.0, saved_pos.z)
+            world.set("_underwater_amt", 1.0)
+            world.call("_update_sun")
+            world.call("_sync_ocean_uniforms")
+            var uw_amt: float = float(omat_live.get_shader_parameter("underwater_amt"))
+            var env2 := world.get("_env") as Environment
+            print("underwater amt uniform: ", uw_amt, " fog density: ", env2.fog_density, " sky affect: ", env2.fog_sky_affect)
+            if uw_amt < 0.99:
+                failures.append("underwater_amt uniform did not rise: %f" % uw_amt)
+            if env2.fog_density < 0.02:
+                failures.append("underwater fog too thin: %f" % env2.fog_density)
+            if env2.fog_sky_affect > 0.05:
+                failures.append("underwater fog sky affect not zero: %f" % env2.fog_sky_affect)
+            pl.global_position = saved_pos
+            pl.set_physics_process(true)
+            world.set("_underwater_amt", 0.0)
+            world.call("_update_sun")
 
         world.queue_free()
 

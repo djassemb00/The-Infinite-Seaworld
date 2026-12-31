@@ -11,6 +11,9 @@ const RENDER_RADIUS := 4
 const DAY_LENGTH := 1800.0
 const WATER_Y := 0.0
 const SAVE_PATH := "user://seaworld_save.cfg"
+const DEPTH_SIZE := 128
+const DEPTH_RANGE := 768.0
+const DEPTH_UPDATE_DIST := 40.0
 
 var noise: SeaNoise
 var player: CharacterBody3D
@@ -32,6 +35,15 @@ var treasures_collected := 0
 var _moon: MeshInstance3D
 var _moon_mat: StandardMaterial3D
 var _world_map: WorldMap
+var _ocean_mat: ShaderMaterial
+var _depth_image: Image
+var _depth_texture: ImageTexture
+var _depth_center := Vector2(1.0e18, 1.0e18)
+var _depth_enabled_cached := false
+var _underwater_amt := 0.0
+var _sun_dir := Vector3(0.45, 0.78, 0.35).normalized()
+var _sun_color := Color(1.0, 0.88, 0.64)
+var _day_factor := 1.0
 
 
 func _ready() -> void:
@@ -80,11 +92,16 @@ func _setup_ocean() -> void:
     _ocean = MeshInstance3D.new()
     var plane := PlaneMesh.new()
     plane.size = Vector2(3000.0, 3000.0)
-    plane.subdivide_width = 24
-    plane.subdivide_depth = 24
+    plane.subdivide_width = 128
+    plane.subdivide_depth = 128
     var mat := ShaderMaterial.new()
     mat.shader = OceanShader
     plane.material = mat
+    _ocean_mat = mat
+    _depth_image = Image.create(DEPTH_SIZE, DEPTH_SIZE, false, Image.FORMAT_RGBA8)
+    _depth_texture = ImageTexture.create_from_image(_depth_image)
+    _ocean_mat.set_shader_parameter("terrain_height", _depth_texture)
+    _ocean_mat.set_shader_parameter("depth_enabled", 0.0)
     _ocean.mesh = plane
     _ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(_ocean)
@@ -143,7 +160,7 @@ func _process(delta: float) -> void:
     _total_days += delta / DAY_LENGTH
     _update_sun()
     _storm_t += delta
-    _env.fog_density = 0.0016 * (1.0 + 0.18 * sin(_storm_t * 0.11) + 0.12 * sin(_storm_t * 0.043 + 1.7))
+    # (fog density computed in _update_sun, incl. underwater blend)
     _save_timer -= delta
     if _save_timer <= 0.0:
         _save_timer = 10.0
@@ -160,6 +177,16 @@ func _process(delta: float) -> void:
     if player != null:
         var p := player.global_position
         _ocean.global_position = Vector3(snappedf(p.x, 8.0), WATER_Y, snappedf(p.z, 8.0))
+        var uw_target := 1.0 if p.y + 1.2 < WATER_Y else 0.0
+        _underwater_amt = move_toward(_underwater_amt, uw_target, delta * 2.5)
+        if absf(p.y) <= 100.0:
+            if not _depth_enabled_cached or Vector2(p.x, p.z).distance_to(_depth_center) > DEPTH_UPDATE_DIST:
+                _refresh_depth_texture()
+        elif _depth_enabled_cached:
+            _depth_enabled_cached = false
+            if _ocean_mat != null:
+                _ocean_mat.set_shader_parameter("depth_enabled", 0.0)
+        _sync_ocean_uniforms()
     _hud_timer -= delta
     if _hud_timer <= 0.0:
         _hud_timer = 0.2
@@ -174,6 +201,16 @@ func _update_sun() -> void:
     var warm: float = clampf(1.0 - absf(elev) * 2.2, 0.0, 0.85)
     _sun.light_color = Color(1.0, 0.95, 0.88).lerp(Color(1.0, 0.55, 0.30), warm)
     _env.fog_light_color = Color(0.05, 0.08, 0.14).lerp(Color(0.65, 0.80, 0.95), day)
+    var surf_density: float = 0.0016 * (1.0 + 0.18 * sin(_storm_t * 0.11) + 0.12 * sin(_storm_t * 0.043 + 1.7))
+    _env.fog_density = lerpf(surf_density, 0.05, _underwater_amt)
+    _env.fog_sky_affect = lerpf(0.6, 0.0, _underwater_amt)
+    if _underwater_amt > 0.001:
+        _env.fog_light_color = _env.fog_light_color.lerp(Color(0.015, 0.10, 0.19), _underwater_amt)
+    _day_factor = day
+    var saz := deg_to_rad(35.0)
+    var selev: float = asin(clampf(elev, -1.0, 1.0))
+    _sun_dir = Vector3(sin(saz) * cos(selev), sin(selev), cos(saz) * cos(selev))
+    _sun_color = Color(0.08, 0.11, 0.18) + _sun.light_color * day
     if _moon != null:
         var base_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
         var m_elev: float = asin(clampf(-sin(_day_t * TAU), -1.0, 1.0)) * 0.75
@@ -257,6 +294,45 @@ func _check_treasures() -> void:
 func _notification(what: int) -> void:
     if what == NOTIFICATION_APPLICATION_PAUSED:
         _save_game()
+
+
+func _refresh_depth_texture() -> void:
+    if player == null or noise == null or _depth_image == null:
+        return
+    var pp := player.global_position
+    _depth_center = Vector2(pp.x, pp.z)
+    var half := DEPTH_RANGE * 0.5
+    var data := PackedByteArray()
+    data.resize(DEPTH_SIZE * DEPTH_SIZE * 4)
+    var idx := 0
+    var last := float(DEPTH_SIZE - 1)
+    for j in DEPTH_SIZE:
+        var wz: float = pp.z - half + (float(j) / last) * DEPTH_RANGE
+        for i in DEPTH_SIZE:
+            var wx: float = pp.x - half + (float(i) / last) * DEPTH_RANGE
+            var h: float = noise.height_at(wx, wz)
+            var enc := clampi(int(round((clampf(h, -50.0, 50.0) + 50.0) / 100.0 * 255.0)), 0, 255)
+            data[idx] = enc
+            data[idx + 3] = 255
+            idx += 4
+    _depth_image.set_data(DEPTH_SIZE, DEPTH_SIZE, false, Image.FORMAT_RGBA8, data)
+    _depth_texture.update(_depth_image)
+    _depth_enabled_cached = true
+    if _ocean_mat != null:
+        _ocean_mat.set_shader_parameter("depth_center", _depth_center)
+        _ocean_mat.set_shader_parameter("depth_enabled", 1.0)
+
+
+func _sync_ocean_uniforms() -> void:
+    if _ocean_mat == null:
+        return
+    _ocean_mat.set_shader_parameter("sun_dir", _sun_dir)
+    _ocean_mat.set_shader_parameter("sun_color", _sun_color)
+    _ocean_mat.set_shader_parameter("sky_color", _env.fog_light_color)
+    _ocean_mat.set_shader_parameter("day_factor", _day_factor)
+    _ocean_mat.set_shader_parameter("underwater_amt", _underwater_amt)
+    var amp: float = clampf(1.0 + 0.25 * sin(_storm_t * 0.11) + 0.15 * sin(_storm_t * 0.043 + 1.7), 0.6, 1.5)
+    _ocean_mat.set_shader_parameter("wave_amp", amp)
 
 
 func _stream(force: bool) -> void:
