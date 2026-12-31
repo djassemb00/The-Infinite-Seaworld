@@ -202,6 +202,69 @@ func _ready() -> void:
             if ddist < 4.2:
                 failures.append("house front door blocked at %.2f m (gap misaligned?)" % ddist)
 
+    # Multi-floor interiors: stair ramps + upper slab, capital
+    # roads, and the plaza treasure chest.
+    var house2: Node3D = null
+    for n2 in cap_chunk.find_children("*", "Node3D", true, false):
+        if n2.is_in_group("houses"):
+            house2 = n2
+            break
+    if house2 == null:
+        failures.append("no capital house for interior test")
+    else:
+        var shapes2 := house2.find_children("*", "CollisionShape3D", true, false)
+        var has_ramp := false
+        for sh in shapes2:
+            if absf((sh as CollisionShape3D).rotation.x) > 0.05:
+                has_ramp = true
+                break
+        print("house stair ramp present: ", has_ramp)
+        if not has_ramp:
+            failures.append("house missing stair ramp collision")
+        var lmin2 := Vector3(1.0e9, 1.0e9, 1.0e9)
+        var lmax2 := Vector3(-1.0e9, -1.0e9, -1.0e9)
+        var stk: Array = []
+        for c9 in house2.get_children():
+            stk.append([c9, Transform3D.IDENTITY])
+        while not stk.is_empty():
+            var it9: Array = stk.pop_back()
+            var nd9 := it9[0] as Node
+            var px9: Transform3D = it9[1]
+            var xf9: Transform3D = px9 * ((nd9 as Node3D).transform if nd9 is Node3D else Transform3D.IDENTITY)
+            if nd9 is MeshInstance3D:
+                var m9 := nd9 as MeshInstance3D
+                if m9.mesh != null:
+                    var la9: AABB = xf9 * m9.get_aabb()
+                    lmin2 = lmin2.min(la9.position)
+                    lmax2 = lmax2.max(la9.position + la9.size)
+            for cc9 in nd9.get_children():
+                stk.append([cc9, xf9])
+        var hxf2 := house2.global_transform
+        var slab_good := 0
+        var slab_y_local: float = lmin2.y + 3.0
+        for probe_frac in [0.3, 0.5, 0.7]:
+            var lp := Vector3(lerpf(lmin2.x + 2.3, lmax2.x - 0.8, probe_frac), slab_y_local, (lmin2.z + lmax2.z) * 0.5)
+            var wp2: Vector3 = hxf2 * lp
+            var sq := PhysicsRayQueryParameters3D.create(wp2 + Vector3(0.0, 4.0, 0.0), wp2 - Vector3(0.0, 4.0, 0.0), 0xFFFFFFFF)
+            sq.collide_with_bodies = true
+            var shit := space.intersect_ray(sq)
+            if not shit.is_empty():
+                var shy: float = (shit["position"] as Vector3).y
+                if absf(shy - wp2.y) < 1.0:
+                    slab_good += 1
+        print("upper floor slab probes good: ", slab_good, "/3")
+        if slab_good < 1:
+            failures.append("house upper floor slab not hit")
+    var road_count := 0
+    for rd in get_tree().get_nodes_in_group("capital_roads"):
+        if cap_chunk.is_ancestor_of(rd):
+            road_count += 1
+    print("capital roads: ", road_count)
+    if road_count < 4:
+        failures.append("capital roads missing: %d" % road_count)
+    if cap_chunk.find_child("Treasure", true, false) == null:
+        failures.append("capital treasure chest missing")
+
     var cap_villagers := 0
     for nv in get_tree().get_nodes_in_group("villagers"):
         if cap_chunk.is_ancestor_of(nv):
@@ -215,6 +278,7 @@ func _ready() -> void:
     # Sky islands + underwater ruins exist in the endless world.
     var found_sky := false
     var found_ruin := false
+    var found_treasure := false
     for scx in range(-5, 6):
         for scz in range(-5, 6):
             var probe_h: float = noise.height_at(scx * 128.0 + 64.0, scz * 128.0 + 64.0)
@@ -227,6 +291,8 @@ func _ready() -> void:
                 found_sky = true
             if want_ruin and probe_chunk.find_child("UnderwaterRuin", true, false) != null:
                 found_ruin = true
+                if probe_chunk.find_child("Treasure", true, false) != null:
+                    found_treasure = true
             probe_chunk.free()
             if found_sky and found_ruin:
                 break
@@ -237,6 +303,8 @@ func _ready() -> void:
         failures.append("no sky island in scanned chunks")
     if not found_ruin:
         failures.append("no underwater ruin in scanned chunks")
+    if not found_treasure:
+        failures.append("no treasure chest in ruin chunks")
 
     # Integration: the real world scene boots, streams chunks, and the
     # player settles on the terrain instead of falling through it.
@@ -319,6 +387,43 @@ func _ready() -> void:
                     failures.append("FLY button did not toggle fly mode (mode=%d)" % pmode)
             else:
                 failures.append("FLY/WALK mode button not found")
+
+        # Moon, save roundtrip, and world-map toggle.
+        if world.find_child("Moon", true, false) == null:
+            failures.append("moon missing from world scene")
+        world.call("_save_game")
+        var cfg := ConfigFile.new()
+        var cfg_err := cfg.load("user://seaworld_save.cfg")
+        if cfg_err != OK:
+            failures.append("save file load failed: %d" % cfg_err)
+        elif not cfg.has_section_key("player", "pos"):
+            failures.append("save missing player pos")
+        else:
+            var saved_pos: Vector3 = cfg.get_value("player", "pos")
+            var cur_pos: Vector3 = pl.global_position
+            print("saved pos: ", saved_pos, " current: ", cur_pos)
+            if saved_pos.distance_to(cur_pos) > 3.0:
+                failures.append("saved pos mismatch: %s vs %s" % [str(saved_pos), str(cur_pos)])
+        var wmap := get_tree().get_first_node_in_group("world_map") as WorldMap
+        if wmap == null:
+            failures.append("world map missing")
+        else:
+            wmap.refresh()
+            var cell_count: int = (wmap.get("_cells") as Array).size()
+            print("world map cells: ", cell_count)
+            if cell_count != 5184:
+                failures.append("world map grid wrong size: %d" % cell_count)
+            tc.call("_on_map_down")
+            await get_tree().process_frame
+            await get_tree().process_frame
+            print("world map visible after toggle: ", wmap.visible)
+            if not wmap.visible:
+                failures.append("world map did not open")
+            tc.call("_on_map_down")
+            await get_tree().process_frame
+            await get_tree().process_frame
+            if wmap.visible:
+                failures.append("world map did not close")
 
         world.queue_free()
 

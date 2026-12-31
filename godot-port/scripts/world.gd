@@ -10,6 +10,7 @@ const OceanShader := preload("res://assets/ocean.gdshader")
 const RENDER_RADIUS := 4
 const DAY_LENGTH := 1800.0
 const WATER_Y := 0.0
+const SAVE_PATH := "user://seaworld_save.cfg"
 
 var noise: SeaNoise
 var player: CharacterBody3D
@@ -23,15 +24,25 @@ var _underwater: ColorRect
 var _tc: TouchControls
 var _hud_timer := 0.0
 var _day_t := 0.22
+var _total_days := 2.0
+var _storm_t := 0.0
+var _save_timer := 10.0
+var _treasure_timer := 0.0
+var treasures_collected := 0
+var _moon: MeshInstance3D
+var _moon_mat: StandardMaterial3D
+var _world_map: WorldMap
 
 
 func _ready() -> void:
     noise = SeaNoise.new()
     TerrainChunk.preload_assets()
     _setup_environment()
+    _setup_moon()
     _setup_ocean()
     _setup_player()
     _setup_hud()
+    _load_game()
     _stream(true)
 
 
@@ -112,6 +123,10 @@ func _setup_hud() -> void:
 
     _tc = TouchControls.new()
     layer.add_child(_tc)
+    _world_map = WorldMap.new()
+    _world_map.noise = noise
+    _world_map.player = player
+    layer.add_child(_world_map)
 
     _hud_label = Label.new()
     _hud_label.position = Vector2(16, 12)
@@ -125,7 +140,22 @@ func _setup_hud() -> void:
 
 func _process(delta: float) -> void:
     _day_t = fmod(_day_t + delta / DAY_LENGTH, 1.0)
+    _total_days += delta / DAY_LENGTH
     _update_sun()
+    _storm_t += delta
+    _env.fog_density = 0.0030 * (1.0 + 0.18 * sin(_storm_t * 0.11) + 0.12 * sin(_storm_t * 0.043 + 1.7))
+    _save_timer -= delta
+    if _save_timer <= 0.0:
+        _save_timer = 10.0
+        _save_game()
+    _treasure_timer -= delta
+    if _treasure_timer <= 0.0:
+        _treasure_timer = 0.4
+        _check_treasures()
+    if _tc != null and _tc.consume_map_toggle():
+        _world_map.visible = not _world_map.visible
+        if _world_map.visible:
+            _world_map.refresh()
     _stream(false)
     if player != null:
         var p := player.global_position
@@ -137,13 +167,96 @@ func _process(delta: float) -> void:
 
 
 func _update_sun() -> void:
-    var elev: float = sin(_day_t * TAU)
+    var elev: float = sin(_day_t * TAU) * (1.0 + 0.3 * sin(fmod(_total_days / 16.0, 1.0) * TAU))
     _sun.rotation_degrees = Vector3(clampf(-elev * 78.0, -85.0, 10.0), 35.0, 0.0)
     var day: float = clampf(elev * 3.0 + 0.25, 0.06, 1.0)
     _sun.light_energy = 1.15 * day
     var warm: float = clampf(1.0 - absf(elev) * 2.2, 0.0, 0.85)
     _sun.light_color = Color(1.0, 0.95, 0.88).lerp(Color(1.0, 0.55, 0.30), warm)
     _env.fog_light_color = Color(0.05, 0.08, 0.14).lerp(Color(0.65, 0.80, 0.95), day)
+    if _moon != null:
+        var base_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
+        var m_elev: float = asin(clampf(-sin(_day_t * TAU), -1.0, 1.0)) * 0.75
+        var maz := deg_to_rad(215.0)
+        var mdir := Vector3(sin(maz) * cos(m_elev), sin(m_elev), cos(maz) * cos(m_elev))
+        _moon.global_position = base_pos + mdir * 2800.0
+        _moon.visible = mdir.y > -0.04
+        var phase: float = fmod(_total_days, 29.53) / 29.53
+        var bright: float = 0.35 + 0.65 * (0.5 - 0.5 * cos(phase * TAU))
+        _moon_mat.albedo_color = Color(0.85 * bright, 0.88 * bright, 0.96 * bright)
+
+
+func _setup_moon() -> void:
+    _moon_mat = StandardMaterial3D.new()
+    _moon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    _moon_mat.albedo_color = Color(0.85, 0.88, 0.95)
+    _moon_mat.disable_fog = true
+    var sm := SphereMesh.new()
+    sm.radius = 130.0
+    sm.height = 260.0
+    sm.radial_segments = 24
+    sm.rings = 16
+    sm.material = _moon_mat
+    _moon = MeshInstance3D.new()
+    _moon.name = "Moon"
+    _moon.mesh = sm
+    _moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(_moon)
+
+
+func _season_name() -> String:
+    var names := ["ربيع", "صيف", "خريف", "شتاء"]
+    var s01 := fmod(_total_days / 16.0, 1.0)
+    return names[int(s01 * 4.0) % 4]
+
+
+func _save_game() -> void:
+    if player == null:
+        return
+    var cfg := ConfigFile.new()
+    cfg.set_value("player", "pos", player.global_position)
+    cfg.set_value("player", "yaw", player.get("_yaw"))
+    cfg.set_value("player", "pitch", player.get("_pitch"))
+    cfg.set_value("player", "mode", int(player.get("mode")))
+    cfg.set_value("world", "day_t", _day_t)
+    cfg.set_value("world", "total_days", _total_days)
+    cfg.set_value("world", "treasures", treasures_collected)
+    cfg.save(SAVE_PATH)
+
+
+func _load_game() -> void:
+    var cfg := ConfigFile.new()
+    if cfg.load(SAVE_PATH) != OK:
+        return
+    if not cfg.has_section_key("player", "pos"):
+        return
+    var pos: Vector3 = cfg.get_value("player", "pos")
+    var gh: float = noise.height_at(pos.x, pos.z)
+    if pos.y < gh + 0.5:
+        pos.y = gh + 1.0
+    player.global_position = pos
+    player.set("_yaw", float(cfg.get_value("player", "yaw", 0.0)))
+    player.set("_pitch", float(cfg.get_value("player", "pitch", -0.3)))
+    player.set("mode", int(cfg.get_value("player", "mode", 0)))
+    _day_t = float(cfg.get_value("world", "day_t", _day_t))
+    _total_days = float(cfg.get_value("world", "total_days", _total_days))
+    treasures_collected = int(cfg.get_value("world", "treasures", 0))
+
+
+func _check_treasures() -> void:
+    if player == null:
+        return
+    var pp := player.global_position
+    for t in get_tree().get_nodes_in_group("treasures"):
+        var tn := t as Node3D
+        if tn.global_position.distance_to(pp) < 2.3:
+            treasures_collected += 1
+            tn.queue_free()
+
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_PAUSED:
+        _save_game()
 
 
 func _stream(force: bool) -> void:
@@ -198,5 +311,8 @@ func _update_hud() -> void:
         p.x, p.z, h, mode_name, Engine.get_frames_per_second()]
     if bool(player.get("sprinting")):
         mode_name += " run"
+    mode_name += " " + _season_name()
+    if treasures_collected > 0:
+        mode_name += " treasures:%d" % treasures_collected
     _tc.set_mode_label(m == 2)
     _underwater.visible = p.y + 1.2 < WATER_Y

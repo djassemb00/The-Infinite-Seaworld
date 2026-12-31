@@ -37,6 +37,7 @@ const PLAZA_HEIGHT := 3.0
 const PLAZA_FLAT_R := 42.0
 const PLAZA_BLEND_R := 60.0
 const LANDMARK_HEIGHT := 2400.0
+const FLOOR_H := 3.0
 # Door faces per HOUSE_PATHS entry, measured by raycasting the
 # GLBs at door height: bit 1 = door on local +Z (front), bit 2 =
 # door on local -Z (back). All doors are centred on their wall.
@@ -56,6 +57,7 @@ static var _grass_mat: StandardMaterial3D = null
 static var _rock_mat: StandardMaterial3D = null
 static var _stone_mat: StandardMaterial3D = null
 static var _crystal_mat: StandardMaterial3D = null
+static var _treasure_mat: StandardMaterial3D = null
 static var _assets_ready := false
 
 var chunk_coord: Vector2i
@@ -133,6 +135,13 @@ static func preload_assets() -> void:
     _crystal_mat.emission_enabled = true
     _crystal_mat.emission = Color(0.25, 0.85, 0.9)
     _crystal_mat.emission_energy_multiplier = 2.0
+    _treasure_mat = StandardMaterial3D.new()
+    _treasure_mat.albedo_color = Color(0.55, 0.38, 0.12)
+    _treasure_mat.metallic = 0.45
+    _treasure_mat.roughness = 0.45
+    _treasure_mat.emission_enabled = true
+    _treasure_mat.emission = Color(0.30, 0.20, 0.05)
+    _treasure_mat.emission_energy_multiplier = 0.7
 
     _trunk_mesh = CylinderMesh.new()
     _trunk_mesh.top_radius = 0.16
@@ -379,21 +388,76 @@ func _build_house_collision(body: StaticBody3D, a: AABB, door_mask: int) -> void
         _add_box(body, Vector3(x1 - x0, hh, th), Vector3(cx, midy, z0 + th * 0.5))
 
 
+func _add_floor_slab(inst: Node3D, body: StaticBody3D, centre: Vector3, size: Vector3) -> void:
+    var mi := MeshInstance3D.new()
+    var bm := BoxMesh.new()
+    bm.size = size
+    bm.material = _wood_mat
+    mi.mesh = bm
+    mi.position = centre
+    mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    inst.add_child(mi)
+    _add_box(body, size, centre)
+
+
+func _place_treasure(parent: Node3D, pos: Vector3, yaw: float) -> void:
+    var root := Node3D.new()
+    root.name = "Treasure"
+    root.position = pos
+    root.rotation.y = yaw
+    root.add_to_group("treasures")
+    parent.add_child(root)
+    var base := MeshInstance3D.new()
+    var bm := BoxMesh.new()
+    bm.size = Vector3(1.15, 0.55, 0.7)
+    bm.material = _treasure_mat
+    base.mesh = bm
+    base.position.y = 0.28
+    base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    root.add_child(base)
+    var lid := MeshInstance3D.new()
+    var lm3 := BoxMesh.new()
+    lm3.size = Vector3(1.2, 0.22, 0.74)
+    lm3.material = _treasure_mat
+    lid.mesh = lm3
+    lid.position.y = 0.66
+    lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    root.add_child(lid)
+    var body := StaticBody3D.new()
+    var cs := CollisionShape3D.new()
+    var bs := BoxShape3D.new()
+    bs.size = Vector3(1.15, 0.75, 0.7)
+    cs.shape = bs
+    cs.position.y = 0.38
+    body.add_child(cs)
+    root.add_child(body)
+
+
 func _build_house_interior(inst: Node3D, body: StaticBody3D, a: AABB, rng: RandomNumberGenerator) -> void:
-    var x0 := a.position.x + 0.3
-    var x1 := a.position.x + a.size.x - 0.3
-    var z0 := a.position.z + 0.3
-    var z1 := a.position.z + a.size.z - 0.3
+    var x0 := a.position.x + 0.12
+    var x1 := a.position.x + a.size.x - 0.12
+    var z0 := a.position.z + 0.12
+    var z1 := a.position.z + a.size.z - 0.12
+    var y0 := a.position.y
     var cx := a.position.x + a.size.x * 0.5
-    var cz := a.position.z + a.size.z * 0.5
+    var cz := (z0 + z1) * 0.5
+    # Stair strip along the left wall; switchback flights between
+    # floors (web interiors go up to 12 stories; phone houses get
+    # up to 4 floors with real walkable ramps).
+    var stair_x1 := x0 + 2.0
+    var floors_total := clampi(int(round(a.size.y / FLOOR_H)), 1, 4)
+    if a.size.x < 5.5:
+        floors_total = 1
+    # Ground floor slab (visual; terrain collision is the floor).
     var floor_mi := MeshInstance3D.new()
     var fm := BoxMesh.new()
     fm.size = Vector3(a.size.x * 0.92, 0.12, a.size.z * 0.92)
     fm.material = _wood_mat
     floor_mi.mesh = fm
-    floor_mi.position = Vector3(cx, a.position.y + 0.32, cz)
+    floor_mi.position = Vector3(cx, y0 + 0.32, cz)
     floor_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     inst.add_child(floor_mi)
+    # Ground-floor furniture, clear of door paths and the stair strip.
     var placed: Array[Vector3] = []
     var tries := 0
     while placed.size() < 4 and tries < 24:
@@ -402,6 +466,8 @@ func _build_house_interior(inst: Node3D, body: StaticBody3D, a: AABB, rng: Rando
         var fs: Vector3 = _furniture_sizes[fi]
         var px := rng.randf_range(x0 + fs.x * 0.5, x1 - fs.x * 0.5)
         var pz := rng.randf_range(z0 + fs.z * 0.5, z1 - fs.z * 0.5)
+        if px < stair_x1 + fs.x * 0.5 + 0.15:
+            continue
         if absf(px - cx) < 1.5 and (pz > z1 - 3.2 or pz < z0 + 3.2):
             continue
         var ok := true
@@ -413,7 +479,7 @@ func _build_house_interior(inst: Node3D, body: StaticBody3D, a: AABB, rng: Rando
             continue
         placed.append(Vector3(px, 0.0, pz))
         var yaw := rng.randf_range(0.0, TAU)
-        var py := a.position.y + 0.38 + fs.y * 0.5
+        var py := y0 + 0.38 + fs.y * 0.5
         var mi := MeshInstance3D.new()
         mi.mesh = _furniture_meshes[fi]
         mi.rotation.y = yaw
@@ -427,6 +493,67 @@ func _build_house_interior(inst: Node3D, body: StaticBody3D, a: AABB, rng: Rando
         cs.rotation.y = yaw
         cs.position = Vector3(px, py, pz)
         body.add_child(cs)
+    # Upper floors: slab + landing + switchback stair flight.
+    for level in range(1, floors_total):
+        var fy: float = y0 + float(level) * FLOOR_H
+        var arrive_back := (level % 2 == 1)
+        _add_floor_slab(inst, body, Vector3((stair_x1 + x1) * 0.5, fy - 0.125, cz), Vector3(x1 - stair_x1, 0.25, z1 - z0))
+        var roll := 1.8
+        var land_cz := (z0 + roll * 0.5) if arrive_back else (z1 - roll * 0.5)
+        _add_floor_slab(inst, body, Vector3((x0 + stair_x1) * 0.5, fy - 0.125, land_cz), Vector3(stair_x1 - x0, 0.25, roll))
+        var run: float = (z1 - 0.5) - (z0 + 0.5)
+        var ramp_len := sqrt(run * run + FLOOR_H * FLOOR_H)
+        var ramp_rot := atan2(FLOOR_H, run) if arrive_back else -atan2(FLOOR_H, run)
+        var ramp_c := Vector3((x0 + stair_x1) * 0.5, fy - FLOOR_H * 0.5 - 0.1, cz)
+        var ramp_mi := MeshInstance3D.new()
+        var rbm := BoxMesh.new()
+        rbm.size = Vector3(stair_x1 - x0 - 0.1, 0.25, ramp_len)
+        rbm.material = _wood_mat
+        ramp_mi.mesh = rbm
+        ramp_mi.rotation.x = ramp_rot
+        ramp_mi.position = ramp_c
+        ramp_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        inst.add_child(ramp_mi)
+        var rcs := CollisionShape3D.new()
+        var rbs := BoxShape3D.new()
+        rbs.size = Vector3(stair_x1 - x0 - 0.1, 0.25, ramp_len)
+        rcs.shape = rbs
+        rcs.rotation.x = ramp_rot
+        rcs.position = ramp_c
+        body.add_child(rcs)
+        var placed_up: Array[Vector3] = []
+        var tries_up := 0
+        while placed_up.size() < 2 and tries_up < 16:
+            tries_up += 1
+            var fi2 := rng.randi_range(0, _furniture_meshes.size() - 1)
+            var fs2: Vector3 = _furniture_sizes[fi2]
+            if stair_x1 + 0.4 + fs2.x > x1 - 0.2:
+                continue
+            var px2 := rng.randf_range(stair_x1 + 0.4 + fs2.x * 0.5, x1 - fs2.x * 0.5 - 0.2)
+            var pz2 := rng.randf_range(z0 + 0.4 + fs2.z * 0.5, z1 - fs2.z * 0.5 - 0.2)
+            var ok2 := true
+            for q2 in placed_up:
+                if Vector2(q2.x - px2, q2.z - pz2).length() < 1.7:
+                    ok2 = false
+                    break
+            if not ok2:
+                continue
+            placed_up.append(Vector3(px2, 0.0, pz2))
+            var yaw2 := rng.randf_range(0.0, TAU)
+            var py2 := fy + fs2.y * 0.5
+            var mi2 := MeshInstance3D.new()
+            mi2.mesh = _furniture_meshes[fi2]
+            mi2.rotation.y = yaw2
+            mi2.position = Vector3(px2, py2, pz2)
+            mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            inst.add_child(mi2)
+            var cs2 := CollisionShape3D.new()
+            var bs2 := BoxShape3D.new()
+            bs2.size = fs2
+            cs2.shape = bs2
+            cs2.rotation.y = yaw2
+            cs2.position = Vector3(px2, py2, pz2)
+            body.add_child(cs2)
 
 
 func _place_house(scene_idx: int, pos: Vector3, face_dir: Vector2, s: float, rng: RandomNumberGenerator) -> Node3D:
@@ -470,6 +597,23 @@ func _build_capital(rng: RandomNumberGenerator, near_player: bool) -> void:
     plaza.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(plaza)
 
+    # Roads radiating across the flattened plaza (stone strips,
+    # flush with the terrain so they never block walking).
+    for ri in 4:
+        var rang := float(ri) * PI * 0.5 + 0.4
+        var rdir := Vector3(cos(rang), 0.0, sin(rang))
+        var road := MeshInstance3D.new()
+        road.name = "CapitalRoad"
+        var rm2 := BoxMesh.new()
+        rm2.size = Vector3(6.0, 0.08, 25.0)
+        rm2.material = _stone_mat
+        road.mesh = rm2
+        road.position = centre + rdir * 29.5 + Vector3(0.0, 0.02, 0.0)
+        road.rotation.y = atan2(rdir.x, rdir.z)
+        road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        road.add_to_group("capital_roads")
+        add_child(road)
+
     # The giant landmark at the plaza centre, at true web scale
     # (32.7 m footprint, 2400 m tall = 1000 floors). A simple box
     # keeps the player from walking through the tower base.
@@ -508,6 +652,7 @@ func _build_capital(rng: RandomNumberGenerator, near_player: bool) -> void:
         var villager := Villager.new()
         villager.setup(self, Vector3(vp.x, 0.0, vp.y), 7.0, rng.randi_range(0, 1000000000))
         add_child(villager)
+    _place_treasure(self, Vector3(SIZE * 0.5 + 17.0, PLAZA_HEIGHT, SIZE * 0.5 + 11.0), 0.4)
 
 
 func _color_for(h: float, slope: float, xi: int, zi: int) -> Color:
@@ -626,6 +771,8 @@ func _build_sky_island(rng: RandomNumberGenerator) -> void:
     if rng.randf() < 0.35 and not _house_scenes.is_empty():
         var hut_dir := Vector2(cos(rng.randf_range(0.0, TAU)), sin(rng.randf_range(0.0, TAU)))
         _place_house(rng.randi_range(0, _house_scenes.size() - 1), root.position + Vector3(rng.randf_range(-4.0, 4.0), 0.0, rng.randf_range(-4.0, 4.0)), hut_dir, 0.8, rng)
+    elif rng.randf() < 0.4:
+        _place_treasure(root, Vector3(rng.randf_range(-5.0, 5.0), 0.0, rng.randf_range(-5.0, 5.0)), rng.randf_range(0.0, TAU))
 
 
 func _build_ruins(noise: SeaNoise, origin: Vector2, rng: RandomNumberGenerator) -> void:
@@ -696,6 +843,7 @@ func _build_ruins(noise: SeaNoise, origin: Vector2, rng: RandomNumberGenerator) 
         cry.position = Vector3(rng.randf_range(-9.0, 9.0), crad * 0.7, rng.randf_range(-9.0, 9.0))
         cry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         root.add_child(cry)
+    _place_treasure(root, Vector3(0.0, 0.05, 0.0), rng.randf_range(0.0, TAU))
 
 
 func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool) -> void:

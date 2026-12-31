@@ -14,6 +14,7 @@ const JOY_RADIUS := 110.0
 
 var _look_accum := Vector2.ZERO
 var _mode_toggle_pending := false
+var _map_toggle_pending := false
 var _joy_id := -2
 var _joy_anchor := Vector2.ZERO
 var _joy_current := Vector2.ZERO
@@ -48,6 +49,12 @@ func _ready() -> void:
     db.button_up.connect(_on_down_up)
     _mode_button = _make_button("FLY", Vector2(-16, -128), Vector2(116, 96), false)
     _mode_button.button_down.connect(_on_mode_down)
+    var map_btn := _make_button("MAP", Vector2(-16, 16), Vector2(116, 64), false)
+    map_btn.anchor_top = 0.0
+    map_btn.anchor_bottom = 0.0
+    map_btn.offset_top = 16.0
+    map_btn.offset_bottom = 80.0
+    map_btn.button_down.connect(_on_map_down)
 
 
 func _on_viewport_resized() -> void:
@@ -109,6 +116,16 @@ func _on_down_up() -> void:
 
 func _on_mode_down() -> void:
     _mode_toggle_pending = true
+
+
+func _on_map_down() -> void:
+    _map_toggle_pending = true
+
+
+func consume_map_toggle() -> bool:
+    var v := _map_toggle_pending
+    _map_toggle_pending = false
+    return v
 
 
 func consume_look() -> Vector2:
