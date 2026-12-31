@@ -123,8 +123,8 @@ func _setup_environment() -> void:
     _bounce = DirectionalLight3D.new()
     _bounce.shadow_enabled = false
     _bounce.light_energy = 0.0
-    _bounce.global_transform = Transform3D(Basis.looking_at(Vector3(-70.0, -45.0, 55.0).normalized()), Vector3.ZERO)
     add_child(_bounce)
+    _bounce.global_transform = Transform3D(Basis.looking_at(Vector3(-70.0, -45.0, 55.0).normalized()), Vector3.ZERO)
     _setup_stars()
     _setup_puffs()
 

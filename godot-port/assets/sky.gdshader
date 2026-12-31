@@ -35,7 +35,7 @@ float vnoise(vec2 p) {
 float fbm(vec2 p) {
 	float sum = 0.0;
 	float amp = 0.55;
-	mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+	mat2 rot = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
 	for (int i = 0; i < 5; i++) {
 		sum += vnoise(p) * amp;
 		p = rot * p * 2.03;

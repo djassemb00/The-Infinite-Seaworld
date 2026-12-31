@@ -625,6 +625,12 @@ func _ready() -> void:
             failures.append("no deep water spot for bobbing test")
         else:
             var saved_pos2: Vector3 = pl.global_position
+            pl.set("mode", 1)
+            pl.set("wave_dir", world.get("_wind_dir2"))
+            pl.set("wind_speed01", world.get("_wind_speed01"))
+            pl.set("wave_amp", world.get("_wave_amp_now"))
+            pl.set("wind_speed_ms", world.get("_wind_speed_ms"))
+            pl.set("sim_time", world.get("_sim_time"))
             pl.global_position = Vector3(deep_spot.x, -0.5, deep_spot.y)
             pl.velocity = Vector3.ZERO
             for fi in 12:
