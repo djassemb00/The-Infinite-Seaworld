@@ -24,6 +24,9 @@ uniform float depth_enabled = 0.0;
 uniform float wave_amp = 1.0;
 uniform float underwater_amt = 0.0;
 uniform float day_factor = 1.0;
+uniform vec2 wind_dir = vec2(0.865, -0.501);
+uniform float wind_speed = 0.5;
+uniform float sim_time = 0.0;
 
 varying vec3 world_position;
 varying float wave_height_v;
@@ -43,9 +46,9 @@ float ground_height(vec2 p) {
 // Long swells resolved by the mesh (wind direction/speeds mirror the
 // preview defaults: wind (0.865,-0.501), speed factor folded in).
 float swell(vec2 p, float t) {
-	vec2 wd = vec2(0.865, -0.501);
-	vec2 wp = vec2(0.501, 0.865);
-	float a = sin(dot(p, wd * 0.053) + t * 0.945) * 0.42;
+	vec2 wd = wind_dir;
+	vec2 wp = vec2(-wind_dir.y, wind_dir.x);
+	float a = sin(dot(p, wd * 0.053) + t * (0.72 + wind_speed * 0.45)) * 0.42;
 	float b = sin(dot(p, wp * 0.062) + t * 0.61) * 0.28;
 	float c = sin(dot(p, (wd * 0.8 + wp * 0.6) * 0.088) + t * 1.03) * 0.14;
 	float d = sin(dot(p, (wd * 0.6 - wp * 0.8) * 0.144) + t * 1.35) * 0.06;
@@ -58,7 +61,7 @@ void vertex() {
 	float depth = max(0.0, -gh);
 	// Waves lose height in shallow water instead of cutting the beach.
 	float shore_att = mix(0.06, 1.0, smoothstep(0.0, 4.0, depth));
-	float w = swell(wp.xz, TIME) * shore_att * wave_amp;
+	float w = swell(wp.xz, sim_time) * shore_att * wave_amp;
 	VERTEX.y += w;
 	wp.y += w;
 	world_position = wp.xyz;
@@ -68,14 +71,14 @@ void vertex() {
 // Analytic ripple gradient (same wave set as the preview, plus two
 // chop terms standing in for its scrolled normal texture).
 vec2 ripple_gradient(vec2 p, float t, float detail) {
-	vec2 wd = vec2(0.865, -0.501);
-	vec2 wp = vec2(0.501, 0.865);
+	vec2 wd = wind_dir;
+	vec2 wp = vec2(-wind_dir.y, wind_dir.x);
 	vec2 g = vec2(0.0, 0.0);
 	vec2 k0 = wd * 0.053;
 	vec2 k1 = wp * 0.062;
 	vec2 k2 = (wd * 0.8 + wp * 0.6) * 0.088;
 	vec2 k3 = (wd * 0.6 - wp * 0.8) * 0.144;
-	g += k0 * cos(dot(p, k0) + t * 0.945) * 0.42;
+	g += k0 * cos(dot(p, k0) + t * (0.72 + wind_speed * 0.45)) * 0.42;
 	g += k1 * cos(dot(p, k1) + t * 0.61) * 0.28;
 	g += k2 * cos(dot(p, k2) + t * 1.03) * 0.14;
 	g += k3 * cos(dot(p, k3) + t * 1.35) * 0.06;
@@ -83,7 +86,7 @@ vec2 ripple_gradient(vec2 p, float t, float detail) {
 	vec2 k5 = wp * 0.29;
 	float med = 0.25 + detail * 0.75;
 	float med_amp = 0.55 + 0.45 * wave_amp;
-	g += k4 * cos(dot(p, k4) + t * 1.85) * 0.045 * med * med_amp;
+	g += k4 * cos(dot(p, k4) + t * (1.55 + wind_speed * 0.6)) * 0.045 * med * med_amp;
 	g += k5 * cos(dot(p, k5) + t * 1.85) * 0.025 * med * med_amp;
 	vec2 rp = p + vec2(sin(p.y * 0.13 + t * 0.40), cos(p.x * 0.11 - t * 0.30)) * 2.0;
 	vec2 k6 = vec2(0.72, -0.43);
@@ -123,7 +126,7 @@ void fragment() {
 	vec3 view_dir = normalize(cam_pos - world_position);
 	float cam_dist = length(cam_pos - world_position);
 	float detail = 1.0 - smoothstep(90.0, 1200.0, cam_dist);
-	vec2 grad = ripple_gradient(world_position.xz, TIME, detail);
+	vec2 grad = ripple_gradient(world_position.xz, sim_time, detail);
 	grad *= mix(0.35, 1.0, shore_att);
 	vec3 n = normalize(vec3(-grad.x * 3.0, 1.0, -grad.y * 3.0));
 	if (dot(n, view_dir) < 0.0) {
@@ -135,14 +138,14 @@ void fragment() {
 	float medium_att = mix(0.20, 1.0, smoothstep(0.0, 4.0, depth));
 	float med_amp = 0.55 + 0.45 * wave_amp;
 	float wh = wave_height_v
-		+ sin(dot(world_position.xz, vec2(0.865, -0.501) * 0.22) + TIME * 1.85) * 0.045 * medium_att * med_amp
-		+ sin(dot(world_position.xz, vec2(0.501, 0.865) * 0.29) + TIME * 1.85) * 0.025 * medium_att * med_amp;
+		+ sin(dot(world_position.xz, wind_dir * 0.22) + sim_time * (1.55 + wind_speed * 0.6)) * 0.045 * medium_att * med_amp
+		+ sin(dot(world_position.xz, vec2(-wind_dir.y, wind_dir.x) * 0.29) + sim_time * 1.85) * 0.025 * medium_att * med_amp;
 	float crest = smoothstep(0.12, 0.58, wh);
 	float trough = smoothstep(0.12, 0.58, -wh);
 	float fresnel = pow(1.0 - max(dot(n, view_dir), 0.0), 3.0);
 	float current = 0.5 + 0.5 * sin(
-		world_position.x * 0.075 + sin(world_position.z * 0.041 + TIME * 0.25)
-	) * sin(world_position.z * 0.063 - TIME * 0.18);
+		world_position.x * 0.075 + sin(world_position.z * 0.041 + sim_time * 0.25)
+	) * sin(world_position.z * 0.063 - sim_time * 0.18);
 
 	vec3 sd = normalize(sun_dir);
 	vec3 col = mix(
@@ -162,16 +165,16 @@ void fragment() {
 
 	// Foam follows moving depth contours, so it gathers along the
 	// actual shoreline instead of a regular pattern.
-	float foam_noise = vnoise(world_position.xz * 0.11 + vec2(TIME * 0.05, TIME * 0.037)) * 0.65
-		+ vnoise(world_position.xz * 0.23 + vec2(-TIME * 0.04, TIME * 0.06)) * 0.35;
+	float foam_noise = vnoise(world_position.xz * 0.11 + vec2(sim_time * 0.05, sim_time * 0.037)) * 0.65
+		+ vnoise(world_position.xz * 0.23 + vec2(-sim_time * 0.04, sim_time * 0.06)) * 0.35;
 	float foam_depth = 0.85 + 0.35 * sin(
-		TIME * 1.30 + dot(world_position.xz, vec2(0.865, -0.501) * 0.08 + vec2(0.501, 0.865) * 0.05)
+		sim_time * 1.30 + dot(world_position.xz, wind_dir * 0.08 + vec2(-wind_dir.y, wind_dir.x) * 0.05)
 	);
 	float foam_band = 1.0 - smoothstep(0.0, 0.48, abs(depth - foam_depth));
 	float foam_edge = 1.0 - smoothstep(0.0, 2.2, depth);
 	float foam_break = smoothstep(
 		0.25, 0.70,
-		foam_noise + 0.10 * sin(TIME * 1.70 + dot(world_position.xz, vec2(0.31, 0.27)))
+		foam_noise + 0.10 * sin(sim_time * 1.70 + dot(world_position.xz, vec2(0.31, 0.27)))
 	);
 	float foam_wash = (1.0 - smoothstep(0.0, 2.0, depth)) * smoothstep(0.62, 0.84, foam_noise);
 	float foam = clamp((foam_band * 0.75 + foam_edge * 0.25) * foam_break + foam_wash * 0.25, 0.0, 1.0) * detail;

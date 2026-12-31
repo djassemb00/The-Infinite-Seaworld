@@ -58,6 +58,9 @@ static var _rock_mat: StandardMaterial3D = null
 static var _stone_mat: StandardMaterial3D = null
 static var _crystal_mat: StandardMaterial3D = null
 static var _treasure_mat: StandardMaterial3D = null
+static var _palette: Dictionary = {}
+static var snow_line := 1.0e9
+static var snow_amount := 0.0
 static var _assets_ready := false
 
 var chunk_coord: Vector2i
@@ -112,6 +115,22 @@ static func preload_assets() -> void:
     # vanish on any GPU/driver due to winding or alpha handling.
     _terrain_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
     _terrain_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+    _palette = {
+        "abyss": _hsl(0.58, 0.55, 0.10),
+        "oceanDeep": _hsl(0.56, 0.55, 0.16),
+        "oceanShallow": _hsl(0.50, 0.45, 0.34),
+        "reef": _hsl(0.47, 0.52, 0.29),
+        "kelp": _hsl(0.36, 0.46, 0.20),
+        "underwaterRock": _hsl(0.56, 0.24, 0.20),
+        "deep": _hsl(0.58, 0.52, 0.12),
+        "sand": _hsl(0.12, 0.48, 0.62),
+        "wetSand": _hsl(0.10, 0.45, 0.32),
+        "grass": _hsl(0.27, 0.43, 0.34),
+        "forest": _hsl(0.30, 0.45, 0.25),
+        "dryland": _hsl(0.12, 0.45, 0.48),
+        "rock": _hsl(0.09, 0.16, 0.34),
+        "snow": _hsl(0.58, 0.12, 0.88),
+    }
 
     _plaza_mat = StandardMaterial3D.new()
     _plaza_mat.albedo_color = Color(0.62, 0.58, 0.52)
@@ -209,13 +228,13 @@ func build(coord: Vector2i, noise: SeaNoise, height_override: Callable = Callabl
             heights[zi * n + xi] = h
     _hgrid = heights
     _hcell = cell
-    _build_mesh(heights, n, cell)
+    _build_mesh(heights, n, cell, noise, origin)
     _build_collision(heights, n, cell)
     if not height_override.is_valid():
         _scatter(noise, origin, near_player)
 
 
-func _build_mesh(heights: PackedFloat32Array, n: int, cell: float) -> void:
+func _build_mesh(heights: PackedFloat32Array, n: int, cell: float, noise: SeaNoise = null, origin: Vector2 = Vector2.ZERO) -> void:
     var verts := PackedVector3Array()
     var normals := PackedVector3Array()
     var colors := PackedColorArray()
@@ -235,7 +254,16 @@ func _build_mesh(heights: PackedFloat32Array, n: int, cell: float) -> void:
             var dhdz: float = (hu - hd) / (2.0 * cell)
             verts[idx] = Vector3(float(xi) * cell, h, float(zi) * cell)
             normals[idx] = Vector3(-dhdx, 1.0, -dhdz).normalized()
-            colors[idx] = _color_for(h, Vector2(dhdx, dhdz).length(), xi, zi)
+            var curv: float = (hl + hr + hd + hu - 4.0 * h) / (cell * cell)
+            var moist := 0.5
+            var cvar := 0.5
+            if noise != null:
+                var wx2: float = origin.x + float(xi) * cell
+                var wz2: float = origin.y + float(zi) * cell
+                moist = noise.moisture_at(wx2, wz2)
+                cvar = noise.variation_at(wx2, wz2)
+            var cm := clampf(moist + (cvar - 0.5) * 0.24, 0.0, 1.0)
+            colors[idx] = _color_for_height(h, cm, maxf(absf(dhdx), absf(dhdz)), curv)
     for zi in RES:
         for xi in RES:
             var a := zi * n + xi
@@ -659,26 +687,102 @@ func _build_capital(rng: RandomNumberGenerator, near_player: bool) -> void:
     _place_treasure(self, Vector3(SIZE * 0.5 + 17.0, PLAZA_HEIGHT, SIZE * 0.5 + 11.0), 0.4)
 
 
-func _color_for(h: float, slope: float, xi: int, zi: int) -> Color:
-    var base: Color
-    if h < 0.4:
-        var t: float = clampf(-h / 14.0, 0.0, 1.0)
-        base = Color(0.76, 0.70, 0.52).lerp(Color(0.45, 0.48, 0.38), t)
-    elif h < 1.6:
-        base = Color(0.82, 0.76, 0.56)
+static func _hsl(h: float, s: float, l: float) -> Color:
+    var c: float = (1.0 - absf(2.0 * l - 1.0)) * s
+    var x: float = c * (1.0 - absf(fposmod(h * 6.0, 2.0) - 1.0))
+    var m: float = l - c * 0.5
+    var r := 0.0
+    var g := 0.0
+    var b := 0.0
+    if h < 1.0 / 6.0:
+        r = c
+        g = x
+    elif h < 2.0 / 6.0:
+        r = x
+        g = c
+    elif h < 3.0 / 6.0:
+        g = c
+        b = x
+    elif h < 4.0 / 6.0:
+        g = x
+        b = c
+    elif h < 5.0 / 6.0:
+        r = x
+        b = c
     else:
-        base = Color(0.34, 0.56, 0.26).lerp(Color(0.55, 0.58, 0.32), clampf((h - 18.0) / 30.0, 0.0, 1.0))
-        if slope > 0.75:
-            base = Color(0.47, 0.44, 0.41)
-        if h > 52.0:
-            base = base.lerp(Color(0.92, 0.94, 0.97), clampf((h - 52.0) / 10.0, 0.0, 1.0))
-    var shade: float = 0.94 + 0.06 * sin(float(xi * 73 + zi * 149))
-    return Color(base.r * shade, base.g * shade, base.b * shade)
+        r = c
+        b = x
+    return Color(r + m, g + m, b + m)
 
 
-# Height of the built terrain (with capital-plaza flattening) at a
-# world position, given the natural noise height there. Used for
-# placing scatter content so nothing floats over the plaza blend.
+static func _pal(key: String) -> Color:
+    return _palette[key]
+
+
+static func _sr2(e0: float, e1: float, x: float) -> float:
+    var t := clampf((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+static func _uw_biome(height: float, slope: float, moisture: float) -> String:
+    # underwaterBiomeFor without the trench term (the colour path).
+    if height >= 0.0:
+        return ""
+    var depth: float = -height
+    if depth < 4.0:
+        return "sandy"
+    if depth < 20.0:
+        if slope > 0.32:
+            return "rocky"
+        return "kelp" if moisture > 0.5 else "reef"
+    if depth < 80.0:
+        return "rocky" if slope > 0.24 else "deep"
+    return "abyss"
+
+
+static func _color_for_height(height: float, moisture: float, slope: float, curvature: float) -> Color:
+    # Port of the preview's colorForHeight (terrain.js): moisture-
+    # blended biomes, wet-sand contact band, slope/altitude rock,
+    # baked snow band plus the seasonal snow line, curvature shade.
+    var target: Color
+    if height < 0.0:
+        var depth: float = -height
+        var biome := _uw_biome(height, slope, moisture)
+        if biome == "sandy":
+            target = _pal("oceanShallow").lerp(_pal("oceanDeep"), _sr2(0.0, 18.0, depth))
+            var sandy_bottom: float = 1.0 - _sr2(0.0, 4.0, depth)
+            target = target.lerp(_pal("sand"), sandy_bottom * 0.62)
+            target = target.lerp(_pal("wetSand"), sandy_bottom * 0.18)
+        else:
+            target = _pal("oceanShallow")
+            if biome == "reef":
+                target = target.lerp(_pal("reef"), 0.72)
+            elif biome == "kelp":
+                target = target.lerp(_pal("kelp"), 0.68)
+            elif biome == "rocky":
+                target = target.lerp(_pal("underwaterRock"), 0.78)
+            elif biome == "deep":
+                target = target.lerp(_pal("deep"), 0.82)
+            else:
+                target = target.lerp(_pal("abyss"), 0.88)
+            target = target.lerp(_pal("underwaterRock"), _sr2(0.18, 0.68, slope) * 0.62)
+    else:
+        target = _pal("dryland").lerp(_pal("grass"), _sr2(0.25, 0.48, moisture))
+        target = target.lerp(_pal("forest"), _sr2(0.55, 0.75, moisture))
+        target = target.lerp(_pal("sand"), 1.0 - _sr2(0.2, 2.2, height))
+        var wet: float = (1.0 - _sr2(0.0, 2.0, height)) * (1.0 - _sr2(0.35, 0.85, slope))
+        target = target.lerp(_pal("wetSand"), wet * 0.72)
+        var rock_amount: float = maxf(_sr2(0.25, 0.65, slope), _sr2(15.0, 32.0, height) * 0.75)
+        target = target.lerp(_pal("rock"), rock_amount)
+        var snow_amt: float = _sr2(20.0, 32.0, height) * (1.0 - _sr2(0.7, 1.1, slope) * 0.35)
+        if snow_amount > 0.001 and snow_line < 3000.0:
+            var seasonal: float = _sr2(snow_line, snow_line + 8.0, height) * snow_amount * (1.0 - _sr2(0.7, 1.1, slope) * 0.35)
+            snow_amt = maxf(snow_amt, seasonal)
+        target = target.lerp(_pal("snow"), snow_amt)
+    var shade: float = 1.0 - clampf(curvature * 0.5, -0.22, 0.22)
+    return Color(clampf(target.r * shade, 0.0, 1.0), clampf(target.g * shade, 0.0, 1.0), clampf(target.b * shade, 0.0, 1.0))
+
+
 func _ground_h(wx: float, wz: float, natural_h: float) -> float:
     if _civ < 0:
         return natural_h

@@ -27,6 +27,11 @@ var _pitch := -0.30
 var _prev_jump := false
 var sprinting := false
 var _prev_mode_key := false
+var wave_dir := Vector2(0.865, -0.501)
+var wind_speed01 := 0.5
+var wave_amp := 1.0
+var wind_speed_ms := 5.0
+var sim_time := 0.0
 
 
 func _ready() -> void:
@@ -92,6 +97,19 @@ func _ready() -> void:
     _pitch_node.rotation.x = _pitch
 
 
+func _wave_height(x: float, z: float) -> float:
+    # Mirror of the ocean shader's vertex swell (open water, shared
+    # wind uniforms) for camera bobbing while swimming.
+    var wd := wave_dir
+    var wp := Vector2(-wave_dir.y, wave_dir.x)
+    var p := Vector2(x, z)
+    var a: float = sin(p.dot(wd * 0.053) + sim_time * (0.72 + wind_speed01 * 0.45)) * 0.42
+    var b: float = sin(p.dot(wp * 0.062) + sim_time * 0.61) * 0.28
+    var c: float = sin(p.dot((wd * 0.8 + wp * 0.6) * 0.088) + sim_time * 1.03) * 0.14
+    var d: float = sin(p.dot((wd * 0.6 - wp * 0.8) * 0.144) + sim_time * 1.35) * 0.06
+    return (a + b + c + d) * wave_amp
+
+
 func _physics_process(delta: float) -> void:
     var tc := get_tree().get_first_node_in_group("touch_controls") as TouchControls
     var joy := Vector2.ZERO
@@ -146,6 +164,16 @@ func _physics_process(delta: float) -> void:
     if mode != Mode.FLY:
         mode = Mode.SWIM if depth_here > 1.2 else Mode.WALK
 
+    # Riding the swell (web parity): near the surface the camera bobs
+    # and rolls with the local wave instead of sitting dead-level.
+    var bob_roll := 0.0
+    if mode == Mode.SWIM and global_position.y < 1.8 and global_position.y > -3.2 and ground_h < global_position.y - 2.0:
+        var wh: float = _wave_height(global_position.x, global_position.z)
+        _camera.position.y += wh * 0.55
+        var wslope: float = _wave_height(global_position.x + 2.0, global_position.z) - wh
+        bob_roll = clampf(wslope * 0.35, -0.08, 0.08)
+    _camera.rotation.z = bob_roll
+
     var mode_key := Input.is_physical_key_pressed(KEY_F)
     if mode_toggled or (mode_key and not _prev_mode_key):
         mode = Mode.WALK if mode == Mode.FLY else Mode.FLY
@@ -170,12 +198,9 @@ func _physics_process(delta: float) -> void:
         speed = FLY_SPRINT if sprinting else FLY_SPEED
     var target: Vector3 = desired * speed
     if mode == Mode.FLY:
-        # Drifting wind (web parity): a slowly turning breeze with
-        # gusts carries a flying player leeward at 70% strength.
-        var wt: float = Time.get_ticks_msec() * 0.001
-        var wdir := Vector2(sin(wt * 0.021), cos(wt * 0.017))
-        var gust: float = 3.5 + sin(wt * 0.35) * 1.2 + sin(wt * 1.7) * 0.5
-        target += Vector3(wdir.x, 0.0, wdir.y) * gust * 0.7
+        # Wind drift (web parity): the shared wind simulation carries
+        # a flying player leeward at 70% strength.
+        target += Vector3(wave_dir.x, 0.0, wave_dir.y) * wind_speed_ms * 0.7
     velocity.x = move_toward(velocity.x, target.x, 60.0 * delta)
     velocity.z = move_toward(velocity.z, target.z, 60.0 * delta)
 
