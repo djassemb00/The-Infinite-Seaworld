@@ -44,23 +44,32 @@ func _ready() -> void:
     await get_tree().physics_frame
 
     var space := get_world_3d().direct_space_state
-    var q1 := PhysicsRayQueryParameters3D.create(Vector3(32.0, 60.0, 64.0), Vector3(32.0, -10.0, 64.0))
-    var hit1 := space.intersect_ray(q1)
-    if hit1.is_empty():
-        failures.append("heightfield raycast missed at x=32")
-    else:
-        var y1: float = (hit1["position"] as Vector3).y
-        if absf(y1 - 3.6) > 0.6:
-            failures.append("heightfield y at x=32 expected ~3.6 got %.2f" % y1)
-
-    var q2 := PhysicsRayQueryParameters3D.create(Vector3(96.0, 60.0, 64.0), Vector3(96.0, -10.0, 64.0))
-    var hit2 := space.intersect_ray(q2)
-    if hit2.is_empty():
-        failures.append("heightfield raycast missed at x=96")
-    else:
-        var y2: float = (hit2["position"] as Vector3).y
-        if absf(y2 - 6.8) > 0.6:
-            failures.append("heightfield y at x=96 expected ~6.8 got %.2f" % y2)
+    var cs := chunk.get_node_or_null("StaticBody3D/CollisionShape3D") as CollisionShape3D
+    if cs != null and cs.shape != null:
+        print("heightmap shape aabb: ", cs.shape.get_aabb(), " cs scale: ", cs.scale, " cs position: ", cs.position)
+    for rx in [16.0, 32.0, 48.0, 64.0, 80.0, 96.0, 112.0]:
+        var q := PhysicsRayQueryParameters3D.create(Vector3(rx, 60.0, 64.0), Vector3(rx, -10.0, 64.0))
+        var hit := space.intersect_ray(q)
+        var expected: float = 2.0 + rx * 0.05
+        if hit.is_empty():
+            failures.append("heightfield raycast missed at x=%.0f" % rx)
+            print("raycast x=", rx, " MISS expected ", expected)
+        else:
+            var hy: float = (hit["position"] as Vector3).y
+            print("raycast x=", rx, " hit y=", hy, " expected ", expected)
+            if absf(hy - expected) > 0.6:
+                failures.append("heightfield y at x=%.0f expected %.2f got %.2f" % [rx, expected, hy])
+    for rz in [16.0, 64.0, 112.0]:
+        var qz := PhysicsRayQueryParameters3D.create(Vector3(32.0, 60.0, rz), Vector3(32.0, -10.0, rz))
+        var hitz := space.intersect_ray(qz)
+        if hitz.is_empty():
+            print("raycast z=", rz, " at x=32 MISS")
+            failures.append("heightfield raycast missed at z=%.0f (x=32)" % rz)
+        else:
+            var hyz: float = (hitz["position"] as Vector3).y
+            print("raycast z=", rz, " at x=32 hit y=", hyz, " expected 3.6")
+            if absf(hyz - 3.6) > 0.6:
+                failures.append("heightfield y at z=%.0f (x=32) expected 3.6 got %.2f" % [rz, hyz])
 
     # Integration: the real world scene boots, streams chunks, and the
     # player settles on the terrain instead of falling through it.
