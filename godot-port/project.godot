@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Infinite Seaworld"
 config/description="A native Android (Godot) rebuild of Infinite Seaworld: an endless ocean of procedural islands to explore on foot, by swimming, or by flight. Touch-first controls, streamed terrain chunks, imported 3D building models."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 config/icon="res://icon.svg"
 

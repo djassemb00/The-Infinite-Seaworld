@@ -667,6 +667,30 @@ func _ready() -> void:
         world.set("_day_t", 0.22)
         world.call("_update_sun")
 
+        # Boot/downloader scene (separate assets pack): loads with
+        # autostart off, exposes a sane pack URL, and handles a
+        # missing pack gracefully.
+        var boot_scene := load("res://scenes/boot.tscn") as PackedScene
+        if boot_scene == null:
+            failures.append("boot scene missing")
+        else:
+            var boot := boot_scene.instantiate()
+            boot.set("autostart", false)
+            add_child(boot)
+            await get_tree().process_frame
+            var boot_url: String = str(boot.call("pack_url"))
+            var boot_sha: String = str(boot.call("expected_sha"))
+            var boot_ready: bool = bool(boot.call("_pack_ready"))
+            print("boot: url=", boot_url, " sha=", boot_sha, " pack_ready=", boot_ready)
+            if not boot_url.begins_with("https://github.com/"):
+                failures.append("boot pack url bad: " + boot_url)
+            var boot_mounted: bool = bool(boot.call("_mount_pack"))
+            print("boot mounted in smoke env (want false): ", boot_mounted)
+            if boot_mounted:
+                failures.append("boot mounted a pack that should not exist in smoke env")
+            boot.queue_free()
+            await get_tree().process_frame
+
         world.queue_free()
 
     if failures.is_empty():

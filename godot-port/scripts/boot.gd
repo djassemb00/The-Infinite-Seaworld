@@ -1,0 +1,366 @@
+extends Control
+
+## Boot / first-run downloader.
+##
+## The building textures (~44 MB of .ctex) are deliberately NOT
+## bundled in the APK, keeping the install slim (~31 MB). On first
+## launch they download as a Godot resource pack
+## (seaworld-assets.pck) from the matching GitHub release, are
+## verified against the SHA-256 baked into pack_info.json, and are
+## mounted with ProjectSettings.load_resource_pack() so every
+## res:// path resolves exactly as in the full build. Later
+## launches mount instantly with no UI. Offline players can retry
+## or enter the world without textures (buildings untextured).
+
+const PACK_PATH := "user://seaworld-assets.pck"
+const TMP_PATH := "user://seaworld-assets.pck.tmp"
+const WORLD_SCENE := "res://scenes/main.tscn"
+const FALLBACK_URL := "https://github.com/djassemb00/The-Infinite-Seaworld/releases/latest/download/seaworld-assets.pck"
+const INFO_PATH := "res://pack_info.json"
+
+enum Phase { IDLE, CONNECTING, BODY, DONE, ERROR }
+
+@export var autostart := true
+
+var _phase: int = Phase.IDLE
+var _http: HTTPClient
+var _file: FileAccess
+var _path := "/"
+var _requested := false
+var _body_started := false
+var _redirects := 0
+var _total := 0
+var _downloaded := 0
+var _expected_sha := ""
+var _mounted := false
+var _entered := false
+
+var _status_label: Label
+var _percent_label: Label
+var _progress: ProgressBar
+var _retry_btn: Button
+var _skip_btn: Button
+
+
+func _ready() -> void:
+    _expected_sha = expected_sha()
+    if autostart and _pack_ready():
+        if _mount_pack():
+            _enter_world()
+            return
+        # Corrupt/stale pack: drop it and fetch a fresh one.
+        DirAccess.remove_absolute(PACK_PATH)
+    _build_ui()
+    if autostart:
+        _start_download(pack_url())
+
+
+func _build_ui() -> void:
+    var bg := ColorRect.new()
+    bg.color = Color(0.04, 0.09, 0.15)
+    bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+    add_child(bg)
+    var center := CenterContainer.new()
+    center.set_anchors_preset(Control.PRESET_FULL_RECT)
+    add_child(center)
+    var vbox := VBoxContainer.new()
+    vbox.add_theme_constant_override("separation", 16)
+    center.add_child(vbox)
+    var title := Label.new()
+    title.text = "العالم اللامتناهي"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 42)
+    vbox.add_child(title)
+    _status_label = Label.new()
+    _status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _status_label.add_theme_font_size_override("font_size", 20)
+    _status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _status_label.custom_minimum_size = Vector2(560, 0)
+    vbox.add_child(_status_label)
+    _progress = ProgressBar.new()
+    _progress.custom_minimum_size = Vector2(560, 26)
+    _progress.min_value = 0.0
+    _progress.max_value = 1000.0
+    _progress.value = 0.0
+    _progress.show_percentage = false
+    vbox.add_child(_progress)
+    _percent_label = Label.new()
+    _percent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _percent_label.add_theme_font_size_override("font_size", 18)
+    vbox.add_child(_percent_label)
+    var row := HBoxContainer.new()
+    row.alignment = BoxContainer.ALIGNMENT_CENTER
+    row.add_theme_constant_override("separation", 16)
+    vbox.add_child(row)
+    _retry_btn = Button.new()
+    _retry_btn.text = "إعادة المحاولة"
+    _retry_btn.custom_minimum_size = Vector2(200, 54)
+    _retry_btn.add_theme_font_size_override("font_size", 20)
+    _retry_btn.visible = false
+    _retry_btn.pressed.connect(_on_retry_pressed)
+    row.add_child(_retry_btn)
+    _skip_btn = Button.new()
+    _skip_btn.text = "العب بدون الموارد"
+    _skip_btn.custom_minimum_size = Vector2(220, 54)
+    _skip_btn.add_theme_font_size_override("font_size", 20)
+    _skip_btn.visible = false
+    _skip_btn.pressed.connect(_on_skip_pressed)
+    row.add_child(_skip_btn)
+    _set_status("تحضير الموارد...")
+
+
+func _set_status(t: String) -> void:
+    if _status_label != null:
+        _status_label.text = t
+
+
+func pack_url() -> String:
+    var u: String = str(_pack_info().get("url", ""))
+    if u.begins_with("https://"):
+        return u
+    return FALLBACK_URL
+
+
+func expected_sha() -> String:
+    return str(_pack_info().get("sha256", "")).to_lower()
+
+
+func _pack_info() -> Dictionary:
+    if not FileAccess.file_exists(INFO_PATH):
+        return {}
+    var f: FileAccess = FileAccess.open(INFO_PATH, FileAccess.READ)
+    if f == null:
+        return {}
+    var txt: String = f.get_as_text()
+    f.close()
+    var parsed: Variant = JSON.parse_string(txt)
+    if parsed is Dictionary:
+        var d: Dictionary = parsed
+        return d
+    return {}
+
+
+func _pack_ready() -> bool:
+    return FileAccess.file_exists(PACK_PATH)
+
+
+func _mount_pack() -> bool:
+    if _mounted:
+        return true
+    if not _pack_ready():
+        return false
+    _mounted = ProjectSettings.load_resource_pack(PACK_PATH)
+    return _mounted
+
+
+func _enter_world() -> void:
+    if _entered:
+        return
+    _entered = true
+    var err: int = get_tree().change_scene_to_file(WORLD_SCENE)
+    if err != OK:
+        _entered = false
+        _set_status("تعذر فتح عالم اللعبة")
+
+
+func _open_tmp() -> bool:
+    _close_file()
+    _file = FileAccess.open(TMP_PATH, FileAccess.WRITE)
+    return _file != null
+
+
+func _close_file() -> void:
+    if _file != null:
+        _file.close()
+        _file = null
+
+
+func _start_download(url: String) -> void:
+    if _retry_btn != null:
+        _retry_btn.visible = false
+    if _skip_btn != null:
+        _skip_btn.visible = false
+    _redirects = 0
+    _downloaded = 0
+    _total = 0
+    if _progress != null:
+        _progress.value = 0.0
+    if not _open_tmp():
+        _fail("تعذر فتح ملف التخزين على الجهاز")
+        return
+    _connect_to(url)
+
+
+func _connect_to(url: String) -> void:
+    var parts: Dictionary = _split_url(url)
+    _path = str(parts["path"])
+    var host: String = str(parts["host"])
+    var port: int = int(parts["port"])
+    if _http != null:
+        _http.close()
+        _http = null
+    _http = HTTPClient.new()
+    _requested = false
+    _body_started = false
+    _phase = Phase.CONNECTING
+    _set_status("جاري الاتصال بالخادم...")
+    _http.connect_to_host(host, port, TLSOptions.client())
+
+
+func _process(_delta: float) -> void:
+    if _phase != Phase.CONNECTING and _phase != Phase.BODY:
+        return
+    if _http == null:
+        return
+    _http.poll()
+    var st: int = _http.get_status()
+    if _phase == Phase.CONNECTING:
+        if st == HTTPClient.STATUS_CONNECTED and not _requested:
+            var err: int = _http.request(HTTPClient.METHOD_GET, _path, ["Accept: */*", "User-Agent: InfiniteSeaworld/1.0"])
+            if err != OK:
+                _fail("تعذر إرسال الطلب إلى الخادم")
+            else:
+                _requested = true
+        elif st == HTTPClient.STATUS_BODY and not _body_started:
+            _phase = Phase.BODY
+            _on_body_begin()
+        elif st == HTTPClient.STATUS_DISCONNECTED and not _body_started:
+            _fail("انقطع الاتصال بالخادم")
+    elif _phase == Phase.BODY:
+        if st == HTTPClient.STATUS_BODY:
+            var chunk: PackedByteArray = _http.read_response_body_chunk()
+            if chunk.size() > 0:
+                if _file != null:
+                    _file.store_buffer(chunk)
+                _downloaded += chunk.size()
+                _update_progress()
+        elif st == HTTPClient.STATUS_DISCONNECTED:
+            _on_download_complete()
+
+
+func _on_body_begin() -> void:
+    _body_started = true
+    var code: int = _http.get_response_code()
+    if code == 301 or code == 302 or code == 303 or code == 307 or code == 308:
+        if _redirects >= 6:
+            _fail("إعادة توجيه كثيرة من الخادم")
+            return
+        var loc: String = _header("location")
+        if loc.is_empty():
+            _fail("استجابة غير متوقعة من الخادم")
+            return
+        _redirects += 1
+        _downloaded = 0
+        if not _open_tmp():
+            _fail("تعذر فتح ملف التخزين على الجهاز")
+            return
+        _connect_to(loc)
+        return
+    if code != 200:
+        _fail("خطأ من الخادم (رمز %d)" % code)
+        return
+    _total = int(_header("content-length"))
+    _set_status("جاري تنزيل موارد اللعبة (مرة واحدة فقط)...")
+    _update_progress()
+
+
+func _on_download_complete() -> void:
+    _close_file()
+    if _total > 0 and _downloaded < _total:
+        _fail("انتهى التنزيل قبل اكتماله — حاول مجدداً")
+        return
+    _phase = Phase.DONE
+    _set_status("اكتمل التنزيل، جاري التحقق من سلامته...")
+    if not _expected_sha.is_empty():
+        var digest: String = _sha256_of(TMP_PATH)
+        if digest != _expected_sha:
+            _fail("فشل التحقق من سلامة الملف — حاول مجدداً")
+            return
+    var err: int = DirAccess.rename_absolute(TMP_PATH, PACK_PATH)
+    if err != OK:
+        _fail("تعذر حفظ الموارد على الجهاز")
+        return
+    _set_status("تم تثبيت الموارد، جاري فتح العالم...")
+    if _mount_pack():
+        _enter_world()
+    else:
+        _fail("تعذر تحميل حزمة الموارد")
+
+
+func _fail(msg: String) -> void:
+    _phase = Phase.ERROR
+    _close_file()
+    if _http != null:
+        _http.close()
+        _http = null
+    if FileAccess.file_exists(TMP_PATH):
+        DirAccess.remove_absolute(TMP_PATH)
+    _set_status(msg)
+    if _retry_btn != null:
+        _retry_btn.visible = true
+    if _skip_btn != null:
+        _skip_btn.visible = true
+
+
+func _update_progress() -> void:
+    if _progress == null or _percent_label == null:
+        return
+    if _total > 0:
+        _progress.value = float(_downloaded) * 1000.0 / float(_total)
+        var pct: int = int(float(_downloaded) * 100.0 / float(_total))
+        _percent_label.text = "%d%% — %.1f / %.1f MB" % [pct, float(_downloaded) / 1048576.0, float(_total) / 1048576.0]
+    else:
+        _percent_label.text = "%.1f MB" % (float(_downloaded) / 1048576.0)
+
+
+func _on_retry_pressed() -> void:
+    _start_download(pack_url())
+
+
+func _on_skip_pressed() -> void:
+    _enter_world()
+
+
+func _sha256_of(path: String) -> String:
+    var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+    if f == null:
+        return ""
+    var ctx := HashingContext.new()
+    ctx.start(HashingContext.HASH_SHA256)
+    while not f.eof_reached():
+        var chunk: PackedByteArray = f.get_buffer(1024 * 1024)
+        if chunk.size() == 0:
+            break
+        ctx.update(chunk)
+    f.close()
+    return ctx.finish().hex_encode()
+
+
+func _header(header_name: String) -> String:
+    if _http == null:
+        return ""
+    var headers: PackedStringArray = _http.get_response_headers()
+    var wanted: String = header_name.to_lower()
+    for h in headers:
+        var idx: int = h.find(":")
+        if idx > 0:
+            var key: String = h.left(idx).strip_edges().to_lower()
+            if key == wanted:
+                return h.substr(idx + 1).strip_edges()
+    return ""
+
+
+func _split_url(url: String) -> Dictionary:
+    var rest: String = url.trim_prefix("https://").trim_prefix("http://")
+    var slash: int = rest.find("/")
+    var host: String = rest
+    var path: String = "/"
+    if slash >= 0:
+        host = rest.left(slash)
+        path = rest.substr(slash)
+    var port: int = 443
+    var colon: int = host.find(":")
+    if colon >= 0:
+        port = int(host.substr(colon + 1))
+        host = host.left(colon)
+    return {"host": host, "port": port, "path": path}

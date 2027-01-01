@@ -130,6 +130,19 @@ jobs:
           cd godot-port
           timeout 180 "$HOME/bin/godot" --headless "res://scenes/smoke_test.tscn" >> "$GITHUB_WORKSPACE/build.log" 2>&1
 
+      - name: Build downloadable assets pack (PCK)
+        run: |
+          set -x
+          cd godot-port
+          "$HOME/bin/godot" --headless --export-pack "Android" "$GITHUB_WORKSPACE/seaworld-assets.pck" >> "$GITHUB_WORKSPACE/build.log" 2>&1
+          cd "$GITHUB_WORKSPACE"
+          ls -lh seaworld-assets.pck >> build.log 2>&1
+          test -s seaworld-assets.pck || { echo "ERROR: assets pack empty" >&2; exit 1; }
+          SHA=$(sha256sum seaworld-assets.pck | cut -d' ' -f1)
+          SIZE=$(stat -c%s seaworld-assets.pck)
+          printf '{"url": "https://github.com/djassemb00/The-Infinite-Seaworld/releases/download/android-build-${{ github.run_id }}/seaworld-assets.pck", "sha256": "%s", "size": %s}\n' "$SHA" "$SIZE" > godot-port/pack_info.json
+          cat godot-port/pack_info.json >> build.log 2>&1
+
       - name: Install Android build template into project
         run: |
           set -x
@@ -201,6 +214,51 @@ jobs:
           export_retry "$GITHUB_WORKSPACE/builds/InfiniteSeaworld.apk" || exit 1
           ls -lh "$GITHUB_WORKSPACE/builds/" >> "$GITHUB_WORKSPACE/build.log" 2>&1
 
+      - name: Strip building textures from APKs (they ship as the PCK instead)
+        run: |
+          set -x
+          python3 - >> build.log 2>&1 <<'PYEOF'
+          import zipfile, glob, os
+          total_saved = 0
+          for path in sorted(glob.glob("builds/*.apk")):
+              zin = zipfile.ZipFile(path)
+              tmp = path + ".slim"
+              removed = 0
+              removed_bytes = 0
+              zout = zipfile.ZipFile(tmp, "w")
+              for info in zin.infolist():
+                  if "/.godot/imported/shell-" in info.filename and info.filename.endswith(".ctex"):
+                      removed += 1
+                      removed_bytes += info.file_size
+                      continue
+                  data = zin.read(info.filename)
+                  ni = zipfile.ZipInfo(info.filename, info.date_time)
+                  ni.compress_type = info.compress_type
+                  ni.external_attr = info.external_attr
+                  ni.internal_attr = info.internal_attr
+                  ni.create_system = info.create_system
+                  zout.writestr(ni, data)
+              zout.close()
+              zin.close()
+              before = os.path.getsize(path)
+              after = os.path.getsize(tmp)
+              os.replace(tmp, path)
+              total_saved += before - after
+              print(f"{path}: removed {removed} ctex ({removed_bytes/1e6:.1f}MB raw) {before/1e6:.1f}MB -> {after/1e6:.1f}MB")
+              assert removed > 100, f"expected >100 building textures stripped from {path}, got {removed}"
+          print(f"TOTAL SAVED {total_saved/1e6:.1f}MB")
+          for path in sorted(glob.glob("builds/*.apk")):
+              z = zipfile.ZipFile(path)
+              bad = [n for n in z.namelist() if "/shell-" in n and n.endswith(".ctex")]
+              assert not bad, (path, bad[:3])
+              so = [inf for inf in z.infolist() if inf.filename.endswith("libgodot_android.so")]
+              assert so and so[0].compress_type == zipfile.ZIP_STORED, "libgodot must stay STORED"
+              taken = z.testzip()
+              assert taken is None, (path, taken)
+          print("STRIP OK")
+          PYEOF
+
+
       - name: Sign APKs (fixed keystore)
         run: |
           set -x
@@ -263,7 +321,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="android-build-${{ github.run_id }}"
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "Infinite Seaworld Android — build ${{ github.run_id }}" --notes "Native Godot Android builds of Infinite Seaworld. InfiniteSeaworld.apk is the UNIVERSAL build (arm64 + 32-bit ARM + x86_64) — use this one if unsure. Per-architecture APKs are attached too. Install: download on your phone, allow installs from unknown sources, open the APK." builds/*.apk
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Infinite Seaworld Android — build ${{ github.run_id }}" --notes "Native Godot Android builds of Infinite Seaworld. InfiniteSeaworld.apk is the UNIVERSAL build (arm64 + 32-bit ARM + x86_64) — use this one if unsure. Per-architecture APKs are attached too. Install: download on your phone, allow installs from unknown sources, open the APK. The building textures are NOT inside the APK (slim ~31MB): on first launch the game downloads seaworld-assets.pck (~45MB, one time, Wi-Fi recommended) from this release and mounts it. Offline? The game offers a retry or play-without-textures." builds/*.apk seaworld-assets.pck
 
       - name: Publish APK and build log to apk-download branch
         if: always()
