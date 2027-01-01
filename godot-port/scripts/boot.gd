@@ -49,15 +49,24 @@ var _enter_warned := false
 
 func _ready() -> void:
     _expected_sha = expected_sha()
-    if autostart and _pack_ready():
+    if autostart and _pack_ready() and _pack_fresh():
         if _mount_pack() and _probe_pack():
             _enter_world()
             return
-        # Stale/corrupt pack (or mount/probe failure): drop it and
-        # fetch a fresh copy below.
+        # Corrupt pack (or mount/probe failure): drop it and fetch
+        # a fresh copy below.
         _dbg("launch pack unusable -> redownload")
         _mounted = false
-        DirAccess.remove_absolute(PACK_PATH)
+        _remove_pack()
+    elif autostart and _pack_ready():
+        # A pack downloaded by an older APK is still on disk. A
+        # mounted pack shadows the shell's own resources (scripts,
+        # shaders and scenes included), so without this check an
+        # APK update would silently keep running the OLD world.
+        # Drop the stale pack; the download below fetches the one
+        # this APK was built with.
+        _dbg("stale pack version -> redownload")
+        _remove_pack()
     _build_ui()
     if autostart:
         _start_download(pack_url())
@@ -156,6 +165,66 @@ func _pack_info() -> Dictionary:
 
 func _pack_ready() -> bool:
     return FileAccess.file_exists(PACK_PATH)
+
+
+func _remove_pack() -> void:
+    for p in [PACK_PATH, MARKER_PATH, TMP_PATH]:
+        if FileAccess.file_exists(p):
+            DirAccess.remove_absolute(p)
+
+
+func _pack_fresh() -> bool:
+    return pack_is_fresh(_read_marker(), _expected_sha, _pack_file_size(), _expected_size())
+
+
+## Pure version gate for the on-disk pack: it must be exactly the
+## pack this APK was built with (recorded SHA-256 marker + size
+## from the baked-in pack_info.json). A pack left behind by an
+## older APK — or one with no marker, as every pack downloaded
+## before this gate existed — fails here and is replaced, because
+## a mounted pack shadows the shell resources (scripts, shaders,
+## scenes included) and would otherwise keep the old world running
+## forever after an APK update.
+func pack_is_fresh(stored_sum: String, want_sum: String, file_size: int, want_size: int) -> bool:
+    if want_sum.is_empty():
+        # No baked pack info (editor/dev): accept any present pack.
+        return file_size > 0
+    if stored_sum.strip_edges().to_lower() != want_sum.strip_edges().to_lower():
+        return false
+    if want_size > 0 and file_size != want_size:
+        return false
+    return true
+
+
+func _expected_size() -> int:
+    return int(_pack_info().get("size", 0))
+
+
+func _pack_file_size() -> int:
+    var f: FileAccess = FileAccess.open(PACK_PATH, FileAccess.READ)
+    if f == null:
+        return -1
+    var n: int = f.get_length()
+    f.close()
+    return n
+
+
+func _read_marker() -> String:
+    if not FileAccess.file_exists(MARKER_PATH):
+        return ""
+    var f: FileAccess = FileAccess.open(MARKER_PATH, FileAccess.READ)
+    if f == null:
+        return ""
+    var s: String = f.get_as_text().strip_edges().to_lower()
+    f.close()
+    return s
+
+
+func _write_marker(sha: String) -> void:
+    var f: FileAccess = FileAccess.open(MARKER_PATH, FileAccess.WRITE)
+    if f != null:
+        f.store_string(sha.to_lower())
+        f.close()
 
 
 func _mount_pack() -> bool:

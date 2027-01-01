@@ -721,6 +721,18 @@ func _ready() -> void:
                 failures.append("boot mounted a pack that should not exist in smoke env")
             var boot_probe: bool = bool(boot.call("_probe_pack"))
             print("boot probe in smoke env (disk files exist, any value ok): ", boot_probe)
+            # Pack version gate: a pack left by an older APK must be
+            # rejected (a mounted pack shadows the shell's newer
+            # code/shaders, so an APK update would otherwise change
+            # nothing on device), while the current pack passes.
+            var bfresh_cur: bool = bool(boot.call("pack_is_fresh", "abc123", "ABC123", 100, 100))
+            var bfresh_stale: bool = bool(boot.call("pack_is_fresh", "old999", "abc123", 100, 100))
+            var bfresh_nomarker: bool = bool(boot.call("pack_is_fresh", "", "abc123", 100, 100))
+            var bfresh_trunc: bool = bool(boot.call("pack_is_fresh", "abc123", "abc123", 50, 100))
+            var bfresh_dev: bool = bool(boot.call("pack_is_fresh", "", "", 100, 0))
+            print("boot pack gate: cur=", bfresh_cur, " stale=", bfresh_stale, " nomarker=", bfresh_nomarker, " trunc=", bfresh_trunc, " dev=", bfresh_dev)
+            if not bfresh_cur or bfresh_stale or bfresh_nomarker or bfresh_trunc or not bfresh_dev:
+                failures.append("boot pack freshness gate wrong")
             boot.queue_free()
             await get_tree().process_frame
 
