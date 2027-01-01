@@ -130,9 +130,12 @@ static func preload_assets() -> void:
     _terrain_mat = ShaderMaterial.new()
     _terrain_mat.shader = TerrainShader
     var terr_sm := _terrain_mat as ShaderMaterial
-    terr_sm.set_shader_parameter("detail_map", _make_base_detail(256))
-    terr_sm.set_shader_parameter("surface_map", _make_surface_detail(256))
-    terr_sm.set_shader_parameter("bump_map", _make_bump_detail(256))
+    var photo_detail := load_baked_texture("terrain_detail.dat")
+    terr_sm.set_shader_parameter("detail_map", photo_detail if photo_detail != null else _make_base_detail(256))
+    var photo_surface := load_baked_texture("terrain_surface.dat")
+    terr_sm.set_shader_parameter("surface_map", photo_surface if photo_surface != null else _make_surface_detail(256))
+    var photo_bump := load_baked_texture("terrain_bump.dat")
+    terr_sm.set_shader_parameter("bump_map", photo_bump if photo_bump != null else _make_bump_detail(256))
     _palette = {
         "abyss": _hsl(0.58, 0.55, 0.10),
         "oceanDeep": _hsl(0.56, 0.55, 0.16),
@@ -339,6 +342,31 @@ static func _fbm_periodic(u: float, v: float, base_period: int, octaves: int, se
         amp *= 0.5
         period *= 2
     return total / norm
+
+
+## Loads a baked photo texture shipped as a raw payload
+## (JPEG/PNG bytes in a .dat file, linear-space values) packed
+## via the export include filter. Returns null on any failure
+## so callers fall back to the procedural generators below.
+## Baked by tools/bake_terrain_textures.py (CC0 ambientCG).
+static func load_baked_texture(file_name: String) -> ImageTexture:
+    var path := "res://assets/textures/" + file_name
+    if not FileAccess.file_exists(path):
+        return null
+    var f := FileAccess.open(path, FileAccess.READ)
+    if f == null:
+        return null
+    var bytes := f.get_buffer(f.get_length())
+    f.close()
+    if bytes.is_empty():
+        return null
+    var img := Image.new()
+    if img.load_png_from_buffer(bytes) != OK and img.load_jpg_from_buffer(bytes) != OK:
+        return null
+    if img.get_format() != Image.FORMAT_RGB8:
+        img.convert(Image.FORMAT_RGB8)
+    img.generate_mipmaps()
+    return ImageTexture.create_from_image(img)
 
 
 static func _make_base_detail(size: int) -> ImageTexture:

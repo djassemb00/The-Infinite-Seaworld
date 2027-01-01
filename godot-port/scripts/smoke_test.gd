@@ -428,6 +428,22 @@ func _ready() -> void:
             failures.append("terrain material is not the detail shader")
         elif terr_mat.get_shader_parameter("detail_map") == null or terr_mat.get_shader_parameter("surface_map") == null or terr_mat.get_shader_parameter("bump_map") == null:
             failures.append("terrain detail textures unset")
+        # Baked photo textures (assets/textures/*.dat): must load
+        # at expected sizes here; on device they ship raw via the
+        # export include filter (the CI strip step asserts).
+        var baked_surface := TerrainChunk.load_baked_texture("terrain_surface.dat")
+        var baked_detail := TerrainChunk.load_baked_texture("terrain_detail.dat")
+        var baked_bump := TerrainChunk.load_baked_texture("terrain_bump.dat")
+        var baked_water := TerrainChunk.load_baked_texture("water_normal.dat")
+        if baked_surface == null or baked_surface.get_width() != 512:
+            failures.append("baked terrain_surface texture bad")
+        if baked_detail == null or baked_detail.get_width() != 512:
+            failures.append("baked terrain_detail texture bad")
+        if baked_bump == null or baked_bump.get_width() != 512:
+            failures.append("baked terrain_bump texture bad")
+        if baked_water == null or baked_water.get_width() != 256:
+            failures.append("baked water_normal texture bad")
+        print("baked textures: surface=", baked_surface, " water=", baked_water)
 
         # Touch controls: present, on-screen, and responsive to
         # injected touch/mouse input (regression guard for the
@@ -682,8 +698,8 @@ func _ready() -> void:
             print("camera fov: ", cam2.fov, " shadow dist: ", sun_node.directional_shadow_max_distance)
             if absf(cam2.fov - 60.0) > 0.1:
                 failures.append("camera fov not web 60: %f" % cam2.fov)
-            if sun_node.directional_shadow_max_distance < 290.0:
-                failures.append("shadow distance not web-scale: %f" % sun_node.directional_shadow_max_distance)
+            if sun_node.directional_shadow_max_distance < 230.0:
+                failures.append("shadow distance too low: %f" % sun_node.directional_shadow_max_distance)
             pl.global_position = saved_pos2
             pl.velocity = Vector3.ZERO
         world.set("_day_t", 0.22)

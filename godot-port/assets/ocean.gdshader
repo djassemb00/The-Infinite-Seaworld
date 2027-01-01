@@ -20,6 +20,8 @@ uniform float glitter_amt = 1.0;
 uniform vec4 sun_color : source_color = vec4(1.0, 0.7454, 0.3662, 1.0);
 uniform vec3 sun_dir = vec3(-0.45, 0.78, 0.35);
 uniform sampler2D terrain_height : filter_linear, repeat_disable;
+uniform sampler2D water_normal : filter_linear_mipmap, repeat_enable;
+uniform float water_normal_enabled = 0.0;
 uniform vec2 depth_center = vec2(0.0, 0.0);
 uniform float depth_range = 768.0;
 uniform float depth_enabled = 0.0;
@@ -90,15 +92,8 @@ vec2 ripple_gradient(vec2 p, float t, float detail) {
 	float med_amp = 0.55 + 0.45 * wave_amp;
 	g += k4 * cos(dot(p, k4) + t * (1.55 + wind_speed * 0.6)) * 0.045 * med * med_amp;
 	g += k5 * cos(dot(p, k5) + t * 1.85) * 0.025 * med * med_amp;
-	vec2 rp = p + vec2(sin(p.y * 0.13 + t * 0.40), cos(p.x * 0.11 - t * 0.30)) * 2.0;
-	vec2 k6 = vec2(0.72, -0.43);
-	vec2 k7 = vec2(-0.91, -0.57);
-	g += k6 * cos(dot(rp, k6) + t * 2.80) * 0.007 * detail;
-	g += k7 * cos(dot(rp, k7) + t * 3.30) * 0.004 * detail;
-	vec2 k8 = vec2(0.63, 0.28);
-	vec2 k9 = vec2(-0.41, 0.66);
-	g += k8 * cos(dot(p, k8) + t * 2.20) * 0.010 * detail;
-	g += k9 * cos(dot(p, k9) + t * 2.90) * 0.008 * detail;
+	// Fine chop now comes from the scrolled photo normal
+	// layer in fragment() (water_normal), not analytics.
 	return g;
 }
 
@@ -130,6 +125,17 @@ void fragment() {
 	float detail = 1.0 - smoothstep(90.0, 1200.0, cam_dist);
 	vec2 grad = ripple_gradient(world_position.xz, sim_time, detail);
 	grad *= mix(0.35, 1.0, shore_att);
+
+	// Photo micro-chop: two scrolled baked-normal layers,
+	// faded with distance like the analytic detail terms.
+	if (water_normal_enabled > 0.5) {
+		vec2 nuv1 = world_position.xz * 0.045 + wind_dir * sim_time * 0.045;
+		vec2 nuv2 = vec2(world_position.x * 0.83 - world_position.z * 0.55,
+			world_position.x * 0.55 + world_position.z * 0.83) * 0.11 - wind_dir * sim_time * 0.06;
+		vec2 nd1 = texture(water_normal, nuv1).rg * 2.0 - 1.0;
+		vec2 nd2 = texture(water_normal, nuv2).rg * 2.0 - 1.0;
+		grad += (nd1 + nd2) * 0.12 * detail;
+	}
 	vec3 n = normalize(vec3(-grad.x * 3.0, 1.0, -grad.y * 3.0));
 	if (dot(n, view_dir) < 0.0) {
 		n = -n;

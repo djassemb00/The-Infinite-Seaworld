@@ -97,15 +97,22 @@ void fragment() {
 
 	// Seasonal snow: blankets flat ground above the snow line,
 	// the cloud field breaking the edge into drifts.
+	// Seasonal snow only in winter: skip its fbm otherwise.
+	if (snow_amount > 0.001) {
 	float snow_noise = fbm3((wp.xz + cloud_offset_m * 2.0) * 0.0048);
 	float snow_mask = snow_amount
 		* smoothstep(snow_line - 70.0, snow_line + 70.0, wp.y + (snow_noise - 0.5) * 180.0)
 		* smoothstep(0.42, 0.72, wn.y);
 	alb = mix(alb, vec3(0.90, 0.93, 0.98), clamp(snow_mask, 0.0, 1.0));
+	}
 
 	// Tactile relief: screen-space derivative bump (the
 	// preview's technique), faded with distance.
-	float hgt = texture(bump_map, duv).r;
+	// Baked bump packs per-biome heights (R rock, G grass,
+	// B sand); the procedural fallback is grayscale and
+	// blends to itself.
+	vec3 bump3 = texture(bump_map, duv).rgb;
+	float hgt = mix(bump3.r, mix(bump3.b, bump3.g, grass_mix), biome_w);
 	vec2 dHd = vec2(dFdx(hgt), dFdy(hgt)) * bump_scale * dfade;
 	vec3 sp = -VERTEX;
 	vec3 vSigmaX = dFdx(sp);

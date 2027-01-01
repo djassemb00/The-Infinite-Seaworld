@@ -117,7 +117,7 @@ func _setup_environment() -> void:
 
     _sun = DirectionalLight3D.new()
     _sun.shadow_enabled = true
-    _sun.directional_shadow_max_distance = 300.0
+    _sun.directional_shadow_max_distance = 240.0  # perf: casters past ~240 m sit in fog
     _sun.light_energy = 1.1
     add_child(_sun)
 
@@ -144,6 +144,10 @@ func _setup_ocean() -> void:
     _depth_texture = ImageTexture.create_from_image(_depth_image)
     _ocean_mat.set_shader_parameter("terrain_height", _depth_texture)
     _ocean_mat.set_shader_parameter("depth_enabled", 0.0)
+    var water_n := TerrainChunk.load_baked_texture("water_normal.dat")
+    if water_n != null:
+        _ocean_mat.set_shader_parameter("water_normal", water_n)
+        _ocean_mat.set_shader_parameter("water_normal_enabled", 1.0)
     _ocean.mesh = plane
     _ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(_ocean)
