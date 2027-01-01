@@ -14,6 +14,7 @@ extends Control
 
 const PACK_PATH := "user://seaworld-assets.pck"
 const TMP_PATH := "user://seaworld-assets.pck.tmp"
+const MARKER_PATH := "user://seaworld-assets.sha"
 const WORLD_SCENE := "res://scenes/main.tscn"
 const FALLBACK_URL := "https://github.com/djassemb00/The-Infinite-Seaworld/releases/latest/download/seaworld-assets.pck"
 const INFO_PATH := "res://pack_info.json"
