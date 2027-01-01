@@ -5,9 +5,9 @@ values, loaded at runtime by TerrainChunk.load_baked_texture()).
 
 Sources (all CC0 1.0, ambientCG via the zuujis-cc0 GitHub mirrors;
 fetch with sparse checkouts of the per-category repos, 1K-JPG sets):
-  grass  Grass004_1K-JPG_Color.jpg        (ambientcg-materials-grass)
+  grass  Grass001_1K-JPG_Color.jpg        (ambientcg-materials-grass)
   sand   Ground026_1K-JPG_Color.jpg       (ambientcg-materials-ground-2)
-  rock   Rock026_1K-JPG_Color.jpg         (ambientcg-materials-rock)
+  rock   Rock001_1K-JPG_Color.jpg         (ambientcg-materials-rock)
   heights: the matching *_Displacement.jpg maps.
 
 Pipeline per colour map: gentle wrap-crossfade seamlessize ->
@@ -86,7 +86,7 @@ def load_height(path: str, size: int) -> np.ndarray:
     h = np.asarray(im).astype(np.float32) / 255.0
     lo, hi = np.percentile(h, [1.5, 98.5])
     h = np.clip((h - lo) / max(hi - lo, 1e-6), 0.0, 1.0)
-    return (0.5 + (h - 0.5) * 0.8).astype(np.float32)
+    return (0.5 + (h - 0.5) * 0.65).astype(np.float32)
 
 
 def water_normal(n: int = 256, seed: int = 11, strength: float = 2.4,
@@ -139,15 +139,15 @@ def gray3(g: np.ndarray) -> np.ndarray:
 def main() -> int:
     os.makedirs(OUT_DIR, exist_ok=True)
     grass = load_map(os.path.join(
-        TEXSRC, "grass/Grass004/1K-JPG/Grass004_1K-JPG_Color.jpg"), 512)
+        TEXSRC, "grass/Grass001/1K-JPG/Grass001_1K-JPG_Color.jpg"), 512)
     sand = load_map(os.path.join(
         TEXSRC, "ground2/Ground026/1K-JPG/Ground026_1K-JPG_Color.jpg"), 512)
     rock = load_map(os.path.join(
-        TEXSRC, "rock/Rock026/1K-JPG/Rock026_1K-JPG_Color.jpg"), 512)
+        TEXSRC, "rock/Rock001/1K-JPG/Rock001_1K-JPG_Color.jpg"), 512)
 
-    grass_det = make_detail(grass, 0.88, 0.65, 0.30, 1.30)
-    sand_det = make_detail(sand, 0.88, 0.70, 0.35, 1.25)
-    rock_det = make_detail(rock, 0.90, 0.50, 0.32, 1.25)
+    grass_det = make_detail(grass, 0.95, 0.75, 0.45, 1.0)
+    sand_det = make_detail(sand, 0.95, 0.85, 0.48, 1.0)
+    rock_det = make_detail(rock, 0.95, 0.55, 0.48, 1.0)
 
     surface = np.stack([sand_det, grass_det, rock_det], axis=-1)
     n = save_jpeg_dat(surface, os.path.join(OUT_DIR, "terrain_surface.dat"))
@@ -160,9 +160,9 @@ def main() -> int:
           round(float(rock_det.mean()), 3))
 
     rock_h = load_height(os.path.join(
-        TEXSRC, "rock/Rock026/1K-JPG/Rock026_1K-JPG_Displacement.jpg"), 512)
+        TEXSRC, "rock/Rock001/1K-JPG/Rock001_1K-JPG_Displacement.jpg"), 512)
     grass_h = load_height(os.path.join(
-        TEXSRC, "grass/Grass004/1K-JPG/Grass004_1K-JPG_Displacement.jpg"), 512)
+        TEXSRC, "grass/Grass001/1K-JPG/Grass001_1K-JPG_Displacement.jpg"), 512)
     sand_h = load_height(os.path.join(
         TEXSRC, "ground2/Ground026/1K-JPG/Ground026_1K-JPG_Displacement.jpg"), 512)
     bump = np.stack([rock_h, grass_h, sand_h], axis=-1)

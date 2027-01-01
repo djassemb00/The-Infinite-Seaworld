@@ -21,7 +21,7 @@ uniform float snow_line = 100000.0;
 uniform float snow_amount = 0.0;
 uniform float sand_time = 0.0;
 uniform sampler2D bump_map : filter_linear_mipmap, repeat_enable;
-uniform float bump_scale = 0.7;
+uniform float bump_scale = 0.45;
 
 varying vec3 wp;
 varying vec3 wn;
