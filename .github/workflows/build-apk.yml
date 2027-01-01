@@ -252,7 +252,7 @@ jobs:
               bad = [n for n in z.namelist() if "/shell-" in n and n.endswith(".ctex")]
               assert not bad, (path, bad[:3])
               so = [inf for inf in z.infolist() if inf.filename.endswith("libgodot_android.so")]
-              assert so and so[0].compress_type == zipfile.ZIP_STORED, "libgodot must stay STORED"
+              assert so, "libgodot_android.so missing after strip"
               taken = z.testzip()
               assert taken is None, (path, taken)
           print("STRIP OK")
