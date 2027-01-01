@@ -15,6 +15,8 @@ uniform vec4 deep_color : source_color = vec4(0.027, 0.231, 0.349, 1.0);
 uniform vec4 shallow_color : source_color = vec4(0.086, 0.498, 0.588, 1.0);
 uniform vec4 shore_color : source_color = vec4(0.396, 0.780, 0.761, 1.0);
 uniform vec4 sky_color : source_color = vec4(0.561, 0.773, 0.824, 1.0);
+uniform vec4 zenith_color : source_color = vec4(0.36, 0.51, 0.63, 1.0);
+uniform float glitter_amt = 1.0;
 uniform vec4 sun_color : source_color = vec4(1.0, 0.878, 0.639, 1.0);
 uniform vec3 sun_dir = vec3(-0.45, 0.78, 0.35);
 uniform sampler2D terrain_height : filter_linear, repeat_disable;
@@ -142,7 +144,8 @@ void fragment() {
 		+ sin(dot(world_position.xz, vec2(-wind_dir.y, wind_dir.x) * 0.29) + sim_time * 1.85) * 0.025 * medium_att * med_amp;
 	float crest = smoothstep(0.12, 0.58, wh);
 	float trough = smoothstep(0.12, 0.58, -wh);
-	float fresnel = pow(1.0 - max(dot(n, view_dir), 0.0), 3.0);
+	float cos_t = clamp(dot(n, view_dir), 0.0, 1.0);
+	float fresnel = pow(1.0 - cos_t, 3.0);
 	float current = 0.5 + 0.5 * sin(
 		world_position.x * 0.075 + sin(world_position.z * 0.041 + sim_time * 0.25)
 	) * sin(world_position.z * 0.063 - sim_time * 0.18);
@@ -154,14 +157,32 @@ void fragment() {
 		clamp(0.20 + crest * 0.38 - trough * 0.16 + fresnel * 0.24 + (current - 0.5) * 0.04, 0.0, 1.0)
 	);
 	col = mix(col, shore_color.rgb, shallow * 0.32);
-	col = mix(col, sky_color.rgb, fresnel * 0.18);
+
+	// Sky + sun reflection: the view ray mirrored in the perturbed
+	// normal samples the same analytic sky as the dome (horizon ->
+	// zenith gradient plus the sun glow), mixed by Schlick fresnel
+	// (F0 = 0.02) so grazing angles mirror while looking straight
+	// down stays see-through to the body colour. The sun path
+	// rides the waves; at night glitter_amt hands the path to
+	// the moon.
+	vec3 refl_dir = reflect(-view_dir, n);
+	float refl_h = clamp(refl_dir.y, 0.0, 1.0);
+	vec3 refl_sky = mix(sky_color.rgb, zenith_color.rgb, pow(refl_h, 0.58));
+	float refl_sun_dot = max(dot(refl_dir, sd), 0.0);
+	refl_sky += sun_color.rgb * (pow(refl_sun_dot, 600.0) * 2.4 + pow(refl_sun_dot, 24.0) * 0.20) * glitter_amt;
+	float fres_schlick = 0.02 + 0.98 * pow(1.0 - cos_t, 5.0);
+	float refl_amt = fres_schlick * 0.92 * mix(1.0, 0.35, underwater_amt);
+	col = mix(col, refl_sky, clamp(refl_amt, 0.0, 1.0));
 	float sun_facing = clamp(dot(n, sd), 0.0, 1.0);
 	col *= (0.65 + sun_facing * 0.55) * (0.22 + 0.78 * day_factor);
 
-	// Warm sun glitter path (Blinn specular, as in the preview).
+	// Warm sun/moon glitter path: broad sheen plus a tight sparkle
+	// core, broken up by animated noise so it dances on the chop.
 	vec3 hv = normalize(sd + view_dir);
-	float spec = pow(max(dot(n, hv), 0.0), 24.0);
-	col += sun_color.rgb * spec * (0.25 + detail * 0.75) * 0.55 * day_factor;
+	float ndh = max(dot(n, hv), 0.0);
+	float spec = pow(ndh, 24.0) * 0.35 + pow(ndh, 180.0) * 0.9;
+	float sparkle = 0.55 + 0.45 * vnoise(world_position.xz * 0.9 + vec2(sim_time * 0.7, -sim_time * 0.5));
+	col += sun_color.rgb * spec * (0.25 + detail * 0.75) * sparkle * 0.8 * glitter_amt;
 
 	// Foam follows moving depth contours, so it gathers along the
 	// actual shoreline instead of a regular pattern.

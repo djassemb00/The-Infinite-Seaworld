@@ -534,6 +534,8 @@ func _sync_ocean_uniforms() -> void:
     _ocean_mat.set_shader_parameter("sun_dir", _sun_vec)
     _ocean_mat.set_shader_parameter("sun_color", _sun_col_s)
     _ocean_mat.set_shader_parameter("sky_color", _sky_col)
+    _ocean_mat.set_shader_parameter("zenith_color", _sky_col * 0.55)
+    _ocean_mat.set_shader_parameter("glitter_amt", clampf(_dn_day + _dn_night * _moon_illum, 0.0, 1.0))
     _ocean_mat.set_shader_parameter("day_factor", _dn_day)
     _ocean_mat.set_shader_parameter("underwater_amt", _underwater_amt)
     _ocean_mat.set_shader_parameter("wave_amp", _wave_amp_now)

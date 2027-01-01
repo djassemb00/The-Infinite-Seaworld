@@ -594,6 +594,13 @@ func _ready() -> void:
             failures.append("noon ambient colour dark: %s" % str(env3.ambient_light_color))
         if (world.get("_sky_mat") as ShaderMaterial).get_shader_parameter("sun_dir") == null:
             failures.append("sky dome sun_dir uniform unset")
+        world.call("_sync_ocean_uniforms")
+        var omat := world.get("_ocean_mat") as ShaderMaterial
+        print("ocean reflection noon: zenith=", omat.get_shader_parameter("zenith_color"), " glitter=", omat.get_shader_parameter("glitter_amt"))
+        if omat.get_shader_parameter("zenith_color") == null:
+            failures.append("ocean zenith_color uniform unset")
+        if float(omat.get_shader_parameter("glitter_amt")) < 0.8:
+            failures.append("noon ocean glitter low: %s" % str(omat.get_shader_parameter("glitter_amt")))
         world.set("_day_t", 0.0)
         world.call("_update_sun")
         var dusk_col := sun_node.light_color
@@ -611,6 +618,10 @@ func _ready() -> void:
             failures.append("midnight day factor high")
         if night_travel.dot(-moon_v) < 0.9:
             failures.append("midnight light not from moon dir")
+        world.call("_sync_ocean_uniforms")
+        print("ocean reflection midnight: glitter=", omat.get_shader_parameter("glitter_amt"))
+        if float(omat.get_shader_parameter("glitter_amt")) < 0.25:
+            failures.append("midnight moon glitter path missing")
         var wdir_v: Vector2 = world.get("_wind_dir2")
         if absf(wdir_v.length() - 1.0) > 0.01:
             failures.append("wind dir not unit: %s" % str(wdir_v))
