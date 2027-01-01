@@ -281,15 +281,27 @@ func _ready() -> void:
         var tmi := ch as MeshInstance3D
         if tmi == null or tmi.mesh == null:
             continue
-        var tmat := tmi.mesh.surface_get_material(0) as BaseMaterial3D
-        if tmat == null or not tmat.vertex_color_use_as_albedo:
+        var tmat_raw: Material = tmi.mesh.surface_get_material(0)
+        if tmat_raw == null:
+            continue
+        var tmat := tmat_raw as BaseMaterial3D
+        var tsh := tmat_raw as ShaderMaterial
+        if tmat == null and tsh == null:
+            continue
+        if tmat != null and not tmat.vertex_color_use_as_albedo:
             continue
         terr_checked = true
-        print("terrain material cull_mode: ", tmat.cull_mode, " transparency: ", tmat.transparency)
-        if tmat.cull_mode != BaseMaterial3D.CULL_DISABLED:
-            failures.append("terrain material not cull-disabled: %d" % tmat.cull_mode)
-        if tmat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-            failures.append("terrain material transparency enabled: %d" % tmat.transparency)
+        if tmat != null:
+            print("terrain material cull_mode: ", tmat.cull_mode, " transparency: ", tmat.transparency)
+            if tmat.cull_mode != BaseMaterial3D.CULL_DISABLED:
+                failures.append("terrain material not cull-disabled: %d" % tmat.cull_mode)
+            if tmat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+                failures.append("terrain material transparency enabled: %d" % tmat.transparency)
+        else:
+            var shader_path: String = tsh.shader.resource_path if tsh.shader != null else "null"
+            print("terrain material shader: ", shader_path)
+            if not shader_path.ends_with("terrain.gdshader"):
+                failures.append("terrain shader unexpected: " + shader_path)
         var tarr: Array = tmi.mesh.surface_get_arrays(0)
         var tverts: PackedVector3Array = tarr[Mesh.ARRAY_VERTEX]
         var tind: PackedInt32Array = tarr[Mesh.ARRAY_INDEX]
