@@ -403,14 +403,19 @@ func _ready() -> void:
             failures.append("hsl helper mismatch: %s" % str(ghsl))
         var cdeep: Color = TerrainChunk._color_for_height(-30.0, 0.5, 0.0, 0.0)
         var csand: Color = TerrainChunk._color_for_height(0.8, 0.5, 0.0, 0.0)
-        var csnow: Color = TerrainChunk._color_for_height(45.0, 0.5, 0.0, 0.0)
-        print("terrain colors deep/sand/snow: ", cdeep, " ", csand, " ", csnow)
+        var chigh: Color = TerrainChunk._color_for_height(45.0, 0.5, 0.0, 0.0)
+        print("terrain colors deep/sand/high: ", cdeep, " ", csand, " ", chigh)
         if not (cdeep.b > cdeep.r and (cdeep.r + cdeep.g + cdeep.b) < 0.75):
             failures.append("deep seabed colour wrong: %s" % str(cdeep))
         if not (csand.r > csand.g and csand.g > csand.b):
             failures.append("beach sand colour wrong: %s" % str(csand))
-        if not ((csnow.r + csnow.g + csnow.b) > 2.2):
-            failures.append("snow colour wrong: %s" % str(csnow))
+        if not ((chigh.r + chigh.g + chigh.b) < 1.6):
+            failures.append("high altitude should be rock (snow is shader-side): %s" % str(chigh))
+        var terr_mat := TerrainChunk._terrain_mat as ShaderMaterial
+        if terr_mat == null:
+            failures.append("terrain material is not the detail shader")
+        elif terr_mat.get_shader_parameter("detail_map") == null or terr_mat.get_shader_parameter("surface_map") == null:
+            failures.append("terrain detail textures unset")
 
         # Touch controls: present, on-screen, and responsive to
         # injected touch/mouse input (regression guard for the
@@ -662,10 +667,24 @@ func _ready() -> void:
                 failures.append("swim bob mismatch: cam.y=%f wave=%f" % [cam2.position.y, wh_now])
             if absf(cam2.rotation.z) > 0.081:
                 failures.append("swim roll out of clamp: %f" % cam2.rotation.z)
+            print("camera fov: ", cam2.fov, " shadow dist: ", sun_node.directional_shadow_max_distance)
+            if absf(cam2.fov - 60.0) > 0.1:
+                failures.append("camera fov not web 60: %f" % cam2.fov)
+            if sun_node.directional_shadow_max_distance < 290.0:
+                failures.append("shadow distance not web-scale: %f" % sun_node.directional_shadow_max_distance)
             pl.global_position = saved_pos2
             pl.velocity = Vector3.ZERO
         world.set("_day_t", 0.22)
+        world.set("_season01", 0.5)
         world.call("_update_sun")
+        var terr_mat2 := TerrainChunk._terrain_mat as ShaderMaterial
+        print("terrain uniforms: cloud_darken=", terr_mat2.get_shader_parameter("cloud_darken"), " snow_amount=", terr_mat2.get_shader_parameter("snow_amount"), " sand_time=", terr_mat2.get_shader_parameter("sand_time"))
+        if terr_mat2.get_shader_parameter("cloud_darken") == null or float(terr_mat2.get_shader_parameter("cloud_darken")) < 0.05:
+            failures.append("terrain cloud shadow darken too low: %s" % str(terr_mat2.get_shader_parameter("cloud_darken")))
+        var leaf_alb: Color = TerrainChunk.vegetation_albedo()
+        print("autumn leaf albedo: ", leaf_alb)
+        if leaf_alb.r < 0.16:
+            failures.append("autumn vegetation tint not applied: %s" % str(leaf_alb))
 
         # Boot/downloader scene (separate assets pack): loads with
         # autostart off, exposes a sane pack URL, and handles a

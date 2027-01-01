@@ -117,7 +117,7 @@ func _setup_environment() -> void:
 
     _sun = DirectionalLight3D.new()
     _sun.shadow_enabled = true
-    _sun.directional_shadow_max_distance = 180.0
+    _sun.directional_shadow_max_distance = 300.0
     _sun.light_energy = 1.1
     add_child(_sun)
 
@@ -133,9 +133,9 @@ func _setup_environment() -> void:
 func _setup_ocean() -> void:
     _ocean = MeshInstance3D.new()
     var plane := PlaneMesh.new()
-    plane.size = Vector2(3000.0, 3000.0)
-    plane.subdivide_width = 128
-    plane.subdivide_depth = 128
+    plane.size = Vector2(3200.0, 3200.0)
+    plane.subdivide_width = 192
+    plane.subdivide_depth = 192
     var mat := ShaderMaterial.new()
     mat.shader = OceanShader
     plane.material = mat
@@ -206,7 +206,7 @@ func _process(delta: float) -> void:
     _sample_wind()
     _cloud_cover = _sample_sky_weather(_sim_time, _wind_speed_ms)
     _cloud_offset += _wind_dir2 * _wind_speed_ms * delta * 0.9
-    _temp_sea = _sample_temperature(_season01, _day_t, 0.0, _cloud_cover, _sun_elevation())
+    _temp_sea = _sample_temperature(_season01, _day_t, player.global_position.y if player != null else 0.0, _cloud_cover, _sun_elevation())
     _update_sun()
     _save_timer -= delta
     if _save_timer <= 0.0:
@@ -245,6 +245,23 @@ func _process(delta: float) -> void:
     if _hud_timer <= 0.0:
         _hud_timer = 0.2
         _update_hud()
+
+
+func _season_tint() -> Color:
+    # Cyclic vegetation colour multipliers (seasons.js): spring
+    # fresh, summer deep, autumn amber, winter pale.
+    var tints: Array[Color] = [
+        Color(0.95, 1.08, 0.70),
+        Color(0.72, 1.00, 0.58),
+        Color(1.18, 0.72, 0.38),
+        Color(0.84, 0.92, 0.88),
+    ]
+    var s: float = fposmod(_season01, 1.0) * 4.0
+    var idx: int = int(floor(s)) % 4
+    var f: float = s - floor(s)
+    var ta: Color = tints[idx]
+    var tb: Color = tints[(idx + 1) % 4]
+    return ta.lerp(tb, f)
 
 
 func _sun_elevation() -> float:
@@ -337,6 +354,11 @@ func _update_sun() -> void:
     # Seasonal snow layer (baked into terrain vertex colours).
     TerrainChunk.snow_amount = (SeaNoise._sr_range(3.0, -1.0, _temp_sea) if _underwater_amt < 0.5 else 0.0)
     TerrainChunk.snow_line = clampf(_temp_sea / 0.0065, -80.0, 3000.0)
+    TerrainChunk.cloud_offset_u = _cloud_offset
+    TerrainChunk.cloud_darken_u = clampf(_cloud_cover * 0.5 * clampf((_sun_elevation() + 0.06) / 0.34, 0.0, 1.0), 0.0, 1.0) * (1.0 - _underwater_amt)
+    TerrainChunk.sand_time_u = _sim_time
+    TerrainChunk.push_terrain_uniforms()
+    TerrainChunk.set_vegetation_tint(_season_tint())
     # Sky dome uniforms.
     if _sky_mat != null:
         _sky_mat.set_shader_parameter("horizon_color", _sky_col)
@@ -667,9 +689,19 @@ func _stream(force: bool) -> void:
                     _unload_far(center)
                     return
                 var chunk := TerrainChunk.new()
-                chunk.build(c, noise, Callable(), maxi(absi(dx), absi(dz)) <= 1)
+                chunk.build(c, noise, Callable(), maxi(absi(dx), absi(dz)) <= 1, maxi(absi(dx), absi(dz)) <= 2)
                 add_child(chunk)
                 _chunks[c] = chunk
+    # Environment band (radius 2, as in the preview): chunks built
+    # earlier without nature get rebuilt once the player is near.
+    for key in _chunks.keys():
+        var kc: Vector2i = key
+        var cheb: int = maxi(absi(kc.x - center.x), absi(kc.y - center.y))
+        if cheb <= 2:
+            var kept := _chunks[key] as TerrainChunk
+            if kept != null and not kept.env_on:
+                _chunks.erase(key)
+                kept.queue_free()
     _unload_far(center)
 
 

@@ -90,7 +90,7 @@ func _ready() -> void:
     _yaw_node.add_child(_pitch_node)
     _camera = Camera3D.new()
     _camera.position = Vector3(0.0, 0.0, 7.5)
-    _camera.fov = 65.0
+    _camera.fov = 60.0
     _camera.far = 5000.0
     _pitch_node.add_child(_camera)
     _yaw_node.rotation.y = _yaw

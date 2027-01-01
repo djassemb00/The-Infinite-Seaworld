@@ -32,6 +32,7 @@ const CIV_LANDMARK_PATHS: Array[String] = [
 ]
 # Capital cities: one per CAPITAL_CELL x CAPITAL_CELL block of tiles,
 # chosen deterministically, plus a forced capital next to spawn.
+const TerrainShader := preload("res://assets/terrain.gdshader")
 const CAPITAL_CELL := 8
 const PLAZA_HEIGHT := 3.0
 const PLAZA_FLAT_R := 42.0
@@ -46,8 +47,25 @@ const HOUSE_DOOR_MASK: Array[int] = [3, 1, 3, 3, 3, 3, 3, 3, 1]
 static var _house_scenes: Array[PackedScene] = []
 static var _landmark_scenes: Array[PackedScene] = []
 static var _trunk_mesh: CylinderMesh = null
-static var _canopy_mesh: CylinderMesh = null
-static var _terrain_mat: StandardMaterial3D = null
+static var _conifer_mesh: ArrayMesh = null
+static var _broadleaf_mesh: ArrayMesh = null
+static var _palm_mesh: ArrayMesh = null
+static var _shrub_mesh: ArrayMesh = null
+static var _grass_tuft_mesh: CylinderMesh = null
+static var _rock_mesh: SphereMesh = null
+static var _terrain_mat: Material = null
+static var _conifer_mat: StandardMaterial3D = null
+static var _broadleaf_mat: StandardMaterial3D = null
+static var _palm_mat: StandardMaterial3D = null
+static var _shrub_mat: StandardMaterial3D = null
+static var cloud_offset_u := Vector2.ZERO
+static var cloud_darken_u := 0.0
+static var sand_time_u := 0.0
+const _CONIFER_BASE := Color(0.16, 0.38, 0.18)
+const _BROADLEAF_BASE := Color(0.24, 0.52, 0.20)
+const _PALM_BASE := Color(0.35, 0.55, 0.24)
+const _SHRUB_BASE := Color(0.30, 0.42, 0.20)
+const _GRASS_BASE := Color(0.32, 0.50, 0.22)
 static var _plaza_mat: StandardMaterial3D = null
 static var _house_aabbs: Array[AABB] = []
 static var _wood_mat: StandardMaterial3D = null
@@ -64,6 +82,7 @@ static var snow_amount := 0.0
 static var _assets_ready := false
 
 var chunk_coord: Vector2i
+var env_on := false
 var _civ := -1
 var _hgrid: PackedFloat32Array
 var _hcell := 1.0
@@ -108,13 +127,11 @@ static func preload_assets() -> void:
         if lsc != null:
             _make_landmark_fogproof(lsc)
 
-    _terrain_mat = StandardMaterial3D.new()
-    _terrain_mat.vertex_color_use_as_albedo = true
-    _terrain_mat.roughness = 1.0
-    # Double-sided + explicitly opaque: the ground must never
-    # vanish on any GPU/driver due to winding or alpha handling.
-    _terrain_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-    _terrain_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+    _terrain_mat = ShaderMaterial.new()
+    _terrain_mat.shader = TerrainShader
+    var terr_sm := _terrain_mat as ShaderMaterial
+    terr_sm.set_shader_parameter("detail_map", _make_base_detail(256))
+    terr_sm.set_shader_parameter("surface_map", _make_surface_detail(256))
     _palette = {
         "abyss": _hsl(0.58, 0.55, 0.10),
         "oceanDeep": _hsl(0.56, 0.55, 0.16),
@@ -175,14 +192,222 @@ static func preload_assets() -> void:
     trunk_mat.albedo_color = Color(0.36, 0.25, 0.16)
     _trunk_mesh.material = trunk_mat
 
-    _canopy_mesh = CylinderMesh.new()
-    _canopy_mesh.top_radius = 0.12
-    _canopy_mesh.bottom_radius = 1.7
-    _canopy_mesh.height = 3.4
-    _canopy_mesh.radial_segments = 8
-    var leaf_mat := StandardMaterial3D.new()
-    leaf_mat.albedo_color = Color(0.22, 0.50, 0.20)
-    _canopy_mesh.material = leaf_mat
+    _conifer_mat = StandardMaterial3D.new()
+    _conifer_mat.albedo_color = _CONIFER_BASE
+    _conifer_mat.roughness = 1.0
+    _broadleaf_mat = StandardMaterial3D.new()
+    _broadleaf_mat.albedo_color = _BROADLEAF_BASE
+    _broadleaf_mat.roughness = 1.0
+    _palm_mat = StandardMaterial3D.new()
+    _palm_mat.albedo_color = _PALM_BASE
+    _palm_mat.roughness = 1.0
+    _shrub_mat = StandardMaterial3D.new()
+    _shrub_mat.albedo_color = _SHRUB_BASE
+    _shrub_mat.roughness = 1.0
+
+    var cone1 := CylinderMesh.new()
+    cone1.top_radius = 0.06
+    cone1.bottom_radius = 1.15
+    cone1.height = 2.4
+    cone1.radial_segments = 8
+    var cone2 := CylinderMesh.new()
+    cone2.top_radius = 0.05
+    cone2.bottom_radius = 0.85
+    cone2.height = 1.9
+    cone2.radial_segments = 8
+    var cone3 := CylinderMesh.new()
+    cone3.top_radius = 0.02
+    cone3.bottom_radius = 0.5
+    cone3.height = 1.4
+    cone3.radial_segments = 8
+    _conifer_mesh = _merged_mesh([
+        [cone1, Transform3D(Basis.IDENTITY, Vector3(0.0, -0.9, 0.0))],
+        [cone2, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.45, 0.0))],
+        [cone3, Transform3D(Basis.IDENTITY, Vector3(0.0, 1.6, 0.0))],
+    ])
+    _conifer_mesh.surface_set_material(0, _conifer_mat)
+
+    var blob := SphereMesh.new()
+    blob.radius = 1.05
+    blob.height = 2.1
+    blob.radial_segments = 10
+    blob.rings = 6
+    var blob2 := SphereMesh.new()
+    blob2.radius = 0.7
+    blob2.height = 1.4
+    blob2.radial_segments = 9
+    blob2.rings = 5
+    var blob3 := SphereMesh.new()
+    blob3.radius = 0.55
+    blob3.height = 1.1
+    blob3.radial_segments = 8
+    blob3.rings = 5
+    _broadleaf_mesh = _merged_mesh([
+        [blob, Transform3D(Basis.IDENTITY.scaled(Vector3(1.0, 0.85, 1.0)), Vector3(0.0, 0.5, 0.0))],
+        [blob2, Transform3D(Basis.IDENTITY, Vector3(0.85, -0.1, 0.25))],
+        [blob2, Transform3D(Basis.IDENTITY, Vector3(-0.8, 0.0, -0.3))],
+        [blob3, Transform3D(Basis.IDENTITY, Vector3(0.15, 1.25, -0.15))],
+    ])
+    _broadleaf_mesh.surface_set_material(0, _broadleaf_mat)
+
+    var frond := CylinderMesh.new()
+    frond.top_radius = 0.02
+    frond.bottom_radius = 0.42
+    frond.height = 1.9
+    frond.radial_segments = 5
+    var frond_parts: Array = []
+    for fi in 7:
+        var fang: float = float(fi) * TAU / 7.0
+        var fbasis: Basis = Basis(Vector3.UP, fang) * Basis(Vector3(1.0, 0.0, 0.0), deg_to_rad(108.0))
+        frond_parts.append([frond, Transform3D(fbasis, Vector3(0.0, 0.35, 0.0))])
+    _palm_mesh = _merged_mesh(frond_parts)
+    _palm_mesh.surface_set_material(0, _palm_mat)
+
+    _shrub_mesh = _merged_mesh([
+        [blob2, Transform3D(Basis.IDENTITY.scaled(Vector3(1.0, 0.62, 1.0)), Vector3(0.0, 0.28, 0.0))],
+    ])
+    _shrub_mesh.surface_set_material(0, _shrub_mat)
+
+    _grass_tuft_mesh = CylinderMesh.new()
+    _grass_tuft_mesh.top_radius = 0.03
+    _grass_tuft_mesh.bottom_radius = 0.32
+    _grass_tuft_mesh.height = 0.6
+    _grass_tuft_mesh.radial_segments = 5
+    _grass_tuft_mesh.material = _grass_mat
+
+    _rock_mesh = SphereMesh.new()
+    _rock_mesh.radius = 0.6
+    _rock_mesh.height = 1.2
+    _rock_mesh.radial_segments = 7
+    _rock_mesh.rings = 5
+    _rock_mesh.material = _rock_mat
+
+
+static func _merged_mesh(parts: Array) -> ArrayMesh:
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for part in parts:
+        var pm: Mesh = part[0]
+        var pt: Transform3D = part[1]
+        st.append_from(pm, 0, pt)
+    return st.commit()
+
+
+static func _periodic_grid(period: int, seed_value: int) -> PackedFloat32Array:
+    var g := PackedFloat32Array()
+    g.resize(period * period)
+    for gy in period:
+        for gx in period:
+            g[gy * period + gx] = float(SeaNoise.hash2(gx, gy, seed_value)) / 4294967295.0
+    return g
+
+
+static func _grid_at(grid: PackedFloat32Array, period: int, ix: int, iy: int) -> float:
+    var wx: int = ((ix % period) + period) % period
+    var wy: int = ((iy % period) + period) % period
+    return grid[wy * period + wx]
+
+
+static func _fbm_periodic(u: float, v: float, base_period: int, octaves: int, seed_value: int, grids: Dictionary) -> float:
+    var total := 0.0
+    var norm := 0.0
+    var period: int = base_period
+    var amp := 0.5
+    for o in octaves:
+        var key: int = period * 1000003 + seed_value + o * 1013
+        var grid := PackedFloat32Array()
+        if grids.has(key):
+            grid.assign(grids[key])
+        else:
+            grid = _periodic_grid(period, seed_value + o * 1013)
+            grids[key] = grid
+        var fx: float = u * float(period)
+        var fy: float = v * float(period)
+        var ix: int = int(floor(fx))
+        var iy: int = int(floor(fy))
+        var tx: float = fx - floor(fx)
+        var ty: float = fy - floor(fy)
+        tx = tx * tx * (3.0 - 2.0 * tx)
+        ty = ty * ty * (3.0 - 2.0 * ty)
+        var va: float = _grid_at(grid, period, ix, iy)
+        var vb: float = _grid_at(grid, period, ix + 1, iy)
+        var vc: float = _grid_at(grid, period, ix, iy + 1)
+        var vd: float = _grid_at(grid, period, ix + 1, iy + 1)
+        total += lerpf(lerpf(va, vb, tx), lerpf(vc, vd, tx), ty) * amp
+        norm += amp
+        amp *= 0.5
+        period *= 2
+    return total / norm
+
+
+static func _make_base_detail(size: int) -> ImageTexture:
+    # Periodic fbm shade field matching the preview's terrain
+    # detail recipe (broad/middle/fine/grain weights + warm tint).
+    var img := Image.create(size, size, false, Image.FORMAT_RGB8)
+    var grids: Dictionary = {}
+    for py in size:
+        var vv: float = float(py) / float(size)
+        for px in size:
+            var uu: float = float(px) / float(size)
+            var broad: float = _fbm_periodic(uu, vv, 4, 4, 777001, grids)
+            var middle: float = _fbm_periodic(uu, vv, 16, 3, 784920, grids)
+            var fine: float = _fbm_periodic(uu, vv, 96, 2, 792414, grids)
+            var grain: float = float(SeaNoise.hash2(px, py, 800118)) / 4294967295.0
+            var shade: float = clampf(0.82 + (broad - 0.5) * 0.06 + (middle - 0.5) * 0.28 + (fine - 0.5) * 0.22 + (grain - 0.5) * 0.16, 0.0, 1.0)
+            var warmv: float = (broad - 0.5) * 0.025 + (middle - 0.5) * 0.012
+            img.set_pixel(px, py, Color(clampf(shade * (1.0 + warmv), 0.0, 1.0), shade, clampf(shade * (1.0 - warmv), 0.0, 1.0)))
+    img.generate_mipmaps()
+    return ImageTexture.create_from_image(img)
+
+
+static func _make_surface_detail(size: int) -> ImageTexture:
+    # Packed surface detail: R = sand grain + ripples, G = grass
+    # blotches + speckle (B unused by the shader blend).
+    var img := Image.create(size, size, false, Image.FORMAT_RGB8)
+    var grids: Dictionary = {}
+    for py in size:
+        var vv2: float = float(py) / float(size)
+        for px2 in size:
+            var uu2: float = float(px2) / float(size)
+            var sand_f: float = _fbm_periodic(uu2, vv2, 48, 2, 424243, grids)
+            var ripple: float = sin((float(px2) * 0.85 + float(py) * 0.30) * 0.45) * 0.5 + 0.5
+            var sand_shade: float = clampf(0.84 + (sand_f - 0.5) * 0.30 + (ripple - 0.5) * 0.10, 0.0, 1.0)
+            var grass_f: float = _fbm_periodic(uu2, vv2, 10, 3, 515151, grids)
+            var speck: float = float(SeaNoise.hash2(px2, py, 999331)) / 4294967295.0
+            var grass_shade: float = clampf(0.80 + (grass_f - 0.5) * 0.36 - (0.22 if speck < 0.07 else 0.0), 0.0, 1.0)
+            img.set_pixel(px2, py, Color(sand_shade, grass_shade, 0.82))
+    img.generate_mipmaps()
+    return ImageTexture.create_from_image(img)
+
+
+static func push_terrain_uniforms() -> void:
+    var sm := _terrain_mat as ShaderMaterial
+    if sm == null:
+        return
+    sm.set_shader_parameter("cloud_offset_m", cloud_offset_u)
+    sm.set_shader_parameter("cloud_darken", cloud_darken_u)
+    sm.set_shader_parameter("snow_line", snow_line)
+    sm.set_shader_parameter("snow_amount", snow_amount)
+    sm.set_shader_parameter("sand_time", sand_time_u)
+
+
+static func set_vegetation_tint(tint: Color) -> void:
+    if _conifer_mat != null:
+        _conifer_mat.albedo_color = _CONIFER_BASE * tint
+    if _broadleaf_mat != null:
+        _broadleaf_mat.albedo_color = _BROADLEAF_BASE * tint
+    if _palm_mat != null:
+        _palm_mat.albedo_color = _PALM_BASE * tint
+    if _shrub_mat != null:
+        _shrub_mat.albedo_color = _SHRUB_BASE * tint
+    if _grass_mat != null:
+        _grass_mat.albedo_color = _GRASS_BASE * tint
+
+
+static func vegetation_albedo() -> Color:
+    if _broadleaf_mat != null:
+        return _broadleaf_mat.albedo_color
+    return Color.BLACK
 
 
 static func _make_landmark_fogproof(scene: PackedScene) -> void:
@@ -201,7 +426,8 @@ static func _make_landmark_fogproof(scene: PackedScene) -> void:
     tmp.free()
 
 
-func build(coord: Vector2i, noise: SeaNoise, height_override: Callable = Callable(), near_player: bool = true) -> void:
+func build(coord: Vector2i, noise: SeaNoise, height_override: Callable = Callable(), near_player: bool = true, with_env: bool = true) -> void:
+    env_on = with_env
     chunk_coord = coord
     position = Vector3(coord.x * SIZE, 0.0, coord.y * SIZE)
     var origin := Vector2(coord.x * SIZE, coord.y * SIZE)
@@ -231,17 +457,19 @@ func build(coord: Vector2i, noise: SeaNoise, height_override: Callable = Callabl
     _build_mesh(heights, n, cell, noise, origin)
     _build_collision(heights, n, cell)
     if not height_override.is_valid():
-        _scatter(noise, origin, near_player)
+        _scatter(noise, origin, near_player, with_env)
 
 
 func _build_mesh(heights: PackedFloat32Array, n: int, cell: float, noise: SeaNoise = null, origin: Vector2 = Vector2.ZERO) -> void:
     var verts := PackedVector3Array()
     var normals := PackedVector3Array()
     var colors := PackedColorArray()
+    var weights := PackedVector2Array()
     var indices := PackedInt32Array()
     verts.resize(n * n)
     normals.resize(n * n)
     colors.resize(n * n)
+    weights.resize(n * n)
     for zi in n:
         for xi in n:
             var idx := zi * n + xi
@@ -263,7 +491,19 @@ func _build_mesh(heights: PackedFloat32Array, n: int, cell: float, noise: SeaNoi
                 moist = noise.moisture_at(wx2, wz2)
                 cvar = noise.variation_at(wx2, wz2)
             var cm := clampf(moist + (cvar - 0.5) * 0.24, 0.0, 1.0)
-            colors[idx] = _color_for_height(h, cm, maxf(absf(dhdx), absf(dhdz)), curv)
+            var base_col: Color = _color_for_height(h, cm, maxf(absf(dhdx), absf(dhdz)), curv)
+            var shade2: float = 0.72 + cvar * 0.56
+            var warm2: float = (cvar - 0.5) * 0.12
+            colors[idx] = Color(
+                minf(1.0, base_col.r * shade2 * (1.0 + warm2)),
+                minf(1.0, base_col.g * shade2),
+                minf(1.0, base_col.b * shade2 * (1.0 - warm2)))
+            var slope_h: float = Vector2(dhdx, dhdz).length()
+            var sand_w: float = (1.0 - _sr2(0.0, 4.0, -h)) if h < 0.0 else (1.0 - _sr2(0.2, 2.2, h))
+            var grass_w := 0.0
+            if h >= 0.0:
+                grass_w = _sr2(0.25, 0.55, cm) * (1.0 - _sr2(15.0, 32.0, h)) * (1.0 - sand_w) * (1.0 - _sr2(0.55, 0.9, slope_h))
+            weights[idx] = Vector2(clampf(sand_w, 0.0, 1.0), clampf(grass_w, 0.0, 1.0))
     for zi in RES:
         for xi in RES:
             var a := zi * n + xi
@@ -276,6 +516,7 @@ func _build_mesh(heights: PackedFloat32Array, n: int, cell: float, noise: SeaNoi
     arr[Mesh.ARRAY_VERTEX] = verts
     arr[Mesh.ARRAY_NORMAL] = normals
     arr[Mesh.ARRAY_COLOR] = colors
+    arr[Mesh.ARRAY_TEX_UV] = weights
     arr[Mesh.ARRAY_INDEX] = indices
     var mesh := ArrayMesh.new()
     mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -775,11 +1016,7 @@ static func _color_for_height(height: float, moisture: float, slope: float, curv
         target = target.lerp(_pal("wetSand"), wet * 0.72)
         var rock_amount: float = maxf(_sr2(0.25, 0.65, slope), _sr2(15.0, 32.0, height) * 0.75)
         target = target.lerp(_pal("rock"), rock_amount)
-        var snow_amt: float = _sr2(20.0, 32.0, height) * (1.0 - _sr2(0.7, 1.1, slope) * 0.35)
-        if snow_amount > 0.001 and snow_line < 3000.0:
-            var seasonal: float = _sr2(snow_line, snow_line + 8.0, height) * snow_amount * (1.0 - _sr2(0.7, 1.1, slope) * 0.35)
-            snow_amt = maxf(snow_amt, seasonal)
-        target = target.lerp(_pal("snow"), snow_amt)
+        # Snow is shader-side now (terrain.gdshader), as in the preview.
     var shade: float = 1.0 - clampf(curvature * 0.5, -0.22, 0.22)
     return Color(clampf(target.r * shade, 0.0, 1.0), clampf(target.g * shade, 0.0, 1.0), clampf(target.b * shade, 0.0, 1.0))
 
@@ -955,7 +1192,7 @@ func _build_ruins(noise: SeaNoise, origin: Vector2, rng: RandomNumberGenerator) 
     _place_treasure(root, Vector3(0.0, 0.05, 0.0), rng.randf_range(0.0, TAU))
 
 
-func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool) -> void:
+func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool, with_env: bool) -> void:
     var rng := RandomNumberGenerator.new()
     var seed_basis: int = (chunk_coord.x * 73856093) ^ (chunk_coord.y * 19349663) ^ 987643210
     rng.seed = absi(seed_basis)
@@ -1007,24 +1244,10 @@ func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool) -> void:
                 villager.setup(self, Vector3(vp.x, 0.0, vp.y), 10.0, rng.randi_range(0, 1000000000))
                 add_child(villager)
 
-    # Trees as two MultiMeshes (trunks + canopies) for one draw call each.
-    var tree_xforms: Array[Transform3D] = []
-    var tree_tries := 0
-    while tree_xforms.size() < 26 and tree_tries < 120:
-        tree_tries += 1
-        var p := Vector2(rng.randf_range(3.0, SIZE - 3.0), rng.randf_range(3.0, SIZE - 3.0))
-        var w := origin + p
-        var h: float = _ground_h(w.x, w.y, noise.height_at(w.x, w.y))
-        if h < 0.8 or h > 40.0:
-            continue
-        if _civ >= 0 and Vector2(w.x - origin.x - SIZE * 0.5, w.y - origin.y - SIZE * 0.5).length() < 22.0:
-            continue
-        var sc: float = rng.randf_range(0.8, 1.5)
-        var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc, sc))
-        tree_xforms.append(Transform3D(basis, Vector3(p.x, h - 0.1, p.y)))
-    if not tree_xforms.is_empty():
-        _add_multimesh(_trunk_mesh, tree_xforms, Vector3(0.0, 1.15, 0.0))
-        _add_multimesh(_canopy_mesh, tree_xforms, Vector3(0.0, 3.55, 0.0))
+    # Vegetation & props (preview Environment.js): species trees,
+    # shrubs, grass, rocks and outcrops inside the env band.
+    if with_env:
+        _scatter_nature(noise, origin, rng)
 
     # Floating sky island (~1 per 9 tiles, hash-distributed).
     if _hash2(chunk_coord.x * 17 + 3, chunk_coord.y * 23 + 9) % 9 == 0:
@@ -1040,7 +1263,155 @@ func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool) -> void:
         _build_capital(rng, near_player)
 
 
-func _add_multimesh(mesh: Mesh, xforms: Array[Transform3D], local_offset: Vector3) -> void:
+func _scatter_nature(noise: SeaNoise, origin: Vector2, rng: RandomNumberGenerator) -> void:
+    # Trees in three species, placed by the preview's gates
+    # (height, slope, moisture, spacing, species roll), instanced.
+    var placed_trees: Array[Vector2] = []
+    var trunks: Array[Transform3D] = []
+    var conifers: Array[Transform3D] = []
+    var broadleafs: Array[Transform3D] = []
+    var palms: Array[Transform3D] = []
+    var ttries := 0
+    while ttries < 36:
+        ttries += 1
+        var pt := Vector2(rng.randf_range(2.0, SIZE - 2.0), rng.randf_range(2.0, SIZE - 2.0))
+        var wt := origin + pt
+        var ht: float = _ground_h(wt.x, wt.y, noise.height_at(wt.x, wt.y))
+        if ht < 2.2 or ht > 1000.0:
+            continue
+        var slope_t: float = noise.slope_at(wt.x, wt.y)
+        if slope_t > 0.72:
+            continue
+        var moist_t: float = noise.moisture_at(wt.x, wt.y)
+        if moist_t < 0.16:
+            continue
+        if _civ >= 0 and Vector2(wt.x - origin.x - SIZE * 0.5, wt.y - origin.y - SIZE * 0.5).length() < 22.0:
+            continue
+        var spaced_t := true
+        for qt in placed_trees:
+            if qt.distance_to(pt) < 2.1:
+                spaced_t = false
+                break
+        if not spaced_t:
+            continue
+        var roll_t: float = rng.randf()
+        var species_t := 0
+        if ht < 11.0 and moist_t < 0.46 and roll_t < 0.42:
+            species_t = 2
+        elif (ht > 10.0 or moist_t > 0.56) and roll_t < 0.72:
+            species_t = 1
+        if species_t == 2 and (ht > 14.0 or slope_t > 0.42):
+            continue
+        placed_trees.append(pt)
+        var sc_t: float = 0.72 + rng.randf() * 0.72
+        var sy_t: float = sc_t * (0.88 + rng.randf() * 0.28)
+        if species_t == 2:
+            sy_t *= 1.3
+        var basis_t := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc_t, sy_t, sc_t))
+        var xf_t := Transform3D(basis_t, Vector3(pt.x, ht - 0.1, pt.y))
+        trunks.append(xf_t)
+        if species_t == 1:
+            conifers.append(xf_t)
+        elif species_t == 2:
+            palms.append(xf_t)
+        else:
+            broadleafs.append(xf_t)
+    if not trunks.is_empty():
+        _add_multimesh(_trunk_mesh, trunks, Vector3(0.0, 1.15, 0.0), true)
+    if not conifers.is_empty():
+        _add_multimesh(_conifer_mesh, conifers, Vector3(0.0, 3.55, 0.0), true)
+    if not broadleafs.is_empty():
+        _add_multimesh(_broadleaf_mesh, broadleafs, Vector3(0.0, 3.55, 0.0), true)
+    if not palms.is_empty():
+        _add_multimesh(_palm_mesh, palms, Vector3(0.0, 3.55, 0.0), true)
+
+    # Shrubs.
+    var placed_shrubs: Array[Vector2] = []
+    var shrubs: Array[Transform3D] = []
+    var stries := 0
+    while stries < 28:
+        stries += 1
+        var ps := Vector2(rng.randf_range(2.0, SIZE - 2.0), rng.randf_range(2.0, SIZE - 2.0))
+        var ws := origin + ps
+        var hs: float = _ground_h(ws.x, ws.y, noise.height_at(ws.x, ws.y))
+        if hs < 1.0 or hs > 1000.0 or noise.slope_at(ws.x, ws.y) > 0.9:
+            continue
+        var spaced_s := true
+        for qs in placed_shrubs:
+            if qs.distance_to(ps) < 1.3:
+                spaced_s = false
+                break
+        if not spaced_s:
+            continue
+        placed_shrubs.append(ps)
+        var sc_s: float = 0.6 + rng.randf() * 0.7
+        var basis_s := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc_s, sc_s * (0.8 + rng.randf() * 0.3), sc_s))
+        shrubs.append(Transform3D(basis_s, Vector3(ps.x, hs - 0.05, ps.y)))
+    if not shrubs.is_empty():
+        _add_multimesh(_shrub_mesh, shrubs, Vector3.ZERO)
+
+    # Grass tufts.
+    var placed_grass: Array[Vector2] = []
+    var grasses: Array[Transform3D] = []
+    var gtries := 0
+    while gtries < 52:
+        gtries += 1
+        var pg := Vector2(rng.randf_range(1.0, SIZE - 1.0), rng.randf_range(1.0, SIZE - 1.0))
+        var wg := origin + pg
+        var hg: float = _ground_h(wg.x, wg.y, noise.height_at(wg.x, wg.y))
+        if hg < 1.2 or hg > 1000.0 or noise.slope_at(wg.x, wg.y) > 0.65:
+            continue
+        var spaced_g := true
+        for qg in placed_grass:
+            if qg.distance_to(pg) < 0.8:
+                spaced_g = false
+                break
+        if not spaced_g:
+            continue
+        placed_grass.append(pg)
+        var sc_g: float = 0.7 + rng.randf() * 0.7
+        var basis_g := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc_g, sc_g, sc_g))
+        grasses.append(Transform3D(basis_g, Vector3(pg.x, hg, pg.y)))
+    if not grasses.is_empty():
+        _add_multimesh(_grass_tuft_mesh, grasses, Vector3(0.0, 0.26, 0.0))
+
+    # Rocks.
+    var rocks: Array[Transform3D] = []
+    var rtries := 0
+    while rtries < 24:
+        rtries += 1
+        var pr := Vector2(rng.randf_range(2.0, SIZE - 2.0), rng.randf_range(2.0, SIZE - 2.0))
+        var wr := origin + pr
+        var hr: float = _ground_h(wr.x, wr.y, noise.height_at(wr.x, wr.y))
+        if hr < -0.5 or hr > 1000.0 or noise.slope_at(wr.x, wr.y) > 1.3:
+            continue
+        var sc_r: float = 0.5 + rng.randf() * 1.5
+        var basis_r := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc_r * (0.8 + rng.randf() * 0.5), sc_r * 0.62, sc_r * (0.8 + rng.randf() * 0.5)))
+        rocks.append(Transform3D(basis_r, Vector3(pr.x, hr - 0.15 * sc_r, pr.y)))
+    if not rocks.is_empty():
+        _add_multimesh(_rock_mesh, rocks, Vector3.ZERO, true)
+
+    # Outcrops on high or steep ground.
+    var outcrops: Array[Transform3D] = []
+    var otries := 0
+    while otries < 60:
+        otries += 1
+        var po := Vector2(rng.randf_range(2.0, SIZE - 2.0), rng.randf_range(2.0, SIZE - 2.0))
+        var wo := origin + po
+        var ho: float = _ground_h(wo.x, wo.y, noise.height_at(wo.x, wo.y))
+        var slope_o: float = noise.slope_at(wo.x, wo.y)
+        if ho < 18.0 and slope_o <= 0.45:
+            continue
+        if ho > 1000.0:
+            continue
+        var sc_o: float = 1.2 + rng.randf() * 2.0
+        var basis_o := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc_o * (0.8 + rng.randf() * 0.5), sc_o * 0.7, sc_o * (0.8 + rng.randf() * 0.5)))
+        outcrops.append(Transform3D(basis_o, Vector3(po.x, ho - 0.3, po.y)))
+    if not outcrops.is_empty():
+        _add_multimesh(_rock_mesh, outcrops, Vector3.ZERO, true)
+
+
+func _add_multimesh(mesh: Mesh, xforms: Array[Transform3D], local_offset: Vector3, cast_shadow: bool = false) -> void:
     var mm := MultiMesh.new()
     mm.transform_format = MultiMesh.TRANSFORM_3D
     mm.mesh = mesh
@@ -1049,5 +1420,5 @@ func _add_multimesh(mesh: Mesh, xforms: Array[Transform3D], local_offset: Vector
         mm.set_instance_transform(i, xforms[i].translated_local(local_offset))
     var mmi := MultiMeshInstance3D.new()
     mmi.multimesh = mm
-    mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(mmi)
