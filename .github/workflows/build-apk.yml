@@ -251,10 +251,10 @@ jobs:
               z = zipfile.ZipFile(path)
               bad = [n for n in z.namelist() if "/shell-" in n and n.endswith(".ctex")]
               assert not bad, (path, bad[:3])
-            so = [inf for inf in z.infolist() if inf.filename.endswith("libgodot_android.so")]
-            assert so, "libgodot_android.so missing after strip"
-            raw_tex = [n for n in z.namelist() if n.endswith("assets/textures/terrain_surface.dat")]
-            assert raw_tex, ("baked terrain textures missing from", path)
+              so = [inf for inf in z.infolist() if inf.filename.endswith("libgodot_android.so")]
+              assert so, "libgodot_android.so missing after strip"
+              raw_tex = [n for n in z.namelist() if n.endswith("assets/textures/terrain_surface.dat")]
+              assert raw_tex, ("baked terrain textures missing from", path)
               taken = z.testzip()
               assert taken is None, (path, taken)
           print("STRIP OK")

@@ -361,7 +361,16 @@ static func load_baked_texture(file_name: String) -> ImageTexture:
     if bytes.is_empty():
         return null
     var img := Image.new()
-    if img.load_png_from_buffer(bytes) != OK and img.load_jpg_from_buffer(bytes) != OK:
+    var err: int
+    if bytes.size() >= 2 and bytes[0] == 0xFF and bytes[1] == 0xD8:
+        err = img.load_jpg_from_buffer(bytes)
+    elif bytes.size() >= 4 and bytes[0] == 0x89 and bytes[1] == 0x50:
+        err = img.load_png_from_buffer(bytes)
+    else:
+        err = img.load_png_from_buffer(bytes)
+        if err != OK:
+            err = img.load_jpg_from_buffer(bytes)
+    if err != OK:
         return null
     if img.get_format() != Image.FORMAT_RGB8:
         img.convert(Image.FORMAT_RGB8)
