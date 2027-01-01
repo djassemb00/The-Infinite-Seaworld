@@ -40,19 +40,26 @@ var _percent_label: Label
 var _progress: ProgressBar
 var _retry_btn: Button
 var _skip_btn: Button
+var _dbg_label: Label
+var _dbg_text := ""
+var _last_progress_msec := 0
 
 
 func _ready() -> void:
     _expected_sha = expected_sha()
     if autostart and _pack_ready():
-        if _mount_pack():
+        if _mount_pack() and _probe_pack():
             _enter_world()
             return
-        # Corrupt/stale pack: drop it and fetch a fresh one.
+        # Stale/corrupt pack (or mount/probe failure): drop it and
+        # fetch a fresh copy below.
+        _dbg("launch pack unusable -> redownload")
+        _mounted = false
         DirAccess.remove_absolute(PACK_PATH)
     _build_ui()
     if autostart:
         _start_download(pack_url())
+    _dbg("ready")
 
 
 func _build_ui() -> void:
@@ -106,6 +113,11 @@ func _build_ui() -> void:
     _skip_btn.visible = false
     _skip_btn.pressed.connect(_on_skip_pressed)
     row.add_child(_skip_btn)
+    _dbg_label = Label.new()
+    _dbg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _dbg_label.add_theme_font_size_override("font_size", 14)
+    _dbg_label.modulate = Color(0.7, 0.8, 0.9, 0.8)
+    vbox.add_child(_dbg_label)
     _set_status("تحضير الموارد...")
 
 
@@ -149,7 +161,11 @@ func _mount_pack() -> bool:
         return true
     if not _pack_ready():
         return false
-    _mounted = ProjectSettings.load_resource_pack(PACK_PATH)
+    # Absolute path: user:// resolution inside load_resource_pack
+    # is unreliable on some Android builds.
+    var abs_path: String = ProjectSettings.globalize_path(PACK_PATH)
+    _mounted = ProjectSettings.load_resource_pack(abs_path)
+    _dbg("mount=" + str(_mounted))
     return _mounted
 
 
@@ -157,10 +173,16 @@ func _enter_world() -> void:
     if _entered:
         return
     _entered = true
+    _dbg("enter_world...")
     var err: int = get_tree().change_scene_to_file(WORLD_SCENE)
+    _dbg("change_scene err=" + str(err))
     if err != OK:
         _entered = false
-        _set_status("تعذر فتح عالم اللعبة")
+        _set_status("تعذر فتح عالم اللعبة — أكمل بدون الموارد أو أعد المحاولة (خطأ %d)" % err)
+        if _retry_btn != null:
+            _retry_btn.visible = true
+        if _skip_btn != null:
+            _skip_btn.visible = true
 
 
 func _open_tmp() -> bool:
@@ -183,6 +205,7 @@ func _start_download(url: String) -> void:
     _redirects = 0
     _downloaded = 0
     _total = 0
+    _last_progress_msec = Time.get_ticks_msec()
     if _progress != null:
         _progress.value = 0.0
     if not _open_tmp():
@@ -203,6 +226,7 @@ func _connect_to(url: String) -> void:
     _requested = false
     _body_started = false
     _phase = Phase.CONNECTING
+    _last_progress_msec = Time.get_ticks_msec()
     _set_status("جاري الاتصال بالخادم...")
     _http.connect_to_host(host, port, TLSOptions.client())
 
@@ -211,6 +235,9 @@ func _process(_delta: float) -> void:
     if _phase != Phase.CONNECTING and _phase != Phase.BODY:
         return
     if _http == null:
+        return
+    if Time.get_ticks_msec() - _last_progress_msec > 45000:
+        _fail("انقطع التنزيل — تحقق من الاتصال ثم أعد المحاولة")
         return
     _http.poll()
     var st: int = _http.get_status()
@@ -233,6 +260,7 @@ func _process(_delta: float) -> void:
                 if _file != null:
                     _file.store_buffer(chunk)
                 _downloaded += chunk.size()
+                _last_progress_msec = Time.get_ticks_msec()
                 _update_progress()
         elif st == HTTPClient.STATUS_DISCONNECTED:
             _on_download_complete()
@@ -280,11 +308,19 @@ func _on_download_complete() -> void:
     if err != OK:
         _fail("تعذر حفظ الموارد على الجهاز")
         return
-    _set_status("تم تثبيت الموارد، جاري فتح العالم...")
-    if _mount_pack():
+    _dbg("download verified, mounting...")
+    if _mount_pack() and _probe_pack():
+        _dbg("probe ok, opening world")
         _enter_world()
+    elif _mounted:
+        # Mounted but textures do not resolve: treat as a bad pack,
+        # remove it so a retry downloads clean, and let the player
+        # choose retry / play-without-textures.
+        _mounted = false
+        DirAccess.remove_absolute(PACK_PATH)
+        _fail("وصلت الموارد لكنها لا تُقرأ على الجهاز — أعد التنزيل أو العب بدونها")
     else:
-        _fail("تعذر تحميل حزمة الموارد")
+        _fail("تعذر تثبيت حزمة الموارد على الجهاز")
 
 
 func _fail(msg: String) -> void:
@@ -296,6 +332,7 @@ func _fail(msg: String) -> void:
     if FileAccess.file_exists(TMP_PATH):
         DirAccess.remove_absolute(TMP_PATH)
     _set_status(msg)
+    _dbg("failed")
     if _retry_btn != null:
         _retry_btn.visible = true
     if _skip_btn != null:
@@ -319,6 +356,34 @@ func _on_retry_pressed() -> void:
 
 func _on_skip_pressed() -> void:
     _enter_world()
+
+
+func _probe_pack() -> bool:
+    # End-to-end check that imported resources actually resolve:
+    # find any building texture and load it. On device the slim APK
+    # has none on disk, so true means the mounted pack serves them.
+    var dir: DirAccess = DirAccess.open("res://.godot/imported")
+    if dir == null:
+        return false
+    var found := ""
+    dir.list_dir_begin()
+    var fname: String = dir.get_next()
+    while fname != "":
+        if fname.begins_with("shell-") and fname.ends_with(".ctex"):
+            found = fname
+            break
+        fname = dir.get_next()
+    dir.list_dir_end()
+    if found.is_empty():
+        return false
+    var tex: Texture2D = load("res://.godot/imported/" + found) as Texture2D
+    return tex != null
+
+
+func _dbg(msg: String) -> void:
+    _dbg_text = msg
+    if _dbg_label != null:
+        _dbg_label.text = "dbg: " + msg
 
 
 func _sha256_of(path: String) -> String:

@@ -688,6 +688,8 @@ func _ready() -> void:
             print("boot mounted in smoke env (want false): ", boot_mounted)
             if boot_mounted:
                 failures.append("boot mounted a pack that should not exist in smoke env")
+            var boot_probe: bool = bool(boot.call("_probe_pack"))
+            print("boot probe in smoke env (disk files exist, any value ok): ", boot_probe)
             boot.queue_free()
             await get_tree().process_frame
 
