@@ -11,13 +11,13 @@ render_mode blend_mix, cull_disabled, unshaded;
 // the player (snapped grid in world.gd) while every wave is computed
 // from world position, so the surface never swims as it recentres.
 
-uniform vec4 deep_color : source_color = vec4(0.027, 0.231, 0.349, 1.0);
-uniform vec4 shallow_color : source_color = vec4(0.086, 0.498, 0.588, 1.0);
-uniform vec4 shore_color : source_color = vec4(0.396, 0.780, 0.761, 1.0);
-uniform vec4 sky_color : source_color = vec4(0.561, 0.773, 0.824, 1.0);
+uniform vec4 deep_color : source_color = vec4(0.0021, 0.0437, 0.0998, 1.0);
+uniform vec4 shallow_color : source_color = vec4(0.0080, 0.2123, 0.3051, 1.0);
+uniform vec4 shore_color : source_color = vec4(0.1302, 0.5715, 0.5396, 1.0);
+uniform vec4 sky_color : source_color = vec4(0.2748, 0.5583, 0.6448, 1.0);
 uniform vec4 zenith_color : source_color = vec4(0.36, 0.51, 0.63, 1.0);
 uniform float glitter_amt = 1.0;
-uniform vec4 sun_color : source_color = vec4(1.0, 0.878, 0.639, 1.0);
+uniform vec4 sun_color : source_color = vec4(1.0, 0.7454, 0.3662, 1.0);
 uniform vec3 sun_dir = vec3(-0.45, 0.78, 0.35);
 uniform sampler2D terrain_height : filter_linear, repeat_disable;
 uniform vec2 depth_center = vec2(0.0, 0.0);
@@ -169,9 +169,9 @@ void fragment() {
 	float refl_h = clamp(refl_dir.y, 0.0, 1.0);
 	vec3 refl_sky = mix(sky_color.rgb, zenith_color.rgb, pow(refl_h, 0.58));
 	float refl_sun_dot = max(dot(refl_dir, sd), 0.0);
-	refl_sky += sun_color.rgb * (pow(refl_sun_dot, 600.0) * 2.4 + pow(refl_sun_dot, 24.0) * 0.20) * glitter_amt;
+	refl_sky += sun_color.rgb * (pow(refl_sun_dot, 600.0) * 1.3 + pow(refl_sun_dot, 24.0) * 0.12) * glitter_amt;
 	float fres_schlick = 0.02 + 0.98 * pow(1.0 - cos_t, 5.0);
-	float refl_amt = fres_schlick * 0.92 * mix(1.0, 0.35, underwater_amt);
+	float refl_amt = fres_schlick * 0.55 * mix(1.0, 0.35, underwater_amt);
 	col = mix(col, refl_sky, clamp(refl_amt, 0.0, 1.0));
 	float sun_facing = clamp(dot(n, sd), 0.0, 1.0);
 	col *= (0.65 + sun_facing * 0.55) * (0.22 + 0.78 * day_factor);
@@ -180,9 +180,9 @@ void fragment() {
 	// core, broken up by animated noise so it dances on the chop.
 	vec3 hv = normalize(sd + view_dir);
 	float ndh = max(dot(n, hv), 0.0);
-	float spec = pow(ndh, 24.0) * 0.35 + pow(ndh, 180.0) * 0.9;
+	float spec = pow(ndh, 24.0) * 0.30 + pow(ndh, 180.0) * 0.55;
 	float sparkle = 0.55 + 0.45 * vnoise(world_position.xz * 0.9 + vec2(sim_time * 0.7, -sim_time * 0.5));
-	col += sun_color.rgb * spec * (0.25 + detail * 0.75) * sparkle * 0.8 * glitter_amt;
+	col += sun_color.rgb * spec * (0.25 + detail * 0.75) * sparkle * 0.7 * glitter_amt;
 
 	// Foam follows moving depth contours, so it gathers along the
 	// actual shoreline instead of a regular pattern.

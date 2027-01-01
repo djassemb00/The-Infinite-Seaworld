@@ -20,6 +20,8 @@ uniform float cloud_darken = 0.0;
 uniform float snow_line = 100000.0;
 uniform float snow_amount = 0.0;
 uniform float sand_time = 0.0;
+uniform sampler2D bump_map : filter_linear_mipmap, repeat_enable;
+uniform float bump_scale = 0.7;
 
 varying vec3 wp;
 varying vec3 wn;
@@ -100,6 +102,20 @@ void fragment() {
 		* smoothstep(snow_line - 70.0, snow_line + 70.0, wp.y + (snow_noise - 0.5) * 180.0)
 		* smoothstep(0.42, 0.72, wn.y);
 	alb = mix(alb, vec3(0.90, 0.93, 0.98), clamp(snow_mask, 0.0, 1.0));
+
+	// Tactile relief: screen-space derivative bump (the
+	// preview's technique), faded with distance.
+	float hgt = texture(bump_map, duv).r;
+	vec2 dHd = vec2(dFdx(hgt), dFdy(hgt)) * bump_scale * dfade;
+	vec3 sp = -VERTEX;
+	vec3 vSigmaX = dFdx(sp);
+	vec3 vSigmaY = dFdy(sp);
+	vec3 R1 = cross(vSigmaY, NORMAL);
+	vec3 R2 = cross(NORMAL, vSigmaX);
+	float fDet = dot(vSigmaX, R1);
+	fDet *= FRONT_FACING ? 1.0 : -1.0;
+	vec3 vGrad = sign(fDet) * (dHd.x * R1 + dHd.y * R2);
+	NORMAL = normalize(abs(fDet) * NORMAL - vGrad);
 
 	ALBEDO = alb;
 	ROUGHNESS = 0.92;

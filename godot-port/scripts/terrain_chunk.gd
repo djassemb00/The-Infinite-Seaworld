@@ -132,6 +132,7 @@ static func preload_assets() -> void:
     var terr_sm := _terrain_mat as ShaderMaterial
     terr_sm.set_shader_parameter("detail_map", _make_base_detail(256))
     terr_sm.set_shader_parameter("surface_map", _make_surface_detail(256))
+    terr_sm.set_shader_parameter("bump_map", _make_bump_detail(256))
     _palette = {
         "abyss": _hsl(0.58, 0.55, 0.10),
         "oceanDeep": _hsl(0.56, 0.55, 0.16),
@@ -355,7 +356,26 @@ static func _make_base_detail(size: int) -> ImageTexture:
             var grain: float = float(SeaNoise.hash2(px, py, 800118)) / 4294967295.0
             var shade: float = clampf(0.82 + (broad - 0.5) * 0.06 + (middle - 0.5) * 0.28 + (fine - 0.5) * 0.22 + (grain - 0.5) * 0.16, 0.0, 1.0)
             var warmv: float = (broad - 0.5) * 0.025 + (middle - 0.5) * 0.012
-            img.set_pixel(px, py, Color(clampf(shade * (1.0 + warmv), 0.0, 1.0), shade, clampf(shade * (1.0 - warmv), 0.0, 1.0)))
+            img.set_pixel(px, py, Color(clampf(shade * (1.0 + warmv), 0.0, 1.0), shade, clampf(shade * (1.0 - warmv), 0.0, 1.0)).srgb_to_linear())
+    img.generate_mipmaps()
+    return ImageTexture.create_from_image(img)
+
+
+static func _make_bump_detail(size: int) -> ImageTexture:
+    # Quiet height field for screen-space bump (preview weights,
+    # fine/middle boosted slightly for small screens).
+    var img := Image.create(size, size, false, Image.FORMAT_RGB8)
+    var grids: Dictionary = {}
+    for py3 in size:
+        var vv3: float = float(py3) / float(size)
+        for px3 in size:
+            var uu3: float = float(px3) / float(size)
+            var broad3: float = _fbm_periodic(uu3, vv3, 4, 4, 777001, grids)
+            var middle3: float = _fbm_periodic(uu3, vv3, 16, 3, 784920, grids)
+            var fine3: float = _fbm_periodic(uu3, vv3, 96, 2, 792414, grids)
+            var grain3: float = float(SeaNoise.hash2(px3, py3, 800118)) / 4294967295.0
+            var hb: float = clampf(0.5 + (broad3 - 0.5) * 0.10 + (middle3 - 0.5) * 0.20 + (fine3 - 0.5) * 0.16 + (grain3 - 0.5) * 0.06, 0.0, 1.0)
+            img.set_pixel(px3, py3, Color(hb, hb, hb))
     img.generate_mipmaps()
     return ImageTexture.create_from_image(img)
 
@@ -375,7 +395,7 @@ static func _make_surface_detail(size: int) -> ImageTexture:
             var grass_f: float = _fbm_periodic(uu2, vv2, 10, 3, 515151, grids)
             var speck: float = float(SeaNoise.hash2(px2, py, 999331)) / 4294967295.0
             var grass_shade: float = clampf(0.80 + (grass_f - 0.5) * 0.36 - (0.22 if speck < 0.07 else 0.0), 0.0, 1.0)
-            img.set_pixel(px2, py, Color(sand_shade, grass_shade, 0.82))
+            img.set_pixel(px2, py, Color(sand_shade, grass_shade, 0.82).srgb_to_linear())
     img.generate_mipmaps()
     return ImageTexture.create_from_image(img)
 
@@ -494,10 +514,11 @@ func _build_mesh(heights: PackedFloat32Array, n: int, cell: float, noise: SeaNoi
             var base_col: Color = _color_for_height(h, cm, maxf(absf(dhdx), absf(dhdz)), curv)
             var shade2: float = 0.72 + cvar * 0.56
             var warm2: float = (cvar - 0.5) * 0.12
-            colors[idx] = Color(
+            var scol := Color(
                 minf(1.0, base_col.r * shade2 * (1.0 + warm2)),
                 minf(1.0, base_col.g * shade2),
                 minf(1.0, base_col.b * shade2 * (1.0 - warm2)))
+            colors[idx] = scol.srgb_to_linear()
             var slope_h: float = Vector2(dhdx, dhdz).length()
             var sand_w: float = (1.0 - _sr2(0.0, 4.0, -h)) if h < 0.0 else (1.0 - _sr2(0.2, 2.2, h))
             var grass_w := 0.0

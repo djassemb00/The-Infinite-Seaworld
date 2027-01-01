@@ -426,7 +426,7 @@ func _ready() -> void:
         var terr_mat := TerrainChunk._terrain_mat as ShaderMaterial
         if terr_mat == null:
             failures.append("terrain material is not the detail shader")
-        elif terr_mat.get_shader_parameter("detail_map") == null or terr_mat.get_shader_parameter("surface_map") == null:
+        elif terr_mat.get_shader_parameter("detail_map") == null or terr_mat.get_shader_parameter("surface_map") == null or terr_mat.get_shader_parameter("bump_map") == null:
             failures.append("terrain detail textures unset")
 
         # Touch controls: present, on-screen, and responsive to
@@ -601,12 +601,12 @@ func _ready() -> void:
         print("noon: day=", world.get("_dn_day"), " sun energy=", sun_node.light_energy, " sunvec y=", (world.get("_sun_vec") as Vector3).y, " ambient=", env3.ambient_light_energy, " ambcol=", env3.ambient_light_color, " ambsrc=", env3.ambient_light_source)
         if float(world.get("_dn_day")) < 0.9:
             failures.append("noon day factor low")
-        if sun_node.light_energy < 1.6:
-            failures.append("noon sun energy low: %f" % sun_node.light_energy)
+        if sun_node.light_energy < 0.8 or sun_node.light_energy > 1.3:
+            failures.append("noon sun energy out of web-matched range: %f" % sun_node.light_energy)
         if int(env3.ambient_light_source) != Environment.AMBIENT_SOURCE_COLOR:
             failures.append("ambient not explicit colour source")
-        if env3.ambient_light_energy < 1.0:
-            failures.append("noon ambient energy low: %f" % env3.ambient_light_energy)
+        if env3.ambient_light_energy < 0.7 or env3.ambient_light_energy > 1.0:
+            failures.append("noon ambient energy out of web-matched range: %f" % env3.ambient_light_energy)
         if env3.ambient_light_color.get_luminance() < 0.35:
             failures.append("noon ambient colour dark: %s" % str(env3.ambient_light_color))
         if (world.get("_sky_mat") as ShaderMaterial).get_shader_parameter("sun_dir") == null:
