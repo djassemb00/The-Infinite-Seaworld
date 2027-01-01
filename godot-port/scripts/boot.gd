@@ -43,6 +43,8 @@ var _skip_btn: Button
 var _dbg_label: Label
 var _dbg_text := ""
 var _last_progress_msec := 0
+var _enter_msec := 0
+var _enter_warned := false
 
 
 func _ready() -> void:
@@ -165,6 +167,8 @@ func _mount_pack() -> bool:
     # is unreliable on some Android builds.
     var abs_path: String = ProjectSettings.globalize_path(PACK_PATH)
     _mounted = ProjectSettings.load_resource_pack(abs_path)
+    if not _mounted:
+        _mounted = ProjectSettings.load_resource_pack(PACK_PATH)
     _dbg("mount=" + str(_mounted))
     return _mounted
 
@@ -173,6 +177,7 @@ func _enter_world() -> void:
     if _entered:
         return
     _entered = true
+    _enter_msec = Time.get_ticks_msec()
     _dbg("enter_world...")
     var err: int = get_tree().change_scene_to_file(WORLD_SCENE)
     _dbg("change_scene err=" + str(err))
@@ -232,11 +237,28 @@ func _connect_to(url: String) -> void:
 
 
 func _process(_delta: float) -> void:
+    # If we asked to enter the world but are somehow still the
+    # current scene after a grace period, surface the escape
+    # buttons instead of hanging silently.
+    if _entered and not _enter_warned and Time.get_ticks_msec() - _enter_msec > 8000:
+        _enter_warned = true
+        _set_status("العالم لم يفتح تلقائياً — اضغط «العب بدون الموارد» أو «إعادة المحاولة»")
+        if _retry_btn != null:
+            _retry_btn.visible = true
+        if _skip_btn != null:
+            _skip_btn.visible = true
     if _phase != Phase.CONNECTING and _phase != Phase.BODY:
         return
     if _http == null:
         return
-    if Time.get_ticks_msec() - _last_progress_msec > 45000:
+    var idle_msec: int = Time.get_ticks_msec() - _last_progress_msec
+    if _phase == Phase.BODY and _downloaded > 0 and idle_msec > 10000:
+        # Chunked encoding (no length) or a keep-alive server that
+        # never disconnects: treat a long stall after some bytes as
+        # completion and let the SHA-256 check judge integrity.
+        _on_download_complete()
+        return
+    if idle_msec > 45000:
         _fail("انقطع التنزيل — تحقق من الاتصال ثم أعد المحاولة")
         return
     _http.poll()
@@ -262,6 +284,11 @@ func _process(_delta: float) -> void:
                 _downloaded += chunk.size()
                 _last_progress_msec = Time.get_ticks_msec()
                 _update_progress()
+                if _total > 0 and _downloaded >= _total:
+                    # Byte-count completion: do NOT wait for the
+                    # server to disconnect (keep-alive never does).
+                    _on_download_complete()
+                    return
         elif st == HTTPClient.STATUS_DISCONNECTED:
             _on_download_complete()
 
@@ -293,7 +320,11 @@ func _on_body_begin() -> void:
 
 
 func _on_download_complete() -> void:
+    _phase = Phase.DONE
     _close_file()
+    if _http != null:
+        _http.close()
+        _http = null
     if _total > 0 and _downloaded < _total:
         _fail("انتهى التنزيل قبل اكتماله — حاول مجدداً")
         return
@@ -374,10 +405,10 @@ func _probe_pack() -> bool:
             break
         fname = dir.get_next()
     dir.list_dir_end()
-    if found.is_empty():
-        return false
-    var tex: Texture2D = load("res://.godot/imported/" + found) as Texture2D
-    return tex != null
+    # Listing-only probe: no resource load on the boot path, so
+    # nothing here can stall. On device the slim APK has no shell
+    # textures on disk, so a hit proves the pack is serving them.
+    return not found.is_empty()
 
 
 func _dbg(msg: String) -> void:
