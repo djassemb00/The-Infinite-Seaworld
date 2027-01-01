@@ -317,7 +317,7 @@ static func _fbm_periodic(u: float, v: float, base_period: int, octaves: int, se
         var key: int = period * 1000003 + seed_value + o * 1013
         var grid := PackedFloat32Array()
         if grids.has(key):
-            grid.assign(grids[key])
+            grid = grids[key]
         else:
             grid = _periodic_grid(period, seed_value + o * 1013)
             grids[key] = grid
@@ -1109,7 +1109,7 @@ func _build_sky_island(rng: RandomNumberGenerator) -> void:
         trunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         root.add_child(trunk)
         var canopy := MeshInstance3D.new()
-        canopy.mesh = _canopy_mesh
+        canopy.mesh = _broadleaf_mesh
         canopy.scale = Vector3(sc, sc, sc)
         canopy.position = tp + Vector3(0.0, 3.55 * sc, 0.0)
         canopy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
