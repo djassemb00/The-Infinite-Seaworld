@@ -580,11 +580,18 @@ func _ready() -> void:
         var sun_node := world.get("_sun") as DirectionalLight3D
         world.set("_day_t", 0.25)
         world.call("_update_sun")
-        print("noon: day=", world.get("_dn_day"), " sun energy=", sun_node.light_energy, " sunvec y=", (world.get("_sun_vec") as Vector3).y)
+        var env3 := world.get("_env") as Environment
+        print("noon: day=", world.get("_dn_day"), " sun energy=", sun_node.light_energy, " sunvec y=", (world.get("_sun_vec") as Vector3).y, " ambient=", env3.ambient_light_energy, " ambcol=", env3.ambient_light_color, " ambsrc=", env3.ambient_light_source)
         if float(world.get("_dn_day")) < 0.9:
             failures.append("noon day factor low")
-        if sun_node.light_energy < 0.7:
+        if sun_node.light_energy < 1.6:
             failures.append("noon sun energy low: %f" % sun_node.light_energy)
+        if int(env3.ambient_light_source) != Environment.AMBIENT_SOURCE_COLOR:
+            failures.append("ambient not explicit colour source")
+        if env3.ambient_light_energy < 1.0:
+            failures.append("noon ambient energy low: %f" % env3.ambient_light_energy)
+        if env3.ambient_light_color.get_luminance() < 0.35:
+            failures.append("noon ambient colour dark: %s" % str(env3.ambient_light_color))
         if (world.get("_sky_mat") as ShaderMaterial).get_shader_parameter("sun_dir") == null:
             failures.append("sky dome sun_dir uniform unset")
         world.set("_day_t", 0.0)
@@ -597,7 +604,9 @@ func _ready() -> void:
         world.call("_update_sun")
         var night_travel: Vector3 = -sun_node.global_transform.basis.z
         var moon_v: Vector3 = world.get("_moon_vec")
-        print("midnight: day=", world.get("_dn_day"), " energy=", sun_node.light_energy, " travel.dot(-moon)=", night_travel.dot(-moon_v))
+        print("midnight: day=", world.get("_dn_day"), " energy=", sun_node.light_energy, " travel.dot(-moon)=", night_travel.dot(-moon_v), " ambient=", env3.ambient_light_energy)
+        if env3.ambient_light_energy < 0.4:
+            failures.append("night ambient floor too low: %f" % env3.ambient_light_energy)
         if float(world.get("_dn_day")) > 0.1:
             failures.append("midnight day factor high")
         if night_travel.dot(-moon_v) < 0.9:

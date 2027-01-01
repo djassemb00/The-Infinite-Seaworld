@@ -103,10 +103,11 @@ func _setup_environment() -> void:
     sky.sky_material = _sky_mat
     _env.background_mode = Environment.BG_SKY
     _env.sky = sky
-    _env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-    _env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+    _env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    _env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
     _env.tonemap_mode = Environment.TONE_MAPPER_ACES
-    _env.ambient_light_energy = 0.45
+    _env.ambient_light_color = Color(0.62, 0.72, 0.82)
+    _env.ambient_light_energy = 1.1
     _env.fog_enabled = true
     _env.fog_light_color = Color(0.65, 0.80, 0.95)
     _env.fog_density = 0.0016
@@ -298,16 +299,29 @@ func _update_sun() -> void:
     _sky_col = _sky_col.lerp(sky_dusk, dusk * 0.5 * day + dusk * 0.25 * (1.0 - day) * clampf(elev + 0.1, 0.0, 1.0))
     if eclipse > 0.001:
         _sky_col = _sky_col.lerp(sky_night, eclipse * 0.82)
-    var day_intensity: float = 2.7 * SeaNoise._sr_range(-0.04, 0.35, elev) * (1.0 - 0.94 * eclipse)
-    var moon_intensity: float = 0.14 * (0.25 + 0.75 * _moon_illum) * night * SeaNoise._sr_range(-0.08, 0.3, _moon_vec.y)
-    _sun.light_energy = maxf(day_intensity, moon_intensity) * 0.45
+    var day_intensity: float = 2.3 * SeaNoise._sr_range(-0.04, 0.35, elev) * (1.0 - 0.94 * eclipse)
+    var moon_intensity: float = 0.22 * (0.25 + 0.75 * _moon_illum) * night * SeaNoise._sr_range(-0.08, 0.3, _moon_vec.y)
+    _sun.light_energy = maxf(day_intensity, moon_intensity)
     _sun.light_color = sun_col
     _sun.shadow_enabled = _sun.light_energy > 0.02
     if _bounce != null:
         var hemi_ground: Color = Color(0.110, 0.102, 0.086).lerp(Color(0.541, 0.498, 0.439), day)
         _bounce.light_color = hemi_ground.lerp(sun_dusk_c, dusk * 0.45)
-        _bounce.light_energy = lerpf(0.06, 0.45, day) * (1.0 - eclipse * 0.4) * 0.5
-    _env.ambient_light_energy = lerpf(0.22, 1.25, day) * (1.0 - eclipse * 0.5) * 0.8
+        _bounce.light_energy = lerpf(0.12, 0.60, day) * (1.0 - eclipse * 0.4)
+    # Explicit ambient colour driven by the cycle: guaranteeing a
+    # healthy floor everywhere (custom sky-shader radiance cannot
+    # be relied on for ambient in the Compatibility renderer).
+    var amb_day := Color(0.62, 0.72, 0.82)
+    var amb_night := Color(0.20, 0.26, 0.38)
+    var amb_col: Color = amb_night.lerp(amb_day, day)
+    amb_col = amb_col.lerp(Color(0.85, 0.62, 0.45), dusk * 0.35)
+    var amb_energy: float = lerpf(0.5, 1.2, day) * (1.0 - eclipse * 0.35)
+    if _underwater_amt > 0.001:
+        amb_col = amb_col.lerp(Color(0.10, 0.34, 0.44), _underwater_amt)
+        amb_energy = lerpf(amb_energy, 0.8, _underwater_amt)
+    _env.ambient_light_color = amb_col
+    _env.ambient_light_energy = amb_energy
+    _env.tonemap_exposure = lerpf(1.02, 1.12, day)
     # Fog: sky colour, web density model (storm haze + cold fog).
     var alt_scale: float = maxf(1.0, absf(player.global_position.y) / 1000.0) if player != null else 1.0
     var hs: float = clampf(0.021 * _wind_speed_ms * _wind_speed_ms, 0.06, 4.2)
