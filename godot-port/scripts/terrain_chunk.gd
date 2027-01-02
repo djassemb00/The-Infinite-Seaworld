@@ -89,6 +89,7 @@ static var _grass_mat: StandardMaterial3D = null
 static var _grass_tuft_mat: StandardMaterial3D = null
 static var _rock_mat: StandardMaterial3D = null
 static var _stone_mat: StandardMaterial3D = null
+static var _road_mat: StandardMaterial3D = null
 static var _crystal_mat: StandardMaterial3D = null
 static var _treasure_mat: StandardMaterial3D = null
 static var _palette: Dictionary = {}
@@ -1968,7 +1969,7 @@ func _scatter_nature(noise: SeaNoise, origin: Vector2, rng: RandomNumberGenerato
         var moist_t: float = noise.moisture_at(wt.x, wt.y)
         if moist_t < 0.16:
             continue
-        if _civ >= 0 and Vector2(wt.x - origin.x - SIZE * 0.5, wt.y - origin.y - SIZE * 0.5).length() < 22.0:
+        if _settled and (pt - Vector2(SIZE * 0.5, SIZE * 0.5)).length() < 54.0:
             continue
         var spaced_t := true
         for qt in placed_trees:
@@ -2066,6 +2067,8 @@ func _scatter_nature(noise: SeaNoise, origin: Vector2, rng: RandomNumberGenerato
         var wr := origin + pr
         var hr: float = _ground_h(wr.x, wr.y, noise.height_at(wr.x, wr.y))
         if hr < -0.5 or hr > 1000.0 or noise.slope_at(wr.x, wr.y) > 1.3:
+            continue
+        if _settled and (pr - Vector2(SIZE * 0.5, SIZE * 0.5)).length() < 52.0:
             continue
         var sc_r: float = 0.5 + rng.randf() * 1.5
         var basis_r := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc_r * (0.8 + rng.randf() * 0.5), sc_r * 0.62, sc_r * (0.8 + rng.randf() * 0.5)))
