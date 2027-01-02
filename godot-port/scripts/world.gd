@@ -37,7 +37,7 @@ var _save_timer := 10.0
 var _treasure_timer := 0.0
 var treasures_collected := 0
 var _moon: MeshInstance3D
-var _moon_mat: StandardMaterial3D
+var _moon_mat: ShaderMaterial
 var _world_map: WorldMap
 var _ocean_mat: ShaderMaterial
 var _depth_image: Image
@@ -382,22 +382,43 @@ func _update_sun() -> void:
     _sun_color = sun_col
     if _moon != null:
         var base_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
-        _moon.global_position = base_pos + _moon_vec * 2800.0
+        var mpos: Vector3 = base_pos + _moon_vec * 2800.0
+        # Keep the same face toward the player all night (tidal
+        # locking); the moon shader shades the phase terminator
+        # from the sun direction.
+        _moon.global_transform = Transform3D(Basis.looking_at(-_moon_vec.normalized()), mpos)
         _moon.visible = _moon_vec.y > -0.04
-        var bright: float = 0.15 + 0.85 * _moon_illum
-        _moon_mat.albedo_color = Color(0.85 * bright, 0.88 * bright, 0.96 * bright)
+        _moon_mat.set_shader_parameter("sun_dir", _sun_vec)
+
+
+func _load_moon_texture() -> ImageTexture:
+    # Baked real surface map (linear values in a JPEG payload),
+    # shipped like the terrain textures. Plain-grey fallback if
+    # the payload cannot be read.
+    var path := "res://assets/textures/moon.dat"
+    if FileAccess.file_exists(path):
+        var f := FileAccess.open(path, FileAccess.READ)
+        if f != null:
+            var bytes := f.get_buffer(f.get_length())
+            f.close()
+            var img := Image.new()
+            if img.load_jpg_from_buffer(bytes) == OK:
+                img.generate_mipmaps()
+                return ImageTexture.create_from_image(img)
+    var img2 := Image.create(4, 4, false, Image.FORMAT_RGB8)
+    img2.fill(Color(0.55, 0.56, 0.60))
+    return ImageTexture.create_from_image(img2)
 
 
 func _setup_moon() -> void:
-    _moon_mat = StandardMaterial3D.new()
-    _moon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    _moon_mat.albedo_color = Color(0.85, 0.88, 0.95)
-    _moon_mat.disable_fog = true
+    _moon_mat = ShaderMaterial.new()
+    _moon_mat.shader = preload("res://assets/moon.gdshader")
+    _moon_mat.set_shader_parameter("albedo", _load_moon_texture())
     var sm := SphereMesh.new()
     sm.radius = 130.0
     sm.height = 260.0
-    sm.radial_segments = 24
-    sm.rings = 16
+    sm.radial_segments = 48
+    sm.rings = 32
     sm.material = _moon_mat
     _moon = MeshInstance3D.new()
     _moon.name = "Moon"
