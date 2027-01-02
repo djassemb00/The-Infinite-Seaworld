@@ -180,7 +180,7 @@ void fragment() {
 	float refl_amt = fres_schlick * 0.55 * mix(1.0, 0.35, underwater_amt);
 	col = mix(col, refl_sky, clamp(refl_amt, 0.0, 1.0));
 	float sun_facing = clamp(dot(n, sd), 0.0, 1.0);
-	col *= (0.65 + sun_facing * 0.55) * (0.22 + 0.78 * day_factor);
+	col *= (0.85 + sun_facing * 0.35) * (0.50 + 0.50 * day_factor);
 
 	// Warm sun/moon glitter path: broad sheen plus a tight sparkle
 	// core, broken up by animated noise so it dances on the chop.

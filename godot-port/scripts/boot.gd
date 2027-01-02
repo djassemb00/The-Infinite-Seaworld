@@ -409,6 +409,7 @@ func _on_download_complete() -> void:
     if err != OK:
         _fail("تعذر حفظ الموارد على الجهاز")
         return
+    _write_marker(_expected_sha)
     _dbg("download verified, mounting...")
     if _mount_pack() and _probe_pack():
         _dbg("probe ok, opening world")

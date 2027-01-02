@@ -699,7 +699,7 @@ func _ready() -> void:
         var night_travel: Vector3 = -sun_node.global_transform.basis.z
         var moon_v: Vector3 = world.get("_moon_vec")
         print("midnight: day=", world.get("_dn_day"), " energy=", sun_node.light_energy, " travel.dot(-moon)=", night_travel.dot(-moon_v), " ambient=", env3.ambient_light_energy)
-        if env3.ambient_light_energy < 0.6:
+        if env3.ambient_light_energy < 0.75:
             failures.append("night ambient floor too low: %f" % env3.ambient_light_energy)
         if float(world.get("_dn_day")) > 0.1:
             failures.append("midnight day factor high")
