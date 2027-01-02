@@ -60,6 +60,17 @@ const SETTLE_ROAD_W := 1.45
 # GLBs at door height: bit 1 = door on local +Z (front), bit 2 =
 # door on local -Z (back). All doors are centred on their wall.
 const HOUSE_DOOR_MASK: Array[int] = [3, 1, 3, 3, 3, 3, 3, 3, 1]
+# Measured per-shell wall insets (symmetric fractions of the AABB
+# size) and eaves height ratios (roof start / total height).
+# Interiors are built inside the WALL box and capped below the
+# eaves: building to the raw AABB let floor slabs and ramps pierce
+# the walls and roof slopes (the "stairs" around the roofs).
+const HOUSE_WALL_INSET: Array = [
+    Vector2(0.022, 0.048), Vector2(0.029, 0.118), Vector2(0.016, 0.050),
+    Vector2(0.155, 0.153), Vector2(0.016, 0.050), Vector2(0.019, 0.024),
+    Vector2(0.043, 0.055), Vector2(0.081, 0.082), Vector2(0.029, 0.118),
+]
+const HOUSE_EAVES_RATIO: Array = [0.595, 0.703, 0.510, 0.753, 0.510, 0.622, 0.401, 0.742, 0.703]
 
 static var _house_scenes: Array[PackedScene] = []
 static var _landmark_scenes: Array[PackedScene] = []
@@ -918,25 +929,31 @@ func _place_treasure(parent: Node3D, pos: Vector3, yaw: float) -> void:
     root.add_child(body)
 
 
-func _build_house_interior(inst: Node3D, body: StaticBody3D, a: AABB, rng: RandomNumberGenerator) -> void:
-    var x0 := a.position.x + 0.12
-    var x1 := a.position.x + a.size.x - 0.12
-    var z0 := a.position.z + 0.12
-    var z1 := a.position.z + a.size.z - 0.12
+func _build_house_interior(inst: Node3D, body: StaticBody3D, a: AABB, rng: RandomNumberGenerator, shell_idx: int = -1) -> void:
+    var ins := Vector2(0.02, 0.03)
+    var eaves_ratio := 0.62
+    if shell_idx >= 0 and shell_idx < HOUSE_WALL_INSET.size():
+        ins = HOUSE_WALL_INSET[shell_idx]
+        eaves_ratio = float(HOUSE_EAVES_RATIO[shell_idx])
+    var x0 := a.position.x + a.size.x * ins.x + 0.06
+    var x1 := a.position.x + a.size.x * (1.0 - ins.x) - 0.06
+    var z0 := a.position.z + a.size.z * ins.y + 0.06
+    var z1 := a.position.z + a.size.z * (1.0 - ins.y) - 0.06
     var y0 := a.position.y
-    var cx := a.position.x + a.size.x * 0.5
+    var cx := (x0 + x1) * 0.5
     var cz := (z0 + z1) * 0.5
     # Stair strip along the left wall; switchback flights between
     # floors (web interiors go up to 12 stories; phone houses get
     # up to 4 floors with real walkable ramps).
     var stair_x1 := x0 + 2.0
-    var floors_total := clampi(int(round(a.size.y / FLOOR_H)), 1, 4)
-    if a.size.x < 5.5:
+    var eaves_y: float = y0 + a.size.y * eaves_ratio
+    var floors_total := clampi(int(floor((eaves_y - y0) / FLOOR_H)) + 1, 1, 4)
+    if (x1 - x0) < 5.5:
         floors_total = 1
     # Ground floor slab (visual; terrain collision is the floor).
     var floor_mi := MeshInstance3D.new()
     var fm := BoxMesh.new()
-    fm.size = Vector3(a.size.x * 0.92, 0.12, a.size.z * 0.92)
+    fm.size = Vector3(x1 - x0, 0.12, z1 - z0)
     fm.material = _wood_mat
     floor_mi.mesh = fm
     floor_mi.position = Vector3(cx, y0 + 0.32, cz)
@@ -1061,7 +1078,7 @@ func _place_house(scene_idx: int, pos: Vector3, face_dir: Vector2, s: float, rng
         var body := StaticBody3D.new()
         inst.add_child(body)
         _build_house_collision(body, _house_aabbs[scene_idx], dmask)
-        _build_house_interior(inst, body, _house_aabbs[scene_idx], rng)
+        _build_house_interior(inst, body, _house_aabbs[scene_idx], rng, scene_idx)
     return inst
 
 
