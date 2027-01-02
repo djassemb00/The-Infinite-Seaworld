@@ -51,7 +51,7 @@ static var _conifer_mesh: ArrayMesh = null
 static var _broadleaf_mesh: ArrayMesh = null
 static var _palm_mesh: ArrayMesh = null
 static var _shrub_mesh: ArrayMesh = null
-static var _grass_tuft_mesh: CylinderMesh = null
+static var _grass_tuft_mesh: ArrayMesh = null
 static var _rock_mesh: SphereMesh = null
 static var _terrain_mat: Material = null
 static var _conifer_mat: StandardMaterial3D = null
@@ -72,6 +72,7 @@ static var _wood_mat: StandardMaterial3D = null
 static var _furniture_meshes: Array[Mesh] = []
 static var _furniture_sizes: Array[Vector3] = []
 static var _grass_mat: StandardMaterial3D = null
+static var _grass_tuft_mat: StandardMaterial3D = null
 static var _rock_mat: StandardMaterial3D = null
 static var _stone_mat: StandardMaterial3D = null
 static var _crystal_mat: StandardMaterial3D = null
@@ -168,6 +169,11 @@ static func preload_assets() -> void:
     _grass_mat = StandardMaterial3D.new()
     _grass_mat.albedo_color = Color(0.35, 0.55, 0.25)
     _grass_mat.roughness = 1.0
+    _grass_tuft_mat = StandardMaterial3D.new()
+    _grass_tuft_mat.vertex_color_use_as_albedo = true
+    _grass_tuft_mat.albedo_color = Color(1.0, 1.0, 1.0)
+    _grass_tuft_mat.roughness = 0.94
+    _grass_tuft_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
     _rock_mat = StandardMaterial3D.new()
     _rock_mat.albedo_color = Color(0.45, 0.40, 0.35)
     _rock_mat.roughness = 1.0
@@ -272,12 +278,8 @@ static func preload_assets() -> void:
     ])
     _shrub_mesh.surface_set_material(0, _shrub_mat)
 
-    _grass_tuft_mesh = CylinderMesh.new()
-    _grass_tuft_mesh.top_radius = 0.03
-    _grass_tuft_mesh.bottom_radius = 0.32
-    _grass_tuft_mesh.height = 0.6
-    _grass_tuft_mesh.radial_segments = 5
-    _grass_tuft_mesh.material = _grass_mat
+    _grass_tuft_mesh = _make_grass_tuft()
+    _grass_tuft_mesh.surface_set_material(0, _grass_tuft_mat)
 
     _rock_mesh = SphereMesh.new()
     _rock_mesh.radius = 0.6
@@ -285,6 +287,46 @@ static func preload_assets() -> void:
     _rock_mesh.radial_segments = 7
     _rock_mesh.rings = 5
     _rock_mesh.material = _rock_mat
+
+
+## One faceted cone blade (preview grassGeometry cone): 5 side
+## facets with flat normals, no cap. Appended to a SurfaceTool.
+static func _cone_blade(st: SurfaceTool, radius: float, height: float, segments: int, part_xform: Transform3D, part_color: Color) -> void:
+    var apex: Vector3 = part_xform * Vector3(0.0, height * 0.5, 0.0)
+    for i in segments:
+        var a0: float = TAU * float(i) / float(segments)
+        var a1: float = TAU * float(i + 1) / float(segments)
+        var p0: Vector3 = part_xform * Vector3(cos(a0) * radius, -height * 0.5, sin(a0) * radius)
+        var p1: Vector3 = part_xform * Vector3(cos(a1) * radius, -height * 0.5, sin(a1) * radius)
+        var outward: Vector3 = part_xform.basis * Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
+        var nrm: Vector3 = (p1 - p0).cross(apex - p0)
+        if nrm.length() < 0.000001:
+            continue
+        nrm = nrm.normalized()
+        if nrm.dot(outward) < 0.0:
+            nrm = -nrm
+        st.set_color(part_color)
+        st.set_normal(nrm)
+        st.add_vertex(p0)
+        st.add_vertex(p1)
+        st.add_vertex(apex)
+
+
+## Preview grass tuft: three slim tilted cones with the exact
+## preview vertex greens (Environment.js grassGeometry).
+static func _make_grass_tuft() -> ArrayMesh:
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    _cone_blade(st, 0.13, 0.95, 5,
+        Transform3D(Basis.from_euler(Vector3(0.0, 0.0, -0.15)), Vector3(0.0, 0.47, 0.0)),
+        Color8(0x6f, 0x96, 0x52).srgb_to_linear())
+    _cone_blade(st, 0.11, 0.75, 5,
+        Transform3D(Basis.from_euler(Vector3(0.15, 0.0, 0.25)), Vector3(0.2, 0.37, 0.1)),
+        Color8(0x8c, 0xa4, 0x5b).srgb_to_linear())
+    _cone_blade(st, 0.10, 0.65, 5,
+        Transform3D(Basis.from_euler(Vector3(-0.2, 0.0, -0.28)), Vector3(-0.18, 0.32, -0.08)),
+        Color8(0x52, 0x7c, 0x49).srgb_to_linear())
+    return st.commit()
 
 
 static func _merged_mesh(parts: Array) -> ArrayMesh:
@@ -459,6 +501,8 @@ static func set_vegetation_tint(tint: Color) -> void:
         _shrub_mat.albedo_color = _SHRUB_BASE * tint
     if _grass_mat != null:
         _grass_mat.albedo_color = _GRASS_BASE * tint
+    if _grass_tuft_mat != null:
+        _grass_tuft_mat.albedo_color = tint
 
 
 static func vegetation_albedo() -> Color:
@@ -1408,30 +1452,27 @@ func _scatter_nature(noise: SeaNoise, origin: Vector2, rng: RandomNumberGenerato
     if not shrubs.is_empty():
         _add_multimesh(_shrub_mesh, shrubs, Vector3.ZERO)
 
-    # Grass tufts.
-    var placed_grass: Array[Vector2] = []
+    # Grass tufts (preview parity: Environment.js 'grass' --
+    # 52 candidates, land & height >= 0.8, slope <= 0.72, 18%
+    # random rejection, no spacing, scale 0.5-1.35 with Y
+    # stretch 0.75-1.25, per-instance tint factor 0.72-1.28).
     var grasses: Array[Transform3D] = []
+    var grass_colors: Array[Color] = []
     var gtries := 0
     while gtries < 52:
         gtries += 1
         var pg := Vector2(rng.randf_range(1.0, SIZE - 1.0), rng.randf_range(1.0, SIZE - 1.0))
         var wg := origin + pg
         var hg: float = _ground_h(wg.x, wg.y, noise.height_at(wg.x, wg.y))
-        if hg < 1.2 or hg > 1000.0 or noise.slope_at(wg.x, wg.y) > 0.65:
+        if hg < 0.8 or hg > 1000.0 or noise.slope_at(wg.x, wg.y) > 0.72 or rng.randf() < 0.18:
             continue
-        var spaced_g := true
-        for qg in placed_grass:
-            if qg.distance_to(pg) < 0.8:
-                spaced_g = false
-                break
-        if not spaced_g:
-            continue
-        placed_grass.append(pg)
-        var sc_g: float = 0.7 + rng.randf() * 0.7
-        var basis_g := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc_g, sc_g, sc_g))
+        var sc_g: float = 0.5 + rng.randf() * 0.85
+        var basis_g := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc_g, sc_g * (0.75 + rng.randf() * 0.5), sc_g))
         grasses.append(Transform3D(basis_g, Vector3(pg.x, hg, pg.y)))
+        var gf: float = 0.72 + rng.randf() * 0.56
+        grass_colors.append(Color(gf, gf, gf))
     if not grasses.is_empty():
-        _add_multimesh(_grass_tuft_mesh, grasses, Vector3(0.0, 0.26, 0.0))
+        _add_multimesh(_grass_tuft_mesh, grasses, Vector3.ZERO, false, grass_colors)
 
     # Rocks.
     var rocks: Array[Transform3D] = []
@@ -1469,13 +1510,17 @@ func _scatter_nature(noise: SeaNoise, origin: Vector2, rng: RandomNumberGenerato
         _add_multimesh(_rock_mesh, outcrops, Vector3.ZERO, true)
 
 
-func _add_multimesh(mesh: Mesh, xforms: Array[Transform3D], local_offset: Vector3, cast_shadow: bool = false) -> void:
+func _add_multimesh(mesh: Mesh, xforms: Array[Transform3D], local_offset: Vector3, cast_shadow: bool = false, colors: Array = []) -> void:
     var mm := MultiMesh.new()
     mm.transform_format = MultiMesh.TRANSFORM_3D
+    if not colors.is_empty():
+        mm.use_colors = true
     mm.mesh = mesh
     mm.instance_count = xforms.size()
     for i in xforms.size():
         mm.set_instance_transform(i, xforms[i].translated_local(local_offset))
+        if not colors.is_empty():
+            mm.set_instance_color(i, colors[i])
     var mmi := MultiMeshInstance3D.new()
     mmi.multimesh = mm
     mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -444,6 +444,22 @@ func _ready() -> void:
         if baked_water == null or baked_water.get_width() != 256:
             failures.append("baked water_normal texture bad")
         print("baked textures: surface=", baked_surface, " water=", baked_water)
+        # Grass tufts mirror the preview: three tilted blade
+        # cones with vertex colours (45 verts), vertex-colour
+        # material, no shadow casting.
+        var tuft_mesh := TerrainChunk._grass_tuft_mesh
+        if tuft_mesh == null:
+            failures.append("grass tuft mesh missing")
+        else:
+            var tuft_arrs: Array = tuft_mesh.surface_get_arrays(0)
+            var tuft_colors: PackedColorArray = tuft_arrs[Mesh.ARRAY_COLOR]
+            var tuft_verts: PackedVector3Array = tuft_arrs[Mesh.ARRAY_VERTEX]
+            print("grass tuft verts=", tuft_verts.size(), " colors=", tuft_colors.size())
+            if tuft_verts.size() != 45 or tuft_colors.is_empty():
+                failures.append("grass tuft mesh not preview 3-cone fan")
+        var tuft_mat := TerrainChunk._grass_tuft_mat as StandardMaterial3D
+        if tuft_mat == null or not tuft_mat.vertex_color_use_as_albedo:
+            failures.append("grass tuft material not vertex-coloured")
 
         # Touch controls: present, on-screen, and responsive to
         # injected touch/mouse input (regression guard for the
