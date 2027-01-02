@@ -308,7 +308,7 @@ func _update_sun() -> void:
     _sun.global_transform = Transform3D(Basis.looking_at(-light_dir), _sun.global_position)
     var sky_day := Color(0.663, 0.788, 0.831)
     var sky_dusk := Color(0.867, 0.604, 0.408)
-    var sky_night := Color(0.09, 0.15, 0.25)
+    var sky_night := Color(0.16, 0.24, 0.38)
     var sun_day_c := Color(1.0, 0.953, 0.878)
     var sun_dusk_c := Color(1.0, 0.561, 0.247)
     var moon_c := Color(0.616, 0.722, 0.867)
