@@ -1,0 +1,1308 @@
++ echo '=== INSTALL ANDROID SDK ==='
+=== INSTALL ANDROID SDK ===
++ env
++ grep -iE 'android|java'
+SELENIUM_JAR_PATH=/usr/share/java/selenium-server.jar
+JAVA_HOME_11_X64=/usr/lib/jvm/temurin-11-jdk-amd64
+JAVA_HOME_25_X64=/usr/lib/jvm/temurin-25-jdk-amd64
+JAVA_HOME=/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+ANDROID_NDK=/usr/local/lib/android/sdk/ndk/27.3.13750724
+ANDROID_NDK_LATEST_HOME=/usr/local/lib/android/sdk/ndk/30.0.16248370
+JAVA_HOME_21_X64=/usr/lib/jvm/temurin-21-jdk-amd64
+JAVA_HOME_17_X64=/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/27.3.13750724
+ANDROID_HOME=/usr/local/lib/android/sdk
+ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+ANDROID_NDK_ROOT=/usr/local/lib/android/sdk/ndk/27.3.13750724
+PATH=/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
+GITHUB_WORKFLOW=Build Android APK (Godot)
++ export ANDROID_HOME=/home/runner/android-sdk
++ ANDROID_HOME=/home/runner/android-sdk
++ export ANDROID_SDK_ROOT=/home/runner/android-sdk
++ ANDROID_SDK_ROOT=/home/runner/android-sdk
++ mkdir -p /home/runner/android-sdk/cmdline-tools
++ curl -L -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0100 146.4M 100 146.4M   0      0 477.3M      0                              0100 146.4M 100 146.4M   0      0 477.2M      0                              0100 146.4M 100 146.4M   0      0 477.1M      0                              0
++ unzip -o /tmp/cmdtools.zip -d /home/runner/android-sdk/cmdline-tools
+Archive:  /tmp/cmdtools.zip
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/bin/avdmanager  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/bin/sdkmanager  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/bin/retrace  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/bin/resourceshrinker  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/bin/apkanalyzer  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/bin/lint  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/bin/screenshot2  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/bin/profgen  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/sdklib/libavdmanager_lib.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/sdklib/sdklib.core.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/common/tools.common.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/annotations/annotations.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/google/guava/guava/31.1-jre/guava-31.1-jre.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/google/guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/checkerframework/checker-qual/3.21.2/checker-qual-3.21.2.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/google/errorprone/error_prone_annotations/2.16/error_prone_annotations-2.16.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/google/j2objc/j2objc-annotations/1.3/j2objc-annotations-1.3.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/net/java/dev/jna/jna-platform/5.6.0/jna-platform-5.6.0.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/net/java/dev/jna/jna/5.6.0/jna-5.6.0.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/jetbrains/kotlin/kotlin-stdlib-jdk8/1.9.0/kotlin-stdlib-jdk8-1.9.0.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/jetbrains/kotlin/kotlin-stdlib/1.9.0/kotlin-stdlib-1.9.0.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/jetbrains/kotlin/kotlin-stdlib-common/1.9.0/kotlin-stdlib-common-1.9.0.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/jetbrains/annotations/13.0/annotations-13.0.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/jetbrains/kotlin/kotlin-stdlib-jdk7/1.9.0/kotlin-stdlib-jdk7-1.9.0.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/device_validator/tools.dvlib.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/layoutlib-api/tools.layoutlib-api.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/net/sf/kxml/kxml2/2.3.0/kxml2-2.3.0.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/repository/tools.repository.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/analytics-library/shared/tools.analytics-shared.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/analytics-library/protos/src/main/proto/proto.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/google/protobuf/protobuf-java/3.19.3/protobuf-java-3.19.3.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/google/code/gson/gson/2.10/gson-2.10.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/google/jimfs/jimfs/1.1/jimfs-1.1.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/sun/activation/javax.activation/1.2.0/javax.activation-1.2.0.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/apache/commons/commons-compress/1.21/commons-compress-1.21.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/glassfish/jaxb/jaxb-runtime/2.3.2/jaxb-runtime-2.3.2.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/jakarta/xml/bind/jakarta.xml.bind-api/2.3.2/jakarta.xml.bind-api-2.3.2.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/jakarta/activation/jakarta.activation-api/1.2.1/jakarta.activation-api-1.2.1.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/glassfish/jaxb/txw2/2.3.2/txw2-2.3.2.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/sun/istack/istack-commons-runtime/3.0.8/istack-commons-runtime-3.0.8.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/jvnet/staxex/stax-ex/1.8.1/stax-ex-1.8.1.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/sun/xml/fastinfoset/FastInfoset/1.2.16/FastInfoset-1.2.16.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/apache/httpcomponents/httpmime/4.5.6/httpmime-4.5.6.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/apache/httpcomponents/httpclient/4.5.14/httpclient-4.5.14.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/commons-logging/commons-logging/1.2/commons-logging-1.2.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/commons-codec/commons-codec/1.15/commons-codec-1.15.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/sdklib/libsdkmanager_lib.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/r8.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/build-system/shrinker/libshrinker.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/build-system/aapt2-proto/aapt2-proto.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/sdk-common/tools.sdk-common.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/ddmlib/tools.ddmlib.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/sdklib/tools.sdklib.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/javax/inject/javax.inject/1/javax.inject-1.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/bouncycastle/bcpkix-jdk15on/1.67/bcpkix-jdk15on-1.67.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/bouncycastle/bcprov-jdk15on/1.67/bcprov-jdk15on-1.67.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/jetbrains/intellij/deps/trove4j/1.0.20200330/trove4j-1.0.20200330.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/jetbrains/kotlin/kotlin-reflect/1.9.0/kotlin-reflect-1.9.0.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/xerces/xercesImpl/2.12.0/xercesImpl-2.12.0.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/xml-apis/xml-apis/1.4.01/xml-apis-1.4.01.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/apkparser/cli/analyzer-cli.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/apkparser/tools.binary-resources.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/apkparser/analyzer/analyzer.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/archive-patcher/explainer.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/archive-patcher/generator.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/archive-patcher/shared.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/android/tools/smali/smali-baksmali/3.0.3/smali-baksmali-3.0.3.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/android/tools/smali/smali-util/3.0.3/smali-util-3.0.3.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/android/tools/smali/smali-dexlib2/3.0.3/smali-dexlib2-3.0.3.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/com/beust/jcommander/1.78/jcommander-1.78.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/profgen/profgen/libprofgen.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/ow2/asm/asm/9.2/asm-9.2.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/net/sf/jopt-simple/jopt-simple/4.9/jopt-simple-4.9.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/lint/cli/cli.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/lint/tools.lint-api.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/lint/tools.lint-model.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/build-system/builder-model/builder-model.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/lint-psi/intellij-core/intellij-core-mvn.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/lint-psi/kotlin-compiler/kotlin-compiler-mvn.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/lint-psi/uast/uast.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/build-system/tools.manifest-merger.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/commons-io/commons-io/2.4/commons-io-2.4.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/ow2/asm/asm-tree/9.2/asm-tree-9.2.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/lint/tools.lint-checks.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/lint/lint-checks-proto.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/ow2/asm/asm-analysis/9.2/asm-analysis-9.2.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/analytics-library/tracker/tools.analytics-tracker.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/misc/screenshot2/libscreenshot2lib.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/profgen/profgen-cli/libprofgen-cli-lib.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/external/org/jetbrains/kotlinx/kotlinx-cli-jvm/0.3.1/kotlinx-cli-jvm-0.3.1.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/avdmanager-classpath.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/sdkmanager-classpath.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/retrace-classpath.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/resourceshrinker-classpath.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/apkanalyzer-classpath.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/lint-classpath.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/screenshot2-classpath.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/profgen-classpath.jar  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/source.properties  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/NOTICE.txt  
+ extracting: /home/runner/android-sdk/cmdline-tools/cmdline-tools/lib/README  
++ mv /home/runner/android-sdk/cmdline-tools/cmdline-tools /home/runner/android-sdk/cmdline-tools/latest
++ export PATH=/home/runner/android-sdk/cmdline-tools/latest/bin:/home/runner/android-sdk/platform-tools:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ PATH=/home/runner/android-sdk/cmdline-tools/latest/bin:/home/runner/android-sdk/platform-tools:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ echo ANDROID_HOME=/home/runner/android-sdk
++ echo ANDROID_SDK_ROOT=/home/runner/android-sdk
++ echo /home/runner/android-sdk/cmdline-tools/latest/bin
++ echo /home/runner/android-sdk/platform-tools
++ yes
++ sdkmanager --licenses
+yes: standard output: Broken pipe
++ sdkmanager 'platforms;android-34' 'build-tools;34.0.0' platform-tools
+Loading package information...                                                  Loading local repository...                                                     [                                       ] 3% Loading local repository...        [                                       ] 3% Fetch remote repository...         [=                                      ] 3% Fetch remote repository...         [=                                      ] 4% Fetch remote repository...         [=                                      ] 5% Fetch remote repository...         [==                                     ] 5% Fetch remote repository...         [==                                     ] 6% Fetch remote repository...         [==                                     ] 7% Fetch remote repository...         [==                                     ] 7% Computing updates...               [===                                    ] 8% Computing updates...               [===                                    ] 10% Computing updates...              [===                                    ] 10% Installing Android SDK Platform-To[===                                    ] 10% Downloading platform-tools_r37.0.3[====                                   ] 10% Downloading platform-tools_r37.0.3[====                                   ] 11% Downloading platform-tools_r37.0.3[====                                   ] 12% Downloading platform-tools_r37.0.3[=====                                  ] 13% Downloading platform-tools_r37.0.3[=====                                  ] 14% Downloading platform-tools_r37.0.3[=====                                  ] 15% Downloading platform-tools_r37.0.3[======                                 ] 15% Downloading platform-tools_r37.0.3[======                                 ] 16% Downloading platform-tools_r37.0.3[======                                 ] 17% Downloading platform-tools_r37.0.3[=======                                ] 18% Downloading platform-tools_r37.0.3[=======                                ] 18% Unzipping...                      [=======                                ] 18% Unzipping... platform-tools/NOTICE[=======                                ] 18% Unzipping... platform-tools/adb   [=======                                ] 19% Unzipping... platform-tools/adb   [=======                                ] 20% Unzipping... platform-tools/adb   [========                               ] 20% Unzipping... platform-tools/adb   [========                               ] 21% Unzipping... platform-tools/adb   [========                               ] 21% Unzipping... platform-tools/etc1to[========                               ] 22% Unzipping... platform-tools/etc1to[========                               ] 22% Unzipping... platform-tools/fastbo[=========                              ] 23% Unzipping... platform-tools/fastbo[=========                              ] 23% Unzipping... platform-tools/hprof-[=========                              ] 23% Unzipping... platform-tools/lib64/[=========                              ] 23% Unzipping... platform-tools/make_f[=========                              ] 23% Unzipping... platform-tools/mke2fs[=========                              ] 24% Unzipping... platform-tools/mke2fs[=========                              ] 24% Unzipping... platform-tools/source[=========                              ] 24% Unzipping... platform-tools/sqlite[=========                              ] 25% Unzipping... platform-tools/sqlite[===============                        ] 40% Unzipping... platform-tools/sqlite[===============                        ] 40% Installing Android SDK Build-Tools[===============                        ] 40% Downloading build-tools_r34-linux.[================                       ] 40% Downloading build-tools_r34-linux.[================                       ] 41% Downloading build-tools_r34-linux.[================                       ] 42% Downloading build-tools_r34-linux.[=================                      ] 43% Downloading build-tools_r34-linux.[=================                      ] 44% Downloading build-tools_r34-linux.[=================                      ] 45% Downloading build-tools_r34-linux.[==================                     ] 45% Downloading build-tools_r34-linux.[==================                     ] 46% Downloading build-tools_r34-linux.[==================                     ] 47% Downloading build-tools_r34-linux.[==================                     ] 48% Downloading build-tools_r34-linux.[==================                     ] 48% Unzipping... platform-tools/sqlite[==================                     ] 48% Unzipping... android-14/NOTICE.txt[===================                    ] 48% Unzipping... android-14/NOTICE.txt[===================                    ] 48% Unzipping... android-14/aapt      [===================                    ] 48% Unzipping... android-14/aapt2     [===================                    ] 48% Unzipping... android-14/aarch64-li[===================                    ] 48% Unzipping... android-14/aidl      [===================                    ] 48% Unzipping... android-14/apksigner [===================                    ] 48% Unzipping... android-14/arm-linux-[===================                    ] 48% Unzipping... android-14/bcc_compat[===================                    ] 48% Unzipping... android-14/core-lambd[===================                    ] 48% Unzipping... android-14/d8        [===================                    ] 48% Unzipping... android-14/dexdump   [===================                    ] 48% Unzipping... android-14/i686-linux[===================                    ] 48% Unzipping... android-14/lld       [===================                    ] 48% Unzipping... android-14/llvm-rs-cc[===================                    ] 48% Unzipping... android-14/mipsel-lin[===================                    ] 48% Unzipping... android-14/runtime.pr[===================                    ] 48% Unzipping... android-14/source.pro[===================                    ] 48% Unzipping... android-14/split-sele[===================                    ] 48% Unzipping... android-14/x86_64-lin[===================                    ] 48% Unzipping... android-14/zipalign  [===================                    ] 48% Unzipping... android-14/lib/apksig[===================                    ] 49% Unzipping... android-14/lib/apksig[===================                    ] 49% Unzipping... android-14/lib/d8.jar[===================                    ] 50% Unzipping... android-14/lib/d8.jar[===================                    ] 50% Unzipping... android-14/lib64/libL[====================                   ] 50% Unzipping... android-14/lib64/libL[====================                   ] 51% Unzipping... android-14/lib64/libL[====================                   ] 51% Unzipping... android-14/lib64/libb[====================                   ] 51% Unzipping... android-14/lib64/libc[====================                   ] 52% Unzipping... android-14/lib64/libc[====================                   ] 52% Unzipping... android-14/lld-bin/ll[=====================                  ] 53% Unzipping... android-14/lld-bin/ll[=====================                  ] 54% Unzipping... android-14/lld-bin/ll[=====================                  ] 54% Unzipping... android-14/renderscri[=====================                  ] 55% Unzipping... android-14/renderscri[===========================            ] 70% Unzipping... android-14/renderscri[===========================            ] 70% Installing Android SDK Platform 34[===========================            ] 70% Downloading platform-34-ext7_r03.z[============================           ] 70% Downloading platform-34-ext7_r03.z[============================           ] 71% Downloading platform-34-ext7_r03.z[============================           ] 72% Downloading platform-34-ext7_r03.z[=============================          ] 73% Downloading platform-34-ext7_r03.z[=============================          ] 74% Downloading platform-34-ext7_r03.z[=============================          ] 75% Downloading platform-34-ext7_r03.z[==============================         ] 75% Downloading platform-34-ext7_r03.z[==============================         ] 76% Downloading platform-34-ext7_r03.z[==============================         ] 77% Downloading platform-34-ext7_r03.z[==============================         ] 77% Unzipping... android-14/renderscri[==============================         ] 77% Unzipping... android-34/          [==============================         ] 77% Unzipping... android-34/android.ja[===============================        ] 78% Unzipping... android-34/android.ja[===============================        ] 79% Unzipping... android-34/android.ja[===============================        ] 80% Unzipping... android-34/android.ja[================================       ] 80% Unzipping... android-34/android.ja[================================       ] 80% Unzipping... android-34/optional/ [================================       ] 80% Unzipping... android-34/optional/a[================================       ] 80% Unzipping... android-34/optional/l[================================       ] 80% Unzipping... android-34/optional/o[================================       ] 80% Unzipping... android-34/optional/a[================================       ] 80% Unzipping... android-34/optional/o[================================       ] 80% Unzipping... android-34/templates/[================================       ] 80% Unzipping... android-34/core-for-s[================================       ] 81% Unzipping... android-34/core-for-s[================================       ] 81% Unzipping... android-34/build.prop[================================       ] 81% Unzipping... android-34/android-st[================================       ] 81% Unzipping... android-34/uiautomato[================================       ] 81% Unzipping... android-34/source.pro[================================       ] 81% Unzipping... android-34/data/     [================================       ] 81% Unzipping... android-34/data/servi[================================       ] 81% Unzipping... android-34/data/NOTIC[================================       ] 81% Unzipping... android-34/data/widge[================================       ] 81% Unzipping... android-34/data/broad[================================       ] 81% Unzipping... android-34/data/api-v[================================       ] 82% Unzipping... android-34/data/api-v[================================       ] 82% Unzipping... android-34/data/featu[================================       ] 82% Unzipping... android-34/data/annot[================================       ] 82% Unzipping... android-34/data/res/ [================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/l[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/m[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/a[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/d[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/x[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/l[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/l[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/r[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/x[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/r[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/a[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/r[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/c[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/d[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/t[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/x[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/r[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/r[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/l[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/r[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/d[================================       ] 82% Unzipping... android-34/data/res/v[================================       ] 82% Unzipping... android-34/data/res/d[================================       ] 82% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/r[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/r[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/m[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/r[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/c[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/r[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/r[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/d[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/r[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/c[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/m[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/r[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/r[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/i[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/d[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/m[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/d[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/d[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/d[=================================      ] 83% Unzipping... android-34/data/res/v[=================================      ] 83% Unzipping... android-34/data/res/d[=================================      ] 84% Unzipping... android-34/data/res/d[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/d[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/d[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/x[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/d[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/d[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/a[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/r[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/m[=================================      ] 84% Unzipping... android-34/data/res/x[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/a[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/i[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/r[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/r[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/r[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/l[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/l[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/d[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/l[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/m[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/r[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/d[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/l[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/l[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/d[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/l[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/c[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/r[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/d[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/m[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/d[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/m[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/r[=================================      ] 84% Unzipping... android-34/data/res/l[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/r[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/d[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/r[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/d[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/res/d[=================================      ] 84% Unzipping... android-34/data/res/v[=================================      ] 84% Unzipping... android-34/data/categ[=================================      ] 84% Unzipping... android-34/data/activ[=================================      ] 85% Unzipping... android-34/data/activ[=================================      ] 85% Unzipping... android-34/sdk.proper[=================================      ] 85% Unzipping... android-34/skins/    [=================================      ] 85% Unzipping... android-34/skins/WXGA[=================================      ] 85% Unzipping... android-34/skins/WQVG[=================================      ] 85% Unzipping... android-34/skins/NOTI[=================================      ] 85% Unzipping... android-34/skins/HVGA[=================================      ] 85% Unzipping... android-34/skins/WVGA[=================================      ] 85% Unzipping... android-34/skins/WQVG[=================================      ] 85% Unzipping... android-34/skins/WVGA[=================================      ] 85% Unzipping... android-34/skins/QVGA[=================================      ] 85% Unzipping... android-34/skins/WXGA[=================================      ] 85% Unzipping... android-34/skins/WSVG[=================================      ] 85% Unzipping... android-34/skins/WXGA[=================================      ] 85% Unzipping... android-34/framework.[=======================================] 100% Unzipping... android-34/framework
+
++ sdkmanager --list_installed
+Loading package information...                                                  Loading local repository...                                                     [=========                              ] 25% Loading local repository...       [=========                              ] 25% Fetch remote repository...        [=======================================] 100% Fetch remote repository...       
+Installed packages:
+  Path                 | Version | Description                | Location            
+  -------              | ------- | -------                    | -------             
+  build-tools;34.0.0   | 34.0.0  | Android SDK Build-Tools 34 | build-tools/34.0.0  
+  platform-tools       | 37.0.3  | Android SDK Platform-Tools | platform-tools      
+  platforms;android-34 | 3       | Android SDK Platform 34    | platforms/android-34
+
++ ls /home/runner/android-sdk
+build-tools
+cmdline-tools
+licenses
+platform-tools
+platforms
++ curl -L -o godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0100 59.32M 100 59.32M   0      0 134.3M      0                              0100 59.32M 100 59.32M   0      0 134.3M      0                              0100 59.32M 100 59.32M   0      0 134.3M      0                              0
++ unzip -o godot.zip -d /home/runner/godot
+Archive:  godot.zip
+  inflating: /home/runner/godot/Godot_v4.4.1-stable_linux.x86_64  
++ cp /home/runner/godot/Godot_v4.4.1-stable_linux.x86_64 /home/runner/bin/godot
++ chmod +x /home/runner/bin/godot
++ echo /home/runner/bin
++ curl -L -o templates.tpz https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0 27  1.12G  27 314.7M   0      0 281.5M      0   00:04   00:01   00:03 314.7M 56  1.12G  56 650.0M   0      0 306.5M      0   00:03   00:02   00:01 324.8M 83  1.12G  83 960.0M   0      0 306.7M      0   00:03   00:03         318.9M100  1.12G 100  1.12G   0      0 310.1M      0   00:03   00:03         318.9M100  1.12G 100  1.12G   0      0 310.1M      0   00:03   00:03         318.9M100  1.12G 100  1.12G   0      0 310.0M      0   00:03   00:03         318.9M
++ unzip -o templates.tpz -d /home/runner/godot/tpz
+Archive:  templates.tpz
+  inflating: /home/runner/godot/tpz/templates/android_debug.apk  
+  inflating: /home/runner/godot/tpz/templates/android_release.apk  
+  inflating: /home/runner/godot/tpz/templates/android_source.zip  
+  inflating: /home/runner/godot/tpz/templates/icudt_godot.dat  
+  inflating: /home/runner/godot/tpz/templates/ios.zip  
+  inflating: /home/runner/godot/tpz/templates/linux_debug.arm32  
+  inflating: /home/runner/godot/tpz/templates/linux_debug.arm64  
+  inflating: /home/runner/godot/tpz/templates/linux_debug.x86_32  
+  inflating: /home/runner/godot/tpz/templates/linux_debug.x86_64  
+  inflating: /home/runner/godot/tpz/templates/linux_release.arm32  
+  inflating: /home/runner/godot/tpz/templates/linux_release.arm64  
+  inflating: /home/runner/godot/tpz/templates/linux_release.x86_32  
+  inflating: /home/runner/godot/tpz/templates/linux_release.x86_64  
+  inflating: /home/runner/godot/tpz/templates/macos.zip  
+ extracting: /home/runner/godot/tpz/templates/version.txt  
+  inflating: /home/runner/godot/tpz/templates/web_debug.zip  
+  inflating: /home/runner/godot/tpz/templates/web_dlink_debug.zip  
+  inflating: /home/runner/godot/tpz/templates/web_dlink_nothreads_debug.zip  
+  inflating: /home/runner/godot/tpz/templates/web_dlink_nothreads_release.zip  
+  inflating: /home/runner/godot/tpz/templates/web_dlink_release.zip  
+  inflating: /home/runner/godot/tpz/templates/web_nothreads_debug.zip  
+  inflating: /home/runner/godot/tpz/templates/web_nothreads_release.zip  
+  inflating: /home/runner/godot/tpz/templates/web_release.zip  
+  inflating: /home/runner/godot/tpz/templates/windows_debug_arm64_console.exe  
+  inflating: /home/runner/godot/tpz/templates/windows_debug_arm64.exe  
+  inflating: /home/runner/godot/tpz/templates/windows_debug_x86_32_console.exe  
+  inflating: /home/runner/godot/tpz/templates/windows_debug_x86_32.exe  
+  inflating: /home/runner/godot/tpz/templates/windows_debug_x86_64_console.exe  
+  inflating: /home/runner/godot/tpz/templates/windows_debug_x86_64.exe  
+  inflating: /home/runner/godot/tpz/templates/windows_release_arm64_console.exe  
+  inflating: /home/runner/godot/tpz/templates/windows_release_arm64.exe  
+  inflating: /home/runner/godot/tpz/templates/windows_release_x86_32_console.exe  
+  inflating: /home/runner/godot/tpz/templates/windows_release_x86_32.exe  
+  inflating: /home/runner/godot/tpz/templates/windows_release_x86_64_console.exe  
+  inflating: /home/runner/godot/tpz/templates/windows_release_x86_64.exe  
++ cp -r /home/runner/godot/tpz/templates/android_debug.apk /home/runner/godot/tpz/templates/android_release.apk /home/runner/godot/tpz/templates/android_source.zip /home/runner/godot/tpz/templates/icudt_godot.dat /home/runner/godot/tpz/templates/ios.zip /home/runner/godot/tpz/templates/linux_debug.arm32 /home/runner/godot/tpz/templates/linux_debug.arm64 /home/runner/godot/tpz/templates/linux_debug.x86_32 /home/runner/godot/tpz/templates/linux_debug.x86_64 /home/runner/godot/tpz/templates/linux_release.arm32 /home/runner/godot/tpz/templates/linux_release.arm64 /home/runner/godot/tpz/templates/linux_release.x86_32 /home/runner/godot/tpz/templates/linux_release.x86_64 /home/runner/godot/tpz/templates/macos.zip /home/runner/godot/tpz/templates/version.txt /home/runner/godot/tpz/templates/web_debug.zip /home/runner/godot/tpz/templates/web_dlink_debug.zip /home/runner/godot/tpz/templates/web_dlink_nothreads_debug.zip /home/runner/godot/tpz/templates/web_dlink_nothreads_release.zip /home/runner/godot/tpz/templates/web_dlink_release.zip /home/runner/godot/tpz/templates/web_nothreads_debug.zip /home/runner/godot/tpz/templates/web_nothreads_release.zip /home/runner/godot/tpz/templates/web_release.zip /home/runner/godot/tpz/templates/windows_debug_arm64.exe /home/runner/godot/tpz/templates/windows_debug_arm64_console.exe /home/runner/godot/tpz/templates/windows_debug_x86_32.exe /home/runner/godot/tpz/templates/windows_debug_x86_32_console.exe /home/runner/godot/tpz/templates/windows_debug_x86_64.exe /home/runner/godot/tpz/templates/windows_debug_x86_64_console.exe /home/runner/godot/tpz/templates/windows_release_arm64.exe /home/runner/godot/tpz/templates/windows_release_arm64_console.exe /home/runner/godot/tpz/templates/windows_release_x86_32.exe /home/runner/godot/tpz/templates/windows_release_x86_32_console.exe /home/runner/godot/tpz/templates/windows_release_x86_64.exe /home/runner/godot/tpz/templates/windows_release_x86_64_console.exe /home/runner/.local/share/godot/export_templates/4.4.1.stable/
++ ls /home/runner/.local/share/godot/export_templates/4.4.1.stable/
++ head -20
+android_debug.apk
+android_release.apk
+android_source.zip
+icudt_godot.dat
+ios.zip
+linux_debug.arm32
+linux_debug.arm64
+linux_debug.x86_32
+linux_debug.x86_64
+linux_release.arm32
+linux_release.arm64
+linux_release.x86_32
+linux_release.x86_64
+macos.zip
+version.txt
+web_debug.zip
+web_dlink_debug.zip
+web_dlink_nothreads_debug.zip
+web_dlink_nothreads_release.zip
+web_dlink_release.zip
++ /home/runner/bin/godot --version
+4.4.1.stable.official.49a5bc7b6
+Generating 2,048 bit RSA key pair and self-signed certificate (SHA256withRSA) with a validity of 36,500 days
+	for: CN=Android Debug, O=Android, C=US
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+first_scan_filesystem: begin: Project initialization steps: 5
+	first_scan_filesystem: step 0: Scanning file structure...
+	first_scan_filesystem: step 1: Loading global class names...
+	first_scan_filesystem: step 2: Verifying GDExtensions...
+	first_scan_filesystem: step 3: Creating autoload scripts...
+	first_scan_filesystem: step 4: Initializing plugins...
+	first_scan_filesystem: step 5: Starting file scan...
+first_scan_filesystem: end
+update_scripts_classes: begin: Registering global classes... steps: 9
+	update_scripts_classes: step 0: 
+	update_scripts_classes: step 1: 
+	update_scripts_classes: step 2: SeaNoise
+	update_scripts_classes: step 3: 
+	update_scripts_classes: step 4: TerrainChunk
+	update_scripts_classes: step 5: TouchControls
+	update_scripts_classes: step 6: Villager
+	update_scripts_classes: step 7: 
+	update_scripts_classes: step 8: WorldMap
+update_scripts_classes: end
+_update_scan_actions: begin: Scanning actions... steps: 15
+	_update_scan_actions: step 0: shell-demon-capital-landmark.glb
+	_update_scan_actions: step 1: shell-demon-hall.glb
+	_update_scan_actions: step 2: shell-demon-tower.glb
+	_update_scan_actions: step 3: shell-magic-capital-landmark.glb
+	_update_scan_actions: step 4: shell-magic-hall.glb
+	_update_scan_actions: step 5: shell-magic-manor.glb
+	_update_scan_actions: step 6: shell-sacred-capital-landmark.glb
+	_update_scan_actions: step 7: shell-sacred-hall.glb
+	_update_scan_actions: step 8: shell-sacred-lighthouse.glb
+	_update_scan_actions: step 9: shell-tech-capital-landmark.glb
+	_update_scan_actions: step 10: shell-tech-lighthouse.glb
+	_update_scan_actions: step 11: shell-xianxia-capital-landmark.glb
+	_update_scan_actions: step 12: shell-xianxia-hall.glb
+	_update_scan_actions: step 13: shell-xianxia-tower.glb
+	_update_scan_actions: step 14: icon.svg
+_update_scan_actions: end
+reimport: begin: (Re)Importing Assets steps: 15
+	reimport: step 0: Preparing files to reimport...
+	reimport: step 1: Preparing files to reimport...
+	reimport: step 2: Preparing files to reimport...
+	reimport: step 3: Preparing files to reimport...
+	reimport: step 4: Preparing files to reimport...
+	reimport: step 5: Preparing files to reimport...
+	reimport: step 6: Preparing files to reimport...
+	reimport: step 7: Preparing files to reimport...
+	reimport: step 8: Preparing files to reimport...
+	reimport: step 9: Preparing files to reimport...
+	reimport: step 10: Preparing files to reimport...
+	reimport: step 11: Preparing files to reimport...
+	reimport: step 12: Preparing files to reimport...
+	reimport: step 13: Preparing files to reimport...
+	reimport: step 14: Preparing files to reimport...
+	reimport: step 0: Executing pre-reimport operations...
+	reimport: step 0: icon.svg
+	reimport: step 1: shell-demon-capital-landmark.glb
+import: begin: Import Scene steps: 104
+	import: step 0: Importing Scene...
+	import: step 2: Running Custom Script...
+	import: step 104: Saving...
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:107)
+import: end
+	reimport: step 2: shell-demon-hall.glb
+import: begin: Import Scene steps: 104
+	import: step 0: Importing Scene...
+	import: step 2: Running Custom Script...
+	import: step 104: Saving...
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:107)
+import: end
+	reimport: step 3: shell-demon-tower.glb
+import: begin: Import Scene steps: 104
+	import: step 0: Importing Scene...
+	import: step 2: Running Custom Script...
+	import: step 104: Saving...
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:107)
+import: end
+	reimport: step 4: shell-magic-capital-landmark.glb
+import: begin: Import Scene steps: 104
+	import: step 0: Importing Scene...
+	import: step 2: Running Custom Script...
+	import: step 104: Saving...
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:107)
+import: end
+	reimport: step 5: shell-magic-hall.glb
+import: begin: Import Scene steps: 104
+	import: step 0: Importing Scene...
+	import: step 2: Running Custom Script...
+	import: step 104: Saving...
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:107)
+import: end
+	reimport: step 6: shell-magic-manor.glb
+import: begin: Import Scene steps: 104
+	import: step 0: Importing Scene...
+	import: step 2: Running Custom Script...
+	import: step 104: Saving...
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:107)
+import: end
+	reimport: step 7: shell-sacred-capital-landmark.glb
+import: begin: Import Scene steps: 104
+	import: step 0: Importing Scene...
+	import: step 2: Running Custom Script...
+	import: step 104: Saving...
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:107)
+import: end
+	reimport: step 8: shell-sacred-hall.glb
+import: begin: Import Scene steps: 104
+	import: step 0: Importing Scene...
+	import: step 2: Running Custom Script...
+	import: step 104: Saving...
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:107)
+import: end
+	reimport: step 9: shell-sacred-lighthouse.glb
+import: begin: Import Scene steps: 104
+	import: step 0: Importing Scene...
+	import: step 2: Running Custom Script...
+	import: step 104: Saving...
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:107)
+import: end
+	reimport: step 10: shell-tech-capital-landmark.glb
+import: begin: Import Scene steps: 104
+	import: step 0: Importing Scene...
+	import: step 2: Running Custom Script...
+	import: step 104: Saving...
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:107)
+import: end
+	reimport: step 11: shell-tech-lighthouse.glb
+import: begin: Import Scene steps: 104
+	import: step 0: Importing Scene...
+	import: step 2: Running Custom Script...
+	import: step 104: Saving...
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:107)
+import: end
+	reimport: step 12: shell-xianxia-capital-landmark.glb
+import: begin: Import Scene steps: 104
+	import: step 0: Importing Scene...
+	import: step 2: Running Custom Script...
+	import: step 104: Saving...
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:107)
+import: end
+	reimport: step 13: shell-xianxia-hall.glb
+import: begin: Import Scene steps: 104
+	import: step 0: Importing Scene...
+	import: step 2: Running Custom Script...
+	import: step 104: Saving...
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:107)
+import: end
+	reimport: step 14: shell-xianxia-tower.glb
+import: begin: Import Scene steps: 104
+	import: step 0: Importing Scene...
+	import: step 2: Running Custom Script...
+	import: step 104: Saving...
+ERROR: Parameter "t" is null.
+   at: texture_2d_get (servers/rendering/dummy/storage/texture_storage.h:107)
+import: end
+	reimport: step 15: Finalizing Asset Import...
+reimport: end
+update_script_paths_documentation: begin: Updating scripts documentation steps: 9
+	update_script_paths_documentation: step 0: boot.gd
+	update_script_paths_documentation: step 1: player.gd
+	update_script_paths_documentation: step 2: sea_noise.gd
+	update_script_paths_documentation: step 3: smoke_test.gd
+	update_script_paths_documentation: step 4: terrain_chunk.gd
+	update_script_paths_documentation: step 5: touch_controls.gd
+	update_script_paths_documentation: step 6: villager.gd
+	update_script_paths_documentation: step 7: world.gd
+	update_script_paths_documentation: step 8: world_map.gd
+update_script_paths_documentation: end
+reimport: begin: (Re)Importing Assets steps: 15
+	reimport: step 0: Executing post-reimport operations...
+reimport: end
+loading_editor_layout: begin: Loading editor steps: 5
+	loading_editor_layout: step 0: Loading editor layout...
+loading_editor_layout: end
+cannot connect to daemon at tcp:5037: Connection refused
+=== full editor_settings-4.4.tres ===
+[gd_resource type="EditorSettings" load_steps=2 format=3]
+
+[sub_resource type="InputEventKey" id="InputEventKey_m1rcj"]
+keycode = 4194326
+
+[resource]
+export/android/debug_keystore_user = "androiddebugkey"
+interface/theme/base_color = Color(0.21, 0.24, 0.29, 1)
+interface/theme/accent_color = Color(0.44, 0.73, 0.98, 1)
+interface/theme/contrast = 0.3
+export/android/debug_keystore = "/home/runner/.local/share/godot/keystores/debug.keystore"
+export/android/debug_keystore_pass = "android"
+export/android/java_sdk_path = "/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64"
+export/android/android_sdk_path = "/home/runner/android-sdk"
+export/macos/rcodesign = ""
+export/web/http_port = 8060
+export/web/tls_key = ""
+export/web/tls_certificate = ""
+export/windows/rcedit = ""
+export/windows/osslsigncode = ""
+export/windows/wine = ""
+_editor_settings_advanced_mode = false
+_project_settings_advanced_mode = false
+_export_template_download_directory = ""
+_default_feature_profile = ""
+_script_setup_templates_dictionary = {}
+_use_favorites_root_selection = false
+_script_setup_use_script_templates = false
+shortcuts = [{
+"name": "spatial_editor/viewport_zoom_modifier_1",
+"shortcuts": [SubResource("InputEventKey_m1rcj")]
+}, {
+"name": "spatial_editor/viewport_zoom_modifier_2",
+"shortcuts": []
+}]
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+first_scan_filesystem: begin: Project initialization steps: 5
+	first_scan_filesystem: step 0: Scanning file structure...
+	first_scan_filesystem: step 1: Loading global class names...
+	first_scan_filesystem: step 2: Verifying GDExtensions...
+	first_scan_filesystem: step 3: Creating autoload scripts...
+	first_scan_filesystem: step 4: Initializing plugins...
+	first_scan_filesystem: step 5: Starting file scan...
+first_scan_filesystem: end
+loading_editor_layout: begin: Loading editor steps: 5
+	loading_editor_layout: step 0: Loading editor layout...
+loading_editor_layout: end
+cannot connect to daemon at tcp:5037: Connection refused
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+deepest sampled height: -971.063602869563
+body found: true cs found: true
+collision shape faces=13824 backface_collision=true
+--- late raycasts after 1s ---
+raycast x=16.0 hit y=2.79999923706055 expected 2.8
+raycast x=32.0 hit y=3.59999847412109 expected 3.6
+raycast x=48.0 hit y=4.39999389648438 expected 4.4
+raycast x=64.0 hit y=5.20000076293945 expected 5.2
+raycast x=80.0 hit y=6.00000381469727 expected 6.0
+raycast x=96.0 hit y=6.80000305175781 expected 6.8
+raycast x=112.0 hit y=7.59999847412109 expected 7.6
+raycast z=16.0 at x=32 hit y=3.60000610351562 expected 3.6
+raycast z=64.0 at x=32 hit y=3.59999847412109 expected 3.6
+raycast z=112.0 at x=32 hit y=3.59999847412109 expected 3.6
+capital landmark height: 2400.0
+capital plaza probe (212.0, 64.0) y=3.0
+capital plaza probe (192.0, 84.0) y=3.0
+capital plaza probe (172.0, 64.0) y=3.0
+capital plaza probe (192.0, 44.0) y=3.0
+capital ring houses: 23
+house collision shapes: 22
+house wall-top hit y=11.8557567596436 expected ~11.8557567596436
+house door probe: clear through doorway
+house stair ramp present: true
+slab probe hit: (198.1141, 6.504834, 81.73547)
+slab probe hit: (197.4369, 6.504834, 81.9479)
+slab probe hit: (196.7596, 7.741364, 82.16032)
+slab probe hit: (196.1791, 6.504834, 82.34241)
+upper floor slab probes good: 4/4
+capital roads: 10
+settlement probe (-14, 6) tier=large-city target=54 houses=0 roads=0
+settlement probe (-13, -14) tier=small-city target=34 houses=0 roads=0
+settlement probe (-13, 1) tier=large-city target=54 houses=0 roads=0
+settlement probe (-11, -10) tier=small-city target=34 houses=0 roads=0
+settlement probe (-11, 11) tier=large-city target=54 houses=0 roads=0
+settlement probe (-10, 3) tier=large-village target=16 houses=16 roads=10
+settlement tiles checked: 6 found: true
+terrain material shader: res://assets/terrain.gdshader
+terrain first-triangle winding cross.y: -7.11111164093018
+capital villagers: 10
+sky island found: true ruin found: true
+ERROR: Condition "!is_inside_tree()" is true. Returning: Transform3D()
+   at: get_global_transform (scene/3d/node_3d.cpp:466)
+world boot ok: player at (8.0, 12.69508, 0.0) ground 12.8444868477366 chunks 42
+golden height 0.0,0.0: 13.0 expected 13.0
+golden height 120.0,40.0: -11.8973127452926 expected -11.8973127452926
+golden height -350.0,-900.0: -26.6570595063827 expected -26.6570595063827
+golden height 8000.0,3000.0: -2.648312245022 expected -2.648312245022
+golden height -45000.0,20000.0: -13.6450912257136 expected -13.6450912257136
+golden height 612.0,-1543.0: -34.2260449735749 expected -34.2260449735749
+golden height -12000.0,-8000.0: 6.19526519631598 expected 6.19526519631598
+golden moisture: 0.26575275240568
+hsl grass: (0.3049, 0.4862, 0.1938, 1.0)
+terrain colors deep/sand/high: (0.0809, 0.1892, 0.2383, 1.0) (0.5872, 0.5116, 0.2875, 1.0) (0.372, 0.3798, 0.2627, 1.0)
+baked textures: surface=<ImageTexture#-9223371879719366534> water=<ImageTexture#-9223371879417376640>
+grass tuft verts=45 colors=45
+touch controls rect: [P: (0.0, 0.0), S: (1280.0, 1280.0)] visible: true
+touch buttons: 5
+viewport size: (1280.0, 1280.0)
+button JUMP rect=[P: (1148.0, 1148.0), S: (116.0, 116.0)] visible=true
+button UP rect=[P: (1024.0, 1148.0), S: (112.0, 116.0)] visible=true
+button DOWN rect=[P: (1024.0, 1056.0), S: (112.0, 96.0)] visible=true
+button FLY rect=[P: (1148.0, 1056.0), S: (116.0, 96.0)] visible=true
+button MAP rect=[P: (1148.0, 16.0), S: (116.0, 70.0)] visible=true
+joystick id after touch press: 7
+joystick move_axis after drag: (0.545455, -0.363636)
+mode after FLY press: 2
+ocean plane size: (3200.0, 3200.0) shader ok: true y: 0.0
+ocean depth tex: true enabled: 1.0 center: (7.71477, 0.24053) subdiv: 192
+saved pos: (7.71477, 12.703, 0.24053) current: (7.71477, 12.70299, 0.24053)
+world map cells: 5184
+world map visible after toggle: true
+underwater amt uniform: 1.0 fog density: 0.00999999977648 sky affect: 0.0
+noon: day=1.0 sun energy=1.04999995231628 sunvec y=0.94369500875473 ambient=0.85000002384186 ambcol=(0.3424, 0.477, 0.6383, 1.0) ambsrc=2
+ocean reflection noon: zenith=(0.2184, 0.321, 0.3617, 0.55) glitter=1.0
+sunrise sun color: (1.0, 0.4738, 0.2135, 1.0) dusk=0.75
+midnight: day=0.0 energy=0.47552838921547 travel.dot(-moon)=0.99999988079071 ambient=0.80000001192093
+ocean reflection midnight: glitter=0.93474236078081
+wind dir: (-0.767855, 0.640624) speed: 3.76386543908039 amp: 0.35 cover: 0.69762772569876
+swim bob: cam y=-0.02386002801359 expected~-0.0238600272104 roll=0.00183863053098 mode=1
+camera fov: 60.0 shadow dist: 240.0
+terrain uniforms: cloud_darken=0.35547438692571 snow_amount=0.0 sand_time=2.82369333333333
+autumn leaf albedo: (0.2832, 0.3744, 0.076, 1.0)
+boot: url=https://github.com/djassemb00/The-Infinite-Seaworld/releases/latest/download/seaworld-assets.pck sha= pack_ready=false
+boot mounted in smoke env (want false): false
+boot probe in smoke env (disk files exist, any value ok): true
+boot pack gate: cur=true stale=false nomarker=false trunc=false dev=true
+SMOKE TEST PASSED: noise deterministic, land+ocean present, heightfield aligned, world boots and player stands on terrain
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+first_scan_filesystem: begin: Project initialization steps: 5
+	first_scan_filesystem: step 0: Scanning file structure...
+	first_scan_filesystem: step 1: Loading global class names...
+	first_scan_filesystem: step 2: Verifying GDExtensions...
+	first_scan_filesystem: step 3: Creating autoload scripts...
+	first_scan_filesystem: step 4: Initializing plugins...
+	first_scan_filesystem: step 5: Starting file scan...
+first_scan_filesystem: end
+savepack: begin: Packing steps: 102
+	savepack: step 2: Storing File: res://.godot/imported/shell-demon-capital-landmark.glb-385f2a07d3eea807075a8d613d245835.scn
+	savepack: step 2: Storing File: res://assets/buildings/shell-demon-capital-landmark.glb.import
+	savepack: step 2: Storing File: res://.godot/imported/shell-demon-capital-landmark_0.jpg-9936846cadf3c75dc182e18fab9242b4.ctex
+	savepack: step 2: Storing File: res://assets/buildings/shell-demon-capital-landmark_0.jpg.import
+	savepack: step 3: Storing File: res://.godot/imported/shell-demon-capital-landmark_1.jpg-6657cf9a6f0251cfd7ff5afdfa81325c.ctex
+	savepack: step 3: Storing File: res://assets/buildings/shell-demon-capital-landmark_1.jpg.import
+	savepack: step 3: Storing File: res://.godot/imported/shell-demon-capital-landmark_2.jpg-32da95b79313766162274d39cf83d878.ctex
+	savepack: step 3: Storing File: res://assets/buildings/shell-demon-capital-landmark_2.jpg.import
+	savepack: step 4: Storing File: res://.godot/imported/shell-demon-capital-landmark_3.jpg-b4ed82cea981c27e6f7652d196056235.ctex
+	savepack: step 4: Storing File: res://assets/buildings/shell-demon-capital-landmark_3.jpg.import
+	savepack: step 4: Storing File: res://.godot/imported/shell-demon-capital-landmark_4.jpg-c01db306f13b64a1cb7a85fdb7b02c80.ctex
+	savepack: step 4: Storing File: res://assets/buildings/shell-demon-capital-landmark_4.jpg.import
+	savepack: step 5: Storing File: res://.godot/imported/shell-demon-capital-landmark_5.jpg-f92d110861b6b9382e1acf751271a597.ctex
+	savepack: step 5: Storing File: res://assets/buildings/shell-demon-capital-landmark_5.jpg.import
+	savepack: step 5: Storing File: res://.godot/imported/shell-demon-capital-landmark_6.jpg-87eb99b4dc7c2a11fd6c904fd1b42b21.ctex
+	savepack: step 5: Storing File: res://assets/buildings/shell-demon-capital-landmark_6.jpg.import
+	savepack: step 6: Storing File: res://.godot/imported/shell-demon-capital-landmark_7.jpg-e70dd1f10a79b2c6bbceca65071f08e3.ctex
+	savepack: step 6: Storing File: res://assets/buildings/shell-demon-capital-landmark_7.jpg.import
+	savepack: step 7: Storing File: res://.godot/imported/shell-demon-capital-landmark_8.jpg-f83e562a16c39cf4aec373cd782ddcf8.ctex
+	savepack: step 7: Storing File: res://assets/buildings/shell-demon-capital-landmark_8.jpg.import
+	savepack: step 7: Storing File: res://.godot/imported/shell-demon-capital-landmark_9.jpg-4673cb6fc99835eae67e7bb3bf7e65b1.ctex
+	savepack: step 7: Storing File: res://assets/buildings/shell-demon-capital-landmark_9.jpg.import
+	savepack: step 8: Storing File: res://.godot/imported/shell-demon-hall.glb-4caa91abecf95ada4e5203d06a895bcf.scn
+	savepack: step 8: Storing File: res://assets/buildings/shell-demon-hall.glb.import
+	savepack: step 8: Storing File: res://.godot/imported/shell-demon-hall_0.jpg-70da1e746ea195f4fe6d69448fddd0d6.ctex
+	savepack: step 8: Storing File: res://assets/buildings/shell-demon-hall_0.jpg.import
+	savepack: step 9: Storing File: res://.godot/imported/shell-demon-hall_1.jpg-ab4250eb3b9a636c4729c26cbb118e64.ctex
+	savepack: step 9: Storing File: res://assets/buildings/shell-demon-hall_1.jpg.import
+	savepack: step 9: Storing File: res://.godot/imported/shell-demon-hall_2.jpg-68dfe1535a855c95f9a5487b58f1bf4d.ctex
+	savepack: step 9: Storing File: res://assets/buildings/shell-demon-hall_2.jpg.import
+	savepack: step 10: Storing File: res://.godot/imported/shell-demon-hall_3.jpg-e889c44f327ce2390bf5679212f6dceb.ctex
+	savepack: step 10: Storing File: res://assets/buildings/shell-demon-hall_3.jpg.import
+	savepack: step 11: Storing File: res://.godot/imported/shell-demon-hall_4.jpg-de072187e678ea404554cfcc3d2ec7fb.ctex
+	savepack: step 11: Storing File: res://assets/buildings/shell-demon-hall_4.jpg.import
+	savepack: step 11: Storing File: res://.godot/imported/shell-demon-hall_5.jpg-7ff69e8e1abc8856116b847470d9d77a.ctex
+	savepack: step 11: Storing File: res://assets/buildings/shell-demon-hall_5.jpg.import
+	savepack: step 12: Storing File: res://.godot/imported/shell-demon-hall_6.jpg-5308c7400d03625cb77f0e52ce4badf3.ctex
+	savepack: step 12: Storing File: res://assets/buildings/shell-demon-hall_6.jpg.import
+	savepack: step 12: Storing File: res://.godot/imported/shell-demon-hall_7.jpg-0dde42be132bddcb0395c917d0078eb7.ctex
+	savepack: step 12: Storing File: res://assets/buildings/shell-demon-hall_7.jpg.import
+	savepack: step 13: Storing File: res://.godot/imported/shell-demon-hall_8.jpg-b088bd8b774502fc895d308eee432927.ctex
+	savepack: step 13: Storing File: res://assets/buildings/shell-demon-hall_8.jpg.import
+	savepack: step 13: Storing File: res://.godot/imported/shell-demon-hall_9.jpg-b8cfeb8a4436f77fdfb4f20865715e01.ctex
+	savepack: step 13: Storing File: res://assets/buildings/shell-demon-hall_9.jpg.import
+	savepack: step 14: Storing File: res://.godot/imported/shell-demon-tower.glb-1764789db3c4d2ce0caf85f985ee3576.scn
+	savepack: step 14: Storing File: res://assets/buildings/shell-demon-tower.glb.import
+	savepack: step 14: Storing File: res://.godot/imported/shell-demon-tower_0.jpg-7fd6a286f1b4d2066664b4bd6f58bcad.ctex
+	savepack: step 14: Storing File: res://assets/buildings/shell-demon-tower_0.jpg.import
+	savepack: step 15: Storing File: res://.godot/imported/shell-demon-tower_1.jpg-6748be4e897fee34d796e82cacde15e9.ctex
+	savepack: step 15: Storing File: res://assets/buildings/shell-demon-tower_1.jpg.import
+	savepack: step 16: Storing File: res://.godot/imported/shell-demon-tower_2.jpg-01fdb6407d16750858c6eb1a8749c317.ctex
+	savepack: step 16: Storing File: res://assets/buildings/shell-demon-tower_2.jpg.import
+	savepack: step 16: Storing File: res://.godot/imported/shell-demon-tower_3.jpg-63c024739f0ac5f1d188021aadf244df.ctex
+	savepack: step 16: Storing File: res://assets/buildings/shell-demon-tower_3.jpg.import
+	savepack: step 17: Storing File: res://.godot/imported/shell-demon-tower_4.jpg-0ef7daec24b26823bb4fc65d2edf377e.ctex
+	savepack: step 17: Storing File: res://assets/buildings/shell-demon-tower_4.jpg.import
+	savepack: step 17: Storing File: res://.godot/imported/shell-demon-tower_5.jpg-0253403f6a7ba0f1cedb3ed428153147.ctex
+	savepack: step 17: Storing File: res://assets/buildings/shell-demon-tower_5.jpg.import
+	savepack: step 18: Storing File: res://.godot/imported/shell-demon-tower_6.jpg-c553f0a192ceb1222db43d613328d370.ctex
+	savepack: step 18: Storing File: res://assets/buildings/shell-demon-tower_6.jpg.import
+	savepack: step 18: Storing File: res://.godot/imported/shell-demon-tower_7.jpg-8bb4bb7c41c3b20d331e641644a2a63c.ctex
+	savepack: step 18: Storing File: res://assets/buildings/shell-demon-tower_7.jpg.import
+	savepack: step 19: Storing File: res://.godot/imported/shell-demon-tower_8.jpg-9ffaedfc14242afe780cfbe8ebcd6292.ctex
+	savepack: step 19: Storing File: res://assets/buildings/shell-demon-tower_8.jpg.import
+	savepack: step 20: Storing File: res://.godot/imported/shell-demon-tower_9.jpg-011578fec0715cedd5ffde317e67e901.ctex
+	savepack: step 20: Storing File: res://assets/buildings/shell-demon-tower_9.jpg.import
+	savepack: step 20: Storing File: res://.godot/imported/shell-magic-capital-landmark.glb-db5f518015f42452ca130b23ce2cd70f.scn
+	savepack: step 20: Storing File: res://assets/buildings/shell-magic-capital-landmark.glb.import
+	savepack: step 21: Storing File: res://.godot/imported/shell-magic-capital-landmark_0.jpg-e00a376d1032a32d02a30843b3723426.ctex
+	savepack: step 21: Storing File: res://assets/buildings/shell-magic-capital-landmark_0.jpg.import
+	savepack: step 21: Storing File: res://.godot/imported/shell-magic-capital-landmark_1.jpg-4a52032f4eb4efd49caccb178c7bcd88.ctex
+	savepack: step 21: Storing File: res://assets/buildings/shell-magic-capital-landmark_1.jpg.import
+	savepack: step 22: Storing File: res://.godot/imported/shell-magic-capital-landmark_2.jpg-103e704afb19743dfb8c6022be52c66e.ctex
+	savepack: step 22: Storing File: res://assets/buildings/shell-magic-capital-landmark_2.jpg.import
+	savepack: step 22: Storing File: res://.godot/imported/shell-magic-capital-landmark_3.jpg-7583d3bd4c334d74c882a6d7dab52c9c.ctex
+	savepack: step 22: Storing File: res://assets/buildings/shell-magic-capital-landmark_3.jpg.import
+	savepack: step 23: Storing File: res://.godot/imported/shell-magic-capital-landmark_4.jpg-4651806a9b0c17e187bc80069a5b1e41.ctex
+	savepack: step 23: Storing File: res://assets/buildings/shell-magic-capital-landmark_4.jpg.import
+	savepack: step 24: Storing File: res://.godot/imported/shell-magic-capital-landmark_5.jpg-c36998e2f2800f0351138448beaf1686.ctex
+	savepack: step 24: Storing File: res://assets/buildings/shell-magic-capital-landmark_5.jpg.import
+	savepack: step 24: Storing File: res://.godot/imported/shell-magic-capital-landmark_6.jpg-d7d8c999871d95aec3595cf8774e1964.ctex
+	savepack: step 24: Storing File: res://assets/buildings/shell-magic-capital-landmark_6.jpg.import
+	savepack: step 25: Storing File: res://.godot/imported/shell-magic-capital-landmark_7.jpg-2b0850c4061049af8ffe19af6e2b8c96.ctex
+	savepack: step 25: Storing File: res://assets/buildings/shell-magic-capital-landmark_7.jpg.import
+	savepack: step 25: Storing File: res://.godot/imported/shell-magic-capital-landmark_8.jpg-e45085d3d43b3ebbd6dea04ebc605e1b.ctex
+	savepack: step 25: Storing File: res://assets/buildings/shell-magic-capital-landmark_8.jpg.import
+	savepack: step 26: Storing File: res://.godot/imported/shell-magic-capital-landmark_9.jpg-0b095dd9693da4d413abe8557fba0d38.ctex
+	savepack: step 26: Storing File: res://assets/buildings/shell-magic-capital-landmark_9.jpg.import
+	savepack: step 26: Storing File: res://.godot/imported/shell-magic-hall.glb-beaa775e584cdd6317938ac98159dfd8.scn
+	savepack: step 26: Storing File: res://assets/buildings/shell-magic-hall.glb.import
+	savepack: step 27: Storing File: res://.godot/imported/shell-magic-hall_0.jpg-649ed0f199512ad19cad7ba2ad57316b.ctex
+	savepack: step 27: Storing File: res://assets/buildings/shell-magic-hall_0.jpg.import
+	savepack: step 27: Storing File: res://.godot/imported/shell-magic-hall_1.jpg-da511c5d90aaa6c98003cba74f9d49f5.ctex
+	savepack: step 27: Storing File: res://assets/buildings/shell-magic-hall_1.jpg.import
+	savepack: step 28: Storing File: res://.godot/imported/shell-magic-hall_2.jpg-d3e0cdbb6a0381df05ad7511f444a07b.ctex
+	savepack: step 28: Storing File: res://assets/buildings/shell-magic-hall_2.jpg.import
+	savepack: step 29: Storing File: res://.godot/imported/shell-magic-hall_3.jpg-bdb54add04238ef3b1c49556df88ae2d.ctex
+	savepack: step 29: Storing File: res://assets/buildings/shell-magic-hall_3.jpg.import
+	savepack: step 29: Storing File: res://.godot/imported/shell-magic-hall_4.jpg-dcd9d78d962ddc18af70e937dec12397.ctex
+	savepack: step 29: Storing File: res://assets/buildings/shell-magic-hall_4.jpg.import
+	savepack: step 30: Storing File: res://.godot/imported/shell-magic-hall_5.jpg-d6f260facb1f0d9913ca941564a5f99c.ctex
+	savepack: step 30: Storing File: res://assets/buildings/shell-magic-hall_5.jpg.import
+	savepack: step 30: Storing File: res://.godot/imported/shell-magic-hall_6.jpg-f88522ecb911cb07e786011a6e5ae6c8.ctex
+	savepack: step 30: Storing File: res://assets/buildings/shell-magic-hall_6.jpg.import
+	savepack: step 31: Storing File: res://.godot/imported/shell-magic-hall_7.jpg-0ed73350d4937b9f180fabb3589c8da6.ctex
+	savepack: step 31: Storing File: res://assets/buildings/shell-magic-hall_7.jpg.import
+	savepack: step 31: Storing File: res://.godot/imported/shell-magic-hall_8.jpg-ee0bf740fb249b8e2db7890318c9c8ea.ctex
+	savepack: step 31: Storing File: res://assets/buildings/shell-magic-hall_8.jpg.import
+	savepack: step 32: Storing File: res://.godot/imported/shell-magic-hall_9.jpg-2880f4ea633463b67ef90750a480fec3.ctex
+	savepack: step 32: Storing File: res://assets/buildings/shell-magic-hall_9.jpg.import
+	savepack: step 33: Storing File: res://.godot/imported/shell-magic-manor.glb-bebec87cb1216cd2f548122ed6d792d2.scn
+	savepack: step 33: Storing File: res://assets/buildings/shell-magic-manor.glb.import
+	savepack: step 33: Storing File: res://.godot/imported/shell-magic-manor_0.jpg-0813245f17e1d870910a3a99302ca342.ctex
+	savepack: step 33: Storing File: res://assets/buildings/shell-magic-manor_0.jpg.import
+	savepack: step 34: Storing File: res://.godot/imported/shell-magic-manor_1.jpg-5a507e356bc09d7cd14f61f757c9bb25.ctex
+	savepack: step 34: Storing File: res://assets/buildings/shell-magic-manor_1.jpg.import
+	savepack: step 34: Storing File: res://.godot/imported/shell-magic-manor_2.jpg-377af87129f0e33dea6e9645f41e469a.ctex
+	savepack: step 34: Storing File: res://assets/buildings/shell-magic-manor_2.jpg.import
+	savepack: step 35: Storing File: res://.godot/imported/shell-magic-manor_3.jpg-525d5c54ca1b1ac5042db0f0c818d24a.ctex
+	savepack: step 35: Storing File: res://assets/buildings/shell-magic-manor_3.jpg.import
+	savepack: step 35: Storing File: res://.godot/imported/shell-magic-manor_4.jpg-9ae26a6cab0b9b44a57014d298332c64.ctex
+	savepack: step 35: Storing File: res://assets/buildings/shell-magic-manor_4.jpg.import
+	savepack: step 36: Storing File: res://.godot/imported/shell-magic-manor_5.jpg-1a5f901b23ef2e85cfb76ee106b35de5.ctex
+	savepack: step 36: Storing File: res://assets/buildings/shell-magic-manor_5.jpg.import
+	savepack: step 37: Storing File: res://.godot/imported/shell-magic-manor_6.jpg-fffbfae38cb566a71253a07d43ee1730.ctex
+	savepack: step 37: Storing File: res://assets/buildings/shell-magic-manor_6.jpg.import
+	savepack: step 37: Storing File: res://.godot/imported/shell-magic-manor_7.jpg-56b8c90ca4f6cd4589fd894ae754fe82.ctex
+	savepack: step 37: Storing File: res://assets/buildings/shell-magic-manor_7.jpg.import
+	savepack: step 38: Storing File: res://.godot/imported/shell-magic-manor_8.jpg-fbe3596fc0e6ca701f5e2e3526a6b31c.ctex
+	savepack: step 38: Storing File: res://assets/buildings/shell-magic-manor_8.jpg.import
+	savepack: step 38: Storing File: res://.godot/imported/shell-magic-manor_9.jpg-97d6db6fa3a78ef55932c3516dc304b1.ctex
+	savepack: step 38: Storing File: res://assets/buildings/shell-magic-manor_9.jpg.import
+	savepack: step 39: Storing File: res://.godot/imported/shell-sacred-capital-landmark.glb-1250f04b3963d97951e01d6d05d251ee.scn
+	savepack: step 39: Storing File: res://assets/buildings/shell-sacred-capital-landmark.glb.import
+	savepack: step 39: Storing File: res://.godot/imported/shell-sacred-capital-landmark_0.jpg-d208086690972d1a84c8373ece57477a.ctex
+	savepack: step 39: Storing File: res://assets/buildings/shell-sacred-capital-landmark_0.jpg.import
+	savepack: step 40: Storing File: res://.godot/imported/shell-sacred-capital-landmark_1.jpg-240c1fe23b017be3c005c268329915a6.ctex
+	savepack: step 40: Storing File: res://assets/buildings/shell-sacred-capital-landmark_1.jpg.import
+	savepack: step 40: Storing File: res://.godot/imported/shell-sacred-capital-landmark_2.jpg-10af8159856e2cb2f5f20d084e3974ec.ctex
+	savepack: step 40: Storing File: res://assets/buildings/shell-sacred-capital-landmark_2.jpg.import
+	savepack: step 41: Storing File: res://.godot/imported/shell-sacred-capital-landmark_3.jpg-0c99c93406fe233dc05e878f0453d0f8.ctex
+	savepack: step 41: Storing File: res://assets/buildings/shell-sacred-capital-landmark_3.jpg.import
+	savepack: step 42: Storing File: res://.godot/imported/shell-sacred-capital-landmark_4.jpg-5563b78bb9df6887af6af2bb775760c9.ctex
+	savepack: step 42: Storing File: res://assets/buildings/shell-sacred-capital-landmark_4.jpg.import
+	savepack: step 42: Storing File: res://.godot/imported/shell-sacred-capital-landmark_5.jpg-857ccacc50771105d4850a372f750cf2.ctex
+	savepack: step 42: Storing File: res://assets/buildings/shell-sacred-capital-landmark_5.jpg.import
+	savepack: step 43: Storing File: res://.godot/imported/shell-sacred-capital-landmark_6.jpg-d67b752ab40a40b43fb2960418c4e226.ctex
+	savepack: step 43: Storing File: res://assets/buildings/shell-sacred-capital-landmark_6.jpg.import
+	savepack: step 43: Storing File: res://.godot/imported/shell-sacred-capital-landmark_7.jpg-72588e91154193f963e74c16411dde24.ctex
+	savepack: step 43: Storing File: res://assets/buildings/shell-sacred-capital-landmark_7.jpg.import
+	savepack: step 44: Storing File: res://.godot/imported/shell-sacred-capital-landmark_8.jpg-1d4a40f110111f973d0ebe60bad4a095.ctex
+	savepack: step 44: Storing File: res://assets/buildings/shell-sacred-capital-landmark_8.jpg.import
+	savepack: step 44: Storing File: res://.godot/imported/shell-sacred-capital-landmark_9.jpg-9a6d33b16ecae7f084e1cc38d9ad0fe9.ctex
+	savepack: step 44: Storing File: res://assets/buildings/shell-sacred-capital-landmark_9.jpg.import
+	savepack: step 45: Storing File: res://.godot/imported/shell-sacred-hall.glb-30fa5e2aa26875d5fe6bd0631e93d3db.scn
+	savepack: step 45: Storing File: res://assets/buildings/shell-sacred-hall.glb.import
+	savepack: step 46: Storing File: res://.godot/imported/shell-sacred-hall_0.jpg-ff4c9d3446de9aaad324d7fbdb22f0c8.ctex
+	savepack: step 46: Storing File: res://assets/buildings/shell-sacred-hall_0.jpg.import
+	savepack: step 46: Storing File: res://.godot/imported/shell-sacred-hall_1.jpg-8eaf36fc7a553047a78cf657fe2ef8a1.ctex
+	savepack: step 46: Storing File: res://assets/buildings/shell-sacred-hall_1.jpg.import
+	savepack: step 47: Storing File: res://.godot/imported/shell-sacred-hall_2.jpg-7e1446eb67b22e048fabd9b45ccf1c0b.ctex
+	savepack: step 47: Storing File: res://assets/buildings/shell-sacred-hall_2.jpg.import
+	savepack: step 47: Storing File: res://.godot/imported/shell-sacred-hall_3.jpg-5e8b884bf99794dde70b3206c75ee1ef.ctex
+	savepack: step 47: Storing File: res://assets/buildings/shell-sacred-hall_3.jpg.import
+	savepack: step 48: Storing File: res://.godot/imported/shell-sacred-hall_4.jpg-bf46a97a669ec43738468d8b703a08c6.ctex
+	savepack: step 48: Storing File: res://assets/buildings/shell-sacred-hall_4.jpg.import
+	savepack: step 48: Storing File: res://.godot/imported/shell-sacred-hall_5.jpg-04ce52e53edebd3f9d34b6bdfb9e1682.ctex
+	savepack: step 48: Storing File: res://assets/buildings/shell-sacred-hall_5.jpg.import
+	savepack: step 49: Storing File: res://.godot/imported/shell-sacred-hall_6.jpg-6e6eff51aedd8f06b51d73a3cf492486.ctex
+	savepack: step 49: Storing File: res://assets/buildings/shell-sacred-hall_6.jpg.import
+	savepack: step 50: Storing File: res://.godot/imported/shell-sacred-hall_7.jpg-f2a5fa3c37e47320c0105103fdcad66e.ctex
+	savepack: step 50: Storing File: res://assets/buildings/shell-sacred-hall_7.jpg.import
+	savepack: step 50: Storing File: res://.godot/imported/shell-sacred-hall_8.jpg-86f51ecc25cbb00a99beee3d6143849d.ctex
+	savepack: step 50: Storing File: res://assets/buildings/shell-sacred-hall_8.jpg.import
+	savepack: step 51: Storing File: res://.godot/imported/shell-sacred-hall_9.jpg-1087903a179c7c4e415198be9073ab38.ctex
+	savepack: step 51: Storing File: res://assets/buildings/shell-sacred-hall_9.jpg.import
+	savepack: step 51: Storing File: res://.godot/imported/shell-sacred-lighthouse.glb-69801b853ecc77d628f6d8dc5decc7c4.scn
+	savepack: step 51: Storing File: res://assets/buildings/shell-sacred-lighthouse.glb.import
+	savepack: step 52: Storing File: res://.godot/imported/shell-sacred-lighthouse_0.jpg-d07c9e214cd1b60bbd4d7d638682305f.ctex
+	savepack: step 52: Storing File: res://assets/buildings/shell-sacred-lighthouse_0.jpg.import
+	savepack: step 52: Storing File: res://.godot/imported/shell-sacred-lighthouse_1.jpg-8b91885831a41bff27a6360485fe83e6.ctex
+	savepack: step 52: Storing File: res://assets/buildings/shell-sacred-lighthouse_1.jpg.import
+	savepack: step 53: Storing File: res://.godot/imported/shell-sacred-lighthouse_2.jpg-0c7d21bbfbb34dd446458fb8b6bfa91a.ctex
+	savepack: step 53: Storing File: res://assets/buildings/shell-sacred-lighthouse_2.jpg.import
+	savepack: step 53: Storing File: res://.godot/imported/shell-sacred-lighthouse_3.jpg-9dbc1a2a2375c0a1475209628a572d3e.ctex
+	savepack: step 53: Storing File: res://assets/buildings/shell-sacred-lighthouse_3.jpg.import
+	savepack: step 54: Storing File: res://.godot/imported/shell-sacred-lighthouse_4.jpg-3310b8a4059b54fd495726df93844854.ctex
+	savepack: step 54: Storing File: res://assets/buildings/shell-sacred-lighthouse_4.jpg.import
+	savepack: step 55: Storing File: res://.godot/imported/shell-sacred-lighthouse_5.jpg-90c89a794781253e9aa4f9f73126e899.ctex
+	savepack: step 55: Storing File: res://assets/buildings/shell-sacred-lighthouse_5.jpg.import
+	savepack: step 55: Storing File: res://.godot/imported/shell-sacred-lighthouse_6.jpg-1099aad439817164d148387802ec6e37.ctex
+	savepack: step 55: Storing File: res://assets/buildings/shell-sacred-lighthouse_6.jpg.import
+	savepack: step 56: Storing File: res://.godot/imported/shell-sacred-lighthouse_7.jpg-d9d428e915ba841f7e13ea829ab75dc2.ctex
+	savepack: step 56: Storing File: res://assets/buildings/shell-sacred-lighthouse_7.jpg.import
+	savepack: step 56: Storing File: res://.godot/imported/shell-sacred-lighthouse_8.jpg-27d222dac40da44dc4df49f53c28d494.ctex
+	savepack: step 56: Storing File: res://assets/buildings/shell-sacred-lighthouse_8.jpg.import
+	savepack: step 57: Storing File: res://.godot/imported/shell-sacred-lighthouse_9.jpg-9294b88299a7a513d07d8ee1175b8144.ctex
+	savepack: step 57: Storing File: res://assets/buildings/shell-sacred-lighthouse_9.jpg.import
+	savepack: step 57: Storing File: res://.godot/imported/shell-tech-capital-landmark.glb-e32127602451a280b4898fe6a720f7fa.scn
+	savepack: step 57: Storing File: res://assets/buildings/shell-tech-capital-landmark.glb.import
+	savepack: step 58: Storing File: res://.godot/imported/shell-tech-capital-landmark_0.jpg-50f906247e608c3f676fb0208e0388af.ctex
+	savepack: step 58: Storing File: res://assets/buildings/shell-tech-capital-landmark_0.jpg.import
+	savepack: step 59: Storing File: res://.godot/imported/shell-tech-capital-landmark_1.jpg-9ba1e624fd52a881663b9a24e10ea476.ctex
+	savepack: step 59: Storing File: res://assets/buildings/shell-tech-capital-landmark_1.jpg.import
+	savepack: step 59: Storing File: res://.godot/imported/shell-tech-capital-landmark_2.jpg-240ca4de44c94c5f785a942a957ceca1.ctex
+	savepack: step 59: Storing File: res://assets/buildings/shell-tech-capital-landmark_2.jpg.import
+	savepack: step 60: Storing File: res://.godot/imported/shell-tech-capital-landmark_3.jpg-ae8178def6c47a806053a9f8448f9f67.ctex
+	savepack: step 60: Storing File: res://assets/buildings/shell-tech-capital-landmark_3.jpg.import
+	savepack: step 60: Storing File: res://.godot/imported/shell-tech-capital-landmark_4.jpg-4b79920f53fb08adcac65a1e81f51ec9.ctex
+	savepack: step 60: Storing File: res://assets/buildings/shell-tech-capital-landmark_4.jpg.import
+	savepack: step 61: Storing File: res://.godot/imported/shell-tech-capital-landmark_5.jpg-5b205596cffd68bd271a0ed4066e23c7.ctex
+	savepack: step 61: Storing File: res://assets/buildings/shell-tech-capital-landmark_5.jpg.import
+	savepack: step 61: Storing File: res://.godot/imported/shell-tech-capital-landmark_6.jpg-1e6dea2749177ee6f0c4bea14e2c83b3.ctex
+	savepack: step 61: Storing File: res://assets/buildings/shell-tech-capital-landmark_6.jpg.import
+	savepack: step 62: Storing File: res://.godot/imported/shell-tech-capital-landmark_7.jpg-86f6c1c0952612e3ccfb7d04221f545a.ctex
+	savepack: step 62: Storing File: res://assets/buildings/shell-tech-capital-landmark_7.jpg.import
+	savepack: step 63: Storing File: res://.godot/imported/shell-tech-capital-landmark_8.jpg-90e84a6347344e95813d653b93848f0e.ctex
+	savepack: step 63: Storing File: res://assets/buildings/shell-tech-capital-landmark_8.jpg.import
+	savepack: step 63: Storing File: res://.godot/imported/shell-tech-capital-landmark_9.jpg-db13627a83eddd82390de9482470ae6e.ctex
+	savepack: step 63: Storing File: res://assets/buildings/shell-tech-capital-landmark_9.jpg.import
+	savepack: step 64: Storing File: res://.godot/imported/shell-tech-lighthouse.glb-076b9ce09cf30852de10e7a4b28c03de.scn
+	savepack: step 64: Storing File: res://assets/buildings/shell-tech-lighthouse.glb.import
+	savepack: step 64: Storing File: res://.godot/imported/shell-tech-lighthouse_0.jpg-761ca65f1ad8e9089988f7a2a578f36d.ctex
+	savepack: step 64: Storing File: res://assets/buildings/shell-tech-lighthouse_0.jpg.import
+	savepack: step 65: Storing File: res://.godot/imported/shell-tech-lighthouse_1.jpg-bfd91437497660739fbe9f5c3dba474d.ctex
+	savepack: step 65: Storing File: res://assets/buildings/shell-tech-lighthouse_1.jpg.import
+	savepack: step 65: Storing File: res://.godot/imported/shell-tech-lighthouse_2.jpg-39240ca6accf17f63b96d015dd088b12.ctex
+	savepack: step 65: Storing File: res://assets/buildings/shell-tech-lighthouse_2.jpg.import
+	savepack: step 66: Storing File: res://.godot/imported/shell-tech-lighthouse_3.jpg-2983e39d1a9924786af9b5b28babc78a.ctex
+	savepack: step 66: Storing File: res://assets/buildings/shell-tech-lighthouse_3.jpg.import
+	savepack: step 66: Storing File: res://.godot/imported/shell-tech-lighthouse_4.jpg-994a3cab716075d3a01188dd08ce382c.ctex
+	savepack: step 66: Storing File: res://assets/buildings/shell-tech-lighthouse_4.jpg.import
+	savepack: step 67: Storing File: res://.godot/imported/shell-tech-lighthouse_5.jpg-f0d5a9538fe7c787b478e3fbd2a622f8.ctex
+	savepack: step 67: Storing File: res://assets/buildings/shell-tech-lighthouse_5.jpg.import
+	savepack: step 68: Storing File: res://.godot/imported/shell-tech-lighthouse_6.jpg-321fedd26dfbe9128929e799a5e4499d.ctex
+	savepack: step 68: Storing File: res://assets/buildings/shell-tech-lighthouse_6.jpg.import
+	savepack: step 68: Storing File: res://.godot/imported/shell-tech-lighthouse_7.jpg-4e4f3f381f62fb2c9787914d555e194f.ctex
+	savepack: step 68: Storing File: res://assets/buildings/shell-tech-lighthouse_7.jpg.import
+	savepack: step 69: Storing File: res://.godot/imported/shell-tech-lighthouse_8.jpg-4a0e834d116e3f833d30beac533e2708.ctex
+	savepack: step 69: Storing File: res://assets/buildings/shell-tech-lighthouse_8.jpg.import
+	savepack: step 69: Storing File: res://.godot/imported/shell-tech-lighthouse_9.jpg-afaf29fa0f40a6f869f79f4e44ece368.ctex
+	savepack: step 69: Storing File: res://assets/buildings/shell-tech-lighthouse_9.jpg.import
+	savepack: step 70: Storing File: res://.godot/imported/shell-xianxia-capital-landmark.glb-79298ced32907179d752269f53447dac.scn
+	savepack: step 70: Storing File: res://assets/buildings/shell-xianxia-capital-landmark.glb.import
+	savepack: step 70: Storing File: res://.godot/imported/shell-xianxia-capital-landmark_0.jpg-8306e55cb9fa8d2d572d83f3c6bbc1f9.ctex
+	savepack: step 70: Storing File: res://assets/buildings/shell-xianxia-capital-landmark_0.jpg.import
+	savepack: step 71: Storing File: res://.godot/imported/shell-xianxia-capital-landmark_1.jpg-41d167d17a9ca1587fe28186cb4e1030.ctex
+	savepack: step 71: Storing File: res://assets/buildings/shell-xianxia-capital-landmark_1.jpg.import
+	savepack: step 72: Storing File: res://.godot/imported/shell-xianxia-capital-landmark_2.jpg-82ece19e8a52e3bfd85e521ece04050c.ctex
+	savepack: step 72: Storing File: res://assets/buildings/shell-xianxia-capital-landmark_2.jpg.import
+	savepack: step 72: Storing File: res://.godot/imported/shell-xianxia-capital-landmark_3.jpg-79135189f42e23c8ca8fe071e86695c0.ctex
+	savepack: step 72: Storing File: res://assets/buildings/shell-xianxia-capital-landmark_3.jpg.import
+	savepack: step 73: Storing File: res://.godot/imported/shell-xianxia-capital-landmark_4.jpg-2d8ee7e513b638a692fef75361835781.ctex
+	savepack: step 73: Storing File: res://assets/buildings/shell-xianxia-capital-landmark_4.jpg.import
+	savepack: step 73: Storing File: res://.godot/imported/shell-xianxia-capital-landmark_5.jpg-b785e26163d116fd84f77c4f2ff417a9.ctex
+	savepack: step 73: Storing File: res://assets/buildings/shell-xianxia-capital-landmark_5.jpg.import
+	savepack: step 74: Storing File: res://.godot/imported/shell-xianxia-capital-landmark_6.jpg-bd5154e7f826ed75a026c3a79c089b12.ctex
+	savepack: step 74: Storing File: res://assets/buildings/shell-xianxia-capital-landmark_6.jpg.import
+	savepack: step 74: Storing File: res://.godot/imported/shell-xianxia-capital-landmark_7.jpg-3929b2bf5798dceab9ca001270b876fd.ctex
+	savepack: step 74: Storing File: res://assets/buildings/shell-xianxia-capital-landmark_7.jpg.import
+	savepack: step 75: Storing File: res://.godot/imported/shell-xianxia-capital-landmark_8.jpg-7054c3514253452593dadccb9f77e319.ctex
+	savepack: step 75: Storing File: res://assets/buildings/shell-xianxia-capital-landmark_8.jpg.import
+	savepack: step 76: Storing File: res://.godot/imported/shell-xianxia-capital-landmark_9.jpg-10c9d985b15054aed727ca3ca8200919.ctex
+	savepack: step 76: Storing File: res://assets/buildings/shell-xianxia-capital-landmark_9.jpg.import
+	savepack: step 76: Storing File: res://.godot/imported/shell-xianxia-hall.glb-4f513aec756a419c55bd679843e16099.scn
+	savepack: step 76: Storing File: res://assets/buildings/shell-xianxia-hall.glb.import
+	savepack: step 77: Storing File: res://.godot/imported/shell-xianxia-hall_0.jpg-5a8df0133b1828553ddee2f0c1d10a14.ctex
+	savepack: step 77: Storing File: res://assets/buildings/shell-xianxia-hall_0.jpg.import
+	savepack: step 77: Storing File: res://.godot/imported/shell-xianxia-hall_1.jpg-6233bc7955bb588b0ff6de3c3ea09150.ctex
+	savepack: step 77: Storing File: res://assets/buildings/shell-xianxia-hall_1.jpg.import
+	savepack: step 78: Storing File: res://.godot/imported/shell-xianxia-hall_2.jpg-f5f9549fb2af560760e538add9dc8e79.ctex
+	savepack: step 78: Storing File: res://assets/buildings/shell-xianxia-hall_2.jpg.import
+	savepack: step 78: Storing File: res://.godot/imported/shell-xianxia-hall_3.jpg-8f2972493649eb237d18d95aa6734e5f.ctex
+	savepack: step 78: Storing File: res://assets/buildings/shell-xianxia-hall_3.jpg.import
+	savepack: step 79: Storing File: res://.godot/imported/shell-xianxia-hall_4.jpg-8483d5990f95e2e14844b61faf5b46b1.ctex
+	savepack: step 79: Storing File: res://assets/buildings/shell-xianxia-hall_4.jpg.import
+	savepack: step 79: Storing File: res://.godot/imported/shell-xianxia-hall_5.jpg-4a3d5ac5742c5c037fdbcd017cf6c3be.ctex
+	savepack: step 79: Storing File: res://assets/buildings/shell-xianxia-hall_5.jpg.import
+	savepack: step 80: Storing File: res://.godot/imported/shell-xianxia-hall_6.jpg-28d68908765849909722b94385dc567c.ctex
+	savepack: step 80: Storing File: res://assets/buildings/shell-xianxia-hall_6.jpg.import
+	savepack: step 81: Storing File: res://.godot/imported/shell-xianxia-hall_7.jpg-97f45489b83d1fc75d2dbdc659e2d97b.ctex
+	savepack: step 81: Storing File: res://assets/buildings/shell-xianxia-hall_7.jpg.import
+	savepack: step 81: Storing File: res://.godot/imported/shell-xianxia-hall_8.jpg-615b22a621367dd44f3cca0adbc3a84f.ctex
+	savepack: step 81: Storing File: res://assets/buildings/shell-xianxia-hall_8.jpg.import
+	savepack: step 82: Storing File: res://.godot/imported/shell-xianxia-hall_9.jpg-e14d936bb6fd1f1613b318354482ad76.ctex
+	savepack: step 82: Storing File: res://assets/buildings/shell-xianxia-hall_9.jpg.import
+	savepack: step 82: Storing File: res://.godot/imported/shell-xianxia-tower.glb-9241c4f2f747b4c76d3aedd2f25fdef0.scn
+	savepack: step 82: Storing File: res://assets/buildings/shell-xianxia-tower.glb.import
+	savepack: step 83: Storing File: res://.godot/imported/shell-xianxia-tower_0.jpg-48800fdd3a12ce9ef058595393f208c2.ctex
+	savepack: step 83: Storing File: res://assets/buildings/shell-xianxia-tower_0.jpg.import
+	savepack: step 83: Storing File: res://.godot/imported/shell-xianxia-tower_1.jpg-75ede83178f390cd2204ab8e3dc7526e.ctex
+	savepack: step 83: Storing File: res://assets/buildings/shell-xianxia-tower_1.jpg.import
+	savepack: step 84: Storing File: res://.godot/imported/shell-xianxia-tower_2.jpg-916b0433a0dc39bead2dd95c89f9e16b.ctex
+	savepack: step 84: Storing File: res://assets/buildings/shell-xianxia-tower_2.jpg.import
+	savepack: step 85: Storing File: res://.godot/imported/shell-xianxia-tower_3.jpg-0a412efd6614d6797512fd2be695e39d.ctex
+	savepack: step 85: Storing File: res://assets/buildings/shell-xianxia-tower_3.jpg.import
+	savepack: step 85: Storing File: res://.godot/imported/shell-xianxia-tower_4.jpg-de758359e68c0ca224ec4e60397d5efb.ctex
+	savepack: step 85: Storing File: res://assets/buildings/shell-xianxia-tower_4.jpg.import
+	savepack: step 86: Storing File: res://.godot/imported/shell-xianxia-tower_5.jpg-d6af9594deabb2b08ff059a3b254947d.ctex
+	savepack: step 86: Storing File: res://assets/buildings/shell-xianxia-tower_5.jpg.import
+	savepack: step 86: Storing File: res://.godot/imported/shell-xianxia-tower_6.jpg-dc27e799eadc88cf0cb1b4925ffb9bae.ctex
+	savepack: step 86: Storing File: res://assets/buildings/shell-xianxia-tower_6.jpg.import
+	savepack: step 87: Storing File: res://.godot/imported/shell-xianxia-tower_7.jpg-c18cb6ce2aa33f7d6434079928084812.ctex
+	savepack: step 87: Storing File: res://assets/buildings/shell-xianxia-tower_7.jpg.import
+	savepack: step 87: Storing File: res://.godot/imported/shell-xianxia-tower_8.jpg-d4324a86f8d1ca73f48b096305d9a5eb.ctex
+	savepack: step 87: Storing File: res://assets/buildings/shell-xianxia-tower_8.jpg.import
+	savepack: step 88: Storing File: res://.godot/imported/shell-xianxia-tower_9.jpg-96b270b4da41b55b23781e12b92805ed.ctex
+	savepack: step 88: Storing File: res://assets/buildings/shell-xianxia-tower_9.jpg.import
+	savepack: step 89: Storing File: res://assets/moon.gdshader
+	savepack: step 89: Storing File: res://assets/ocean.gdshader
+	savepack: step 90: Storing File: res://assets/sky.gdshader
+	savepack: step 90: Storing File: res://assets/terrain.gdshader
+	savepack: step 91: Storing File: res://.godot/exported/133200997/export-c3c40bb4d42d26c7c74cc88080d6723d-boot.scn
+	savepack: step 91: Storing File: res://.godot/exported/133200997/export-3ad5c15c4f3250da0cc7c1af1770d85f-main.scn
+	savepack: step 92: Storing File: res://.godot/exported/133200997/export-234fb6894ec6226e856ab7f825500d3d-player.scn
+	savepack: step 92: Storing File: res://.godot/exported/133200997/export-97cbb1c1c84eb72c2f2dc29a46403318-smoke_test.scn
+	savepack: step 93: Storing File: res://scripts/boot.gdc
+	savepack: step 94: Storing File: res://scripts/player.gdc
+	savepack: step 94: Storing File: res://scripts/sea_noise.gdc
+	savepack: step 95: Storing File: res://scripts/smoke_test.gdc
+	savepack: step 95: Storing File: res://scripts/terrain_chunk.gdc
+	savepack: step 96: Storing File: res://scripts/touch_controls.gdc
+	savepack: step 96: Storing File: res://scripts/villager.gdc
+	savepack: step 97: Storing File: res://scripts/world.gdc
+	savepack: step 98: Storing File: res://scripts/world_map.gdc
+	savepack: step 98: Storing File: res://.godot/imported/icon.svg-218a8f2b3041327d8a5756f3a245f83b.ctex
+	savepack: step 98: Storing File: res://icon.svg.import
+	savepack: step 99: Storing File: res://assets/textures/moon.dat
+	savepack: step 99: Storing File: res://assets/textures/terrain_bump.dat
+	savepack: step 100: Storing File: res://assets/textures/terrain_surface.dat
+	savepack: step 100: Storing File: res://assets/textures/water_normal.dat
+	savepack: step 101: Storing File: res://assets/textures/terrain_detail.dat
+	savepack: step 101: Storing File: res://scenes/boot.tscn.remap
+	savepack: step 101: Storing File: res://scenes/main.tscn.remap
+	savepack: step 101: Storing File: res://scenes/player.tscn.remap
+	savepack: step 101: Storing File: res://scenes/smoke_test.tscn.remap
+	savepack: step 101: Storing File: res://scripts/boot.gd.remap
+	savepack: step 101: Storing File: res://scripts/player.gd.remap
+	savepack: step 101: Storing File: res://scripts/sea_noise.gd.remap
+	savepack: step 101: Storing File: res://scripts/smoke_test.gd.remap
+	savepack: step 101: Storing File: res://scripts/terrain_chunk.gd.remap
+	savepack: step 101: Storing File: res://scripts/touch_controls.gd.remap
+	savepack: step 101: Storing File: res://scripts/villager.gd.remap
+	savepack: step 101: Storing File: res://scripts/world.gd.remap
+	savepack: step 101: Storing File: res://scripts/world_map.gd.remap
+	savepack: step 101: Storing File: res://.godot/global_script_class_cache.cfg
+	savepack: step 101: Storing File: res://icon.svg
+	savepack: step 101: Storing File: res://.godot/uid_cache.bin
+	savepack: step 101: Storing File: res://project.binary
+savepack: end
+loading_editor_layout: begin: Loading editor steps: 5
+	loading_editor_layout: step 0: Loading editor layout...
+loading_editor_layout: end
+-rw-r--r-- 1 runner runner 45M Jan  2 13:24 seaworld-assets.pck
+{"url": "https://github.com/djassemb00/The-Infinite-Seaworld/releases/download/android-build-53303323448/seaworld-assets.pck", "sha256": "5eb24009f052c428a3a71a6adb62b43399c5231e6f72e04ddcfce82dad001230", "size": 46413504}
++ echo '=== INSTALL ANDROID BUILD TEMPLATE ==='
+=== INSTALL ANDROID BUILD TEMPLATE ===
++ mkdir -p godot-port/android /tmp/androidsrc
++ unzip -o /home/runner/.local/share/godot/export_templates/4.4.1.stable/android_source.zip -d /tmp/androidsrc
+Archive:  /home/runner/.local/share/godot/export_templates/4.4.1.stable/android_source.zip
+  inflating: /tmp/androidsrc/AndroidManifest.xml  
+   creating: /tmp/androidsrc/assetPacks/
+   creating: /tmp/androidsrc/assetPacks/installTime/
+  inflating: /tmp/androidsrc/assetPacks/installTime/build.gradle  
+  inflating: /tmp/androidsrc/build.gradle  
+  inflating: /tmp/androidsrc/config.gradle  
+  inflating: /tmp/androidsrc/gradle.properties  
+   creating: /tmp/androidsrc/res/
+   creating: /tmp/androidsrc/res/values-ar/
+  inflating: /tmp/androidsrc/res/values-ar/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-bg/
+  inflating: /tmp/androidsrc/res/values-bg/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-ca/
+  inflating: /tmp/androidsrc/res/values-ca/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-cs/
+  inflating: /tmp/androidsrc/res/values-cs/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-da/
+  inflating: /tmp/androidsrc/res/values-da/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-de/
+  inflating: /tmp/androidsrc/res/values-de/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-el/
+  inflating: /tmp/androidsrc/res/values-el/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-en/
+  inflating: /tmp/androidsrc/res/values-en/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-es-rES/
+  inflating: /tmp/androidsrc/res/values-es-rES/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-es/
+  inflating: /tmp/androidsrc/res/values-es/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-fa/
+  inflating: /tmp/androidsrc/res/values-fa/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-fi/
+  inflating: /tmp/androidsrc/res/values-fi/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-fr/
+  inflating: /tmp/androidsrc/res/values-fr/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-hi/
+  inflating: /tmp/androidsrc/res/values-hi/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-hr/
+  inflating: /tmp/androidsrc/res/values-hr/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-hu/
+  inflating: /tmp/androidsrc/res/values-hu/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-in/
+  inflating: /tmp/androidsrc/res/values-in/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-it/
+  inflating: /tmp/androidsrc/res/values-it/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-iw/
+  inflating: /tmp/androidsrc/res/values-iw/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-ja/
+  inflating: /tmp/androidsrc/res/values-ja/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-ko/
+  inflating: /tmp/androidsrc/res/values-ko/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-lt/
+  inflating: /tmp/androidsrc/res/values-lt/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-lv/
+  inflating: /tmp/androidsrc/res/values-lv/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-nb/
+  inflating: /tmp/androidsrc/res/values-nb/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-nl/
+  inflating: /tmp/androidsrc/res/values-nl/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-pl/
+  inflating: /tmp/androidsrc/res/values-pl/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-pt/
+  inflating: /tmp/androidsrc/res/values-pt/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-ro/
+  inflating: /tmp/androidsrc/res/values-ro/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-ru/
+  inflating: /tmp/androidsrc/res/values-ru/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-sk/
+  inflating: /tmp/androidsrc/res/values-sk/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-sl/
+  inflating: /tmp/androidsrc/res/values-sl/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-sr/
+  inflating: /tmp/androidsrc/res/values-sr/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-sv/
+  inflating: /tmp/androidsrc/res/values-sv/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-th/
+  inflating: /tmp/androidsrc/res/values-th/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-tl/
+  inflating: /tmp/androidsrc/res/values-tl/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-tr/
+  inflating: /tmp/androidsrc/res/values-tr/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-uk/
+  inflating: /tmp/androidsrc/res/values-uk/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-vi/
+  inflating: /tmp/androidsrc/res/values-vi/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-zh-rHK/
+  inflating: /tmp/androidsrc/res/values-zh-rHK/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-zh-rTW/
+  inflating: /tmp/androidsrc/res/values-zh-rTW/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values-zh/
+  inflating: /tmp/androidsrc/res/values-zh/godot_project_name_string.xml  
+   creating: /tmp/androidsrc/res/values/
+  inflating: /tmp/androidsrc/res/values/godot_project_name_string.xml  
+  inflating: /tmp/androidsrc/res/values/themes.xml  
+  inflating: /tmp/androidsrc/settings.gradle  
+   creating: /tmp/androidsrc/src/
+   creating: /tmp/androidsrc/src/com/
+   creating: /tmp/androidsrc/src/com/godot/
+   creating: /tmp/androidsrc/src/com/godot/game/
+  inflating: /tmp/androidsrc/src/com/godot/game/GodotApp.java  
+   creating: /tmp/androidsrc/libs/
+   creating: /tmp/androidsrc/libs/debug/
+  inflating: /tmp/androidsrc/libs/debug/godot-lib.template_debug.aar  
+   creating: /tmp/androidsrc/libs/release/
+  inflating: /tmp/androidsrc/libs/release/godot-lib.template_release.aar  
+   creating: /tmp/androidsrc/gradle/
+   creating: /tmp/androidsrc/gradle/wrapper/
+  inflating: /tmp/androidsrc/gradle/wrapper/gradle-wrapper.jar  
+  inflating: /tmp/androidsrc/gradle/wrapper/gradle-wrapper.properties  
+  inflating: /tmp/androidsrc/gradlew  
+  inflating: /tmp/androidsrc/gradlew.bat  
+   creating: /tmp/androidsrc/assets/
+++ find /tmp/androidsrc -maxdepth 3 -name gradlew -printf '%h\n'
+++ head -1
++ SRC=/tmp/androidsrc
++ echo 'template src: /tmp/androidsrc'
+template src: /tmp/androidsrc
++ cp -r /tmp/androidsrc/. godot-port/android/
++ mkdir -p godot-port/android/build
++ cp -r /tmp/androidsrc/. godot-port/android/build/
++ printf 4.4.1.stable
++ touch godot-port/android/build/.gdignore
++ echo 'build_version stamp:'
+build_version stamp:
++ cat godot-port/android/.build_version
+4.4.1.stable+ echo
+
++ find godot-port/android -maxdepth 2
++ sort
++ head -40
+godot-port/android
+godot-port/android/.build_version
+godot-port/android/AndroidManifest.xml
+godot-port/android/assetPacks
+godot-port/android/assetPacks/installTime
+godot-port/android/assets
+godot-port/android/build
+godot-port/android/build.gradle
+godot-port/android/build/.gdignore
+godot-port/android/build/AndroidManifest.xml
+godot-port/android/build/assetPacks
+godot-port/android/build/assets
+godot-port/android/build/build.gradle
+godot-port/android/build/config.gradle
+godot-port/android/build/gradle
+godot-port/android/build/gradle.properties
+godot-port/android/build/gradlew
+godot-port/android/build/gradlew.bat
+godot-port/android/build/libs
+godot-port/android/build/res
+godot-port/android/build/settings.gradle
+godot-port/android/build/src
+godot-port/android/config.gradle
+godot-port/android/gradle
+godot-port/android/gradle.properties
+godot-port/android/gradle/wrapper
+godot-port/android/gradlew
+godot-port/android/gradlew.bat
+godot-port/android/libs
+godot-port/android/libs/debug
+godot-port/android/libs/release
+godot-port/android/res
+godot-port/android/res/values
+godot-port/android/res/values-ar
+godot-port/android/res/values-bg
+godot-port/android/res/values-ca
+godot-port/android/res/values-cs
+godot-port/android/res/values-da
+godot-port/android/res/values-de
+godot-port/android/res/values-el
+keystore/debug="/home/runner/.local/share/godot/keystores/debug.keystore"
+keystore/debug_user="androiddebugkey"
+keystore/debug_password="android"
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+first_scan_filesystem: begin: Project initialization steps: 5
+	first_scan_filesystem: step 0: Scanning file structure...
+	first_scan_filesystem: step 1: Loading global class names...
+	first_scan_filesystem: step 2: Verifying GDExtensions...
+	first_scan_filesystem: step 3: Creating autoload scripts...
+	first_scan_filesystem: step 4: Initializing plugins...
+	first_scan_filesystem: step 5: Starting file scan...
+first_scan_filesystem: end
+export: begin: Exporting for Android steps: 105
+0 param: --xr_mode_regular
+1 param: --xr-mode
+2 param: off
+3 param: --fullscreen
+export: end
+loading_editor_layout: begin: Loading editor steps: 5
+	loading_editor_layout: step 0: Loading editor layout...
+loading_editor_layout: end
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+first_scan_filesystem: begin: Project initialization steps: 5
+	first_scan_filesystem: step 0: Scanning file structure...
+	first_scan_filesystem: step 1: Loading global class names...
+	first_scan_filesystem: step 2: Verifying GDExtensions...
+	first_scan_filesystem: step 3: Creating autoload scripts...
+	first_scan_filesystem: step 4: Initializing plugins...
+	first_scan_filesystem: step 5: Starting file scan...
+first_scan_filesystem: end
+export: begin: Exporting for Android steps: 105
+0 param: --xr_mode_regular
+1 param: --xr-mode
+2 param: off
+3 param: --fullscreen
+export: end
+loading_editor_layout: begin: Loading editor steps: 5
+	loading_editor_layout: step 0: Loading editor layout...
+loading_editor_layout: end
+cannot connect to daemon at tcp:5037: Connection refused
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+first_scan_filesystem: begin: Project initialization steps: 5
+	first_scan_filesystem: step 0: Scanning file structure...
+	first_scan_filesystem: step 1: Loading global class names...
+	first_scan_filesystem: step 2: Verifying GDExtensions...
+	first_scan_filesystem: step 3: Creating autoload scripts...
+	first_scan_filesystem: step 4: Initializing plugins...
+	first_scan_filesystem: step 5: Starting file scan...
+first_scan_filesystem: end
+export: begin: Exporting for Android steps: 105
+0 param: --xr_mode_regular
+1 param: --xr-mode
+2 param: off
+3 param: --fullscreen
+export: end
+loading_editor_layout: begin: Loading editor steps: 5
+	loading_editor_layout: step 0: Loading editor layout...
+loading_editor_layout: end
+cannot connect to daemon at tcp:5037: Connection refused
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+first_scan_filesystem: begin: Project initialization steps: 5
+	first_scan_filesystem: step 0: Scanning file structure...
+	first_scan_filesystem: step 1: Loading global class names...
+	first_scan_filesystem: step 2: Verifying GDExtensions...
+	first_scan_filesystem: step 3: Creating autoload scripts...
+	first_scan_filesystem: step 4: Initializing plugins...
+	first_scan_filesystem: step 5: Starting file scan...
+first_scan_filesystem: end
+export: begin: Exporting for Android steps: 105
+0 param: --xr_mode_regular
+1 param: --xr-mode
+2 param: off
+3 param: --fullscreen
+export: end
+loading_editor_layout: begin: Loading editor steps: 5
+	loading_editor_layout: step 0: Loading editor layout...
+loading_editor_layout: end
+cannot connect to daemon at tcp:5037: Connection refused
+total 354M
+-rw-r--r-- 1 runner runner  72M Jan  2 13:24 InfiniteSeaworld-arm64-v8a.apk
+-rw-r--r-- 1 runner runner  76M Jan  2 13:25 InfiniteSeaworld-armeabi-v7a.apk
+-rw-r--r-- 1 runner runner  76M Jan  2 13:25 InfiniteSeaworld-x86_64.apk
+-rw-r--r-- 1 runner runner 131M Jan  2 13:25 InfiniteSeaworld.apk
+builds/InfiniteSeaworld-arm64-v8a.apk: removed 140 ctex (44.5MB raw) 75.4MB -> 28.8MB
+builds/InfiniteSeaworld-armeabi-v7a.apk: removed 140 ctex (44.5MB raw) 78.9MB -> 31.5MB
+builds/InfiniteSeaworld-x86_64.apk: removed 140 ctex (44.5MB raw) 79.3MB -> 31.6MB
+builds/InfiniteSeaworld.apk: removed 140 ctex (44.5MB raw) 137.2MB -> 83.6MB
+TOTAL SAVED 195.3MB
+STRIP OK
++ KS=/home/runner/work/The-Infinite-Seaworld/The-Infinite-Seaworld/.github/signing/seaworld.p12
++ KS_TYPE=PKCS12
++ KS_ALIAS=seaworld
++ KS_PASS='SeaWorld2026!fixed'
++ '[' '!' -f /home/runner/work/The-Infinite-Seaworld/The-Infinite-Seaworld/.github/signing/seaworld.p12 ']'
++ echo 'Signing keystore: /home/runner/work/The-Infinite-Seaworld/The-Infinite-Seaworld/.github/signing/seaworld.p12 (type PKCS12, alias seaworld)'
+Signing keystore: /home/runner/work/The-Infinite-Seaworld/The-Infinite-Seaworld/.github/signing/seaworld.p12 (type PKCS12, alias seaworld)
++ for f in builds/*.apk
++ aligned=builds/InfiniteSeaworld-arm64-v8a-aligned.apk
++ /home/runner/android-sdk/build-tools/34.0.0/zipalign -f -p 4 builds/InfiniteSeaworld-arm64-v8a.apk builds/InfiniteSeaworld-arm64-v8a-aligned.apk
++ /home/runner/android-sdk/build-tools/34.0.0/apksigner sign --ks /home/runner/work/The-Infinite-Seaworld/The-Infinite-Seaworld/.github/signing/seaworld.p12 --ks-type PKCS12 --ks-key-alias seaworld --ks-pass 'pass:SeaWorld2026!fixed' --key-pass 'pass:SeaWorld2026!fixed' --v1-signing-enabled true --v2-signing-enabled true --out builds/InfiniteSeaworld-arm64-v8a.apk.signed builds/InfiniteSeaworld-arm64-v8a-aligned.apk
++ mv builds/InfiniteSeaworld-arm64-v8a.apk.signed builds/InfiniteSeaworld-arm64-v8a.apk
++ rm -f builds/InfiniteSeaworld-arm64-v8a-aligned.apk
++ for f in builds/*.apk
++ aligned=builds/InfiniteSeaworld-armeabi-v7a-aligned.apk
++ /home/runner/android-sdk/build-tools/34.0.0/zipalign -f -p 4 builds/InfiniteSeaworld-armeabi-v7a.apk builds/InfiniteSeaworld-armeabi-v7a-aligned.apk
++ /home/runner/android-sdk/build-tools/34.0.0/apksigner sign --ks /home/runner/work/The-Infinite-Seaworld/The-Infinite-Seaworld/.github/signing/seaworld.p12 --ks-type PKCS12 --ks-key-alias seaworld --ks-pass 'pass:SeaWorld2026!fixed' --key-pass 'pass:SeaWorld2026!fixed' --v1-signing-enabled true --v2-signing-enabled true --out builds/InfiniteSeaworld-armeabi-v7a.apk.signed builds/InfiniteSeaworld-armeabi-v7a-aligned.apk
++ mv builds/InfiniteSeaworld-armeabi-v7a.apk.signed builds/InfiniteSeaworld-armeabi-v7a.apk
++ rm -f builds/InfiniteSeaworld-armeabi-v7a-aligned.apk
++ for f in builds/*.apk
++ aligned=builds/InfiniteSeaworld-x86_64-aligned.apk
++ /home/runner/android-sdk/build-tools/34.0.0/zipalign -f -p 4 builds/InfiniteSeaworld-x86_64.apk builds/InfiniteSeaworld-x86_64-aligned.apk
++ /home/runner/android-sdk/build-tools/34.0.0/apksigner sign --ks /home/runner/work/The-Infinite-Seaworld/The-Infinite-Seaworld/.github/signing/seaworld.p12 --ks-type PKCS12 --ks-key-alias seaworld --ks-pass 'pass:SeaWorld2026!fixed' --key-pass 'pass:SeaWorld2026!fixed' --v1-signing-enabled true --v2-signing-enabled true --out builds/InfiniteSeaworld-x86_64.apk.signed builds/InfiniteSeaworld-x86_64-aligned.apk
++ mv builds/InfiniteSeaworld-x86_64.apk.signed builds/InfiniteSeaworld-x86_64.apk
++ rm -f builds/InfiniteSeaworld-x86_64-aligned.apk
++ for f in builds/*.apk
++ aligned=builds/InfiniteSeaworld-aligned.apk
++ /home/runner/android-sdk/build-tools/34.0.0/zipalign -f -p 4 builds/InfiniteSeaworld.apk builds/InfiniteSeaworld-aligned.apk
++ /home/runner/android-sdk/build-tools/34.0.0/apksigner sign --ks /home/runner/work/The-Infinite-Seaworld/The-Infinite-Seaworld/.github/signing/seaworld.p12 --ks-type PKCS12 --ks-key-alias seaworld --ks-pass 'pass:SeaWorld2026!fixed' --key-pass 'pass:SeaWorld2026!fixed' --v1-signing-enabled true --v2-signing-enabled true --out builds/InfiniteSeaworld.apk.signed builds/InfiniteSeaworld-aligned.apk
++ mv builds/InfiniteSeaworld.apk.signed builds/InfiniteSeaworld.apk
++ rm -f builds/InfiniteSeaworld-aligned.apk
++ ls -lh builds/
+total 169M
+-rw-r--r-- 1 runner runner  28M Jan  2 13:25 InfiniteSeaworld-arm64-v8a.apk
+-rw-r--r-- 1 runner runner 227K Jan  2 13:25 InfiniteSeaworld-arm64-v8a.apk.signed.idsig
+-rw-r--r-- 1 runner runner  31M Jan  2 13:25 InfiniteSeaworld-armeabi-v7a.apk
+-rw-r--r-- 1 runner runner 251K Jan  2 13:25 InfiniteSeaworld-armeabi-v7a.apk.signed.idsig
+-rw-r--r-- 1 runner runner  31M Jan  2 13:26 InfiniteSeaworld-x86_64.apk
+-rw-r--r-- 1 runner runner 251K Jan  2 13:26 InfiniteSeaworld-x86_64.apk.signed.idsig
+-rw-r--r-- 1 runner runner  80M Jan  2 13:26 InfiniteSeaworld.apk
+-rw-r--r-- 1 runner runner 655K Jan  2 13:26 InfiniteSeaworld.apk.signed.idsig
+=== APK VERIFICATION ===
+--- builds/InfiniteSeaworld-arm64-v8a.apk
+package: name='com.infiniteseaworld.game' versionCode='1' versionName='1.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+sdkVersion:'24'
+targetSdkVersion:'34'
+native-code: 'arm64-v8a'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+--- builds/InfiniteSeaworld-armeabi-v7a.apk
+package: name='com.infiniteseaworld.game' versionCode='1' versionName='1.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+sdkVersion:'24'
+targetSdkVersion:'34'
+native-code: 'armeabi-v7a'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+--- builds/InfiniteSeaworld-x86_64.apk
+package: name='com.infiniteseaworld.game' versionCode='1' versionName='1.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+sdkVersion:'24'
+targetSdkVersion:'34'
+native-code: 'x86_64'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+--- builds/InfiniteSeaworld.apk
+package: name='com.infiniteseaworld.game' versionCode='1' versionName='1.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+sdkVersion:'24'
+targetSdkVersion:'34'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86_64'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+=== SIGNING CERTIFICATE (must stay identical across builds) ===
+Signer #1 certificate SHA-256 digest: e3bd26902da2b0bffb75e64b1b17a9a1a8f08ba9e27a76bc8b37c0d87099bef3
+ALL APKS SIGNED OK
+builds/InfiniteSeaworld-arm64-v8a.apk 28826121 bytes
+builds/InfiniteSeaworld-armeabi-v7a.apk 31541773 bytes
+builds/InfiniteSeaworld-x86_64.apk 31656451 bytes
+builds/InfiniteSeaworld.apk 83618621 bytes
+205d60b62cfc9b022799a28224f35cbfcc36de369cc8121bada36324dc041937  builds/InfiniteSeaworld-arm64-v8a.apk
+41083b59d9b3e501258cebd6efdb90c71e6fa10dc1fdabf002956124258f418d  builds/InfiniteSeaworld-armeabi-v7a.apk
+163c57c313197fb58c083a5df372483c12b52ca7d5b7a3d2a2978ad21639d8ee  builds/InfiniteSeaworld-x86_64.apk
+15db15e3508b20142fc59463946735cd2c40a46e54402d7da09d865c769d0b00  builds/InfiniteSeaworld.apk
+total 169M
+-rw-r--r-- 1 runner runner  28M Jan  2 13:25 InfiniteSeaworld-arm64-v8a.apk
+-rw-r--r-- 1 runner runner 227K Jan  2 13:25 InfiniteSeaworld-arm64-v8a.apk.signed.idsig
+-rw-r--r-- 1 runner runner  31M Jan  2 13:25 InfiniteSeaworld-armeabi-v7a.apk
+-rw-r--r-- 1 runner runner 251K Jan  2 13:25 InfiniteSeaworld-armeabi-v7a.apk.signed.idsig
+-rw-r--r-- 1 runner runner  31M Jan  2 13:26 InfiniteSeaworld-x86_64.apk
+-rw-r--r-- 1 runner runner 251K Jan  2 13:26 InfiniteSeaworld-x86_64.apk.signed.idsig
+-rw-r--r-- 1 runner runner  80M Jan  2 13:26 InfiniteSeaworld.apk
+-rw-r--r-- 1 runner runner 655K Jan  2 13:26 InfiniteSeaworld.apk.signed.idsig
