@@ -558,7 +558,16 @@ func _sea_label() -> String:
 func _sync_ocean_uniforms() -> void:
     if _ocean_mat == null:
         return
-    _ocean_mat.set_shader_parameter("sun_dir", _sun_vec)
+    # Reflection/glitter direction: the true sun by day, the moon
+    # by night. Passing the sun vector at night (it sits below the
+    # horizon) made dot products vanish and killed the moon
+    # glitter path on the water entirely.
+    var refl_vec := _sun_vec
+    if _dn_night > 0.02:
+        var mixv := _sun_vec.lerp(_moon_vec, clampf(_dn_night, 0.0, 1.0))
+        if mixv.length_squared() > 0.0001:
+            refl_vec = mixv.normalized()
+    _ocean_mat.set_shader_parameter("sun_dir", refl_vec)
     _ocean_mat.set_shader_parameter("sun_color", _sun_col_s.srgb_to_linear())
     var sky_lin: Color = _sky_col.srgb_to_linear()
     _ocean_mat.set_shader_parameter("sky_color", sky_lin)
