@@ -53,6 +53,9 @@ const SETTLE_PASS := 350
 const SETTLE_GAP := 0.25
 const SETTLE_SETBACK := 1.8
 const SETTLE_PLAN_R := 52.0
+const SETTLE_PAD_FLAT_R := 30.0
+const SETTLE_PAD_BLEND_R := 58.0
+const SETTLE_ROAD_W := 1.45
 # Door faces per HOUSE_PATHS entry, measured by raycasting the
 # GLBs at door height: bit 1 = door on local +Z (front), bit 2 =
 # door on local -Z (back). All doors are centred on their wall.
@@ -104,6 +107,8 @@ var _settled := false
 var _settle_tier := ""
 var _settle_civ := -1
 var _settle_target := 0
+var _settle_pad_on := false
+var _settle_pad_h := 0.0
 var _hgrid: PackedFloat32Array
 var _hcell := 1.0
 
@@ -251,8 +256,9 @@ static func preload_assets() -> void:
     _stone_mat.albedo_color = Color(0.55, 0.53, 0.48)
     _stone_mat.roughness = 0.95
     _road_mat = StandardMaterial3D.new()
-    _road_mat.albedo_color = Color(0.55, 0.53, 0.48)
-    _road_mat.roughness = 0.95
+    _road_mat.vertex_color_use_as_albedo = true
+    _road_mat.albedo_color = Color(1.0, 1.0, 1.0)
+    _road_mat.roughness = 0.97
     _road_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
     _crystal_mat = StandardMaterial3D.new()
     _crystal_mat.albedo_color = Color(0.3, 0.9, 0.95)
@@ -615,6 +621,23 @@ func build(coord: Vector2i, noise: SeaNoise, height_override: Callable = Callabl
     _settle_tier = str(sinfo.get("tier", ""))
     _settle_civ = int(sinfo.get("civ", -1))
     _settle_target = int(sinfo.get("target", 0))
+    # Terrain gate + building pad: a settled village/city tile gets
+    # a gently flattened pad (the preview's islands are locally
+    # level), blended back to natural terrain before the tile edge
+    # so neighbours still match seamlessly.
+    _settle_pad_on = false
+    if _settled and _civ < 0 and not height_override.is_valid():
+        if _settle_terrain_ok(noise, origin):
+            _settle_pad_on = true
+            var pad_samples: Array = []
+            var pad_centre := origin + Vector2(SIZE * 0.5, SIZE * 0.5)
+            for off_v in [Vector2.ZERO, Vector2(28, 0), Vector2(-28, 0), Vector2(0, 28), Vector2(0, -28)]:
+                var off2: Vector2 = off_v
+                pad_samples.append(noise.height_at(pad_centre.x + off2.x, pad_centre.y + off2.y))
+            pad_samples.sort()
+            _settle_pad_h = maxf(float(pad_samples[2]), 1.6)
+        else:
+            _settled = false
     var n := RES + 1
     var cell := SIZE / float(RES)
     var heights := PackedFloat32Array()
@@ -633,6 +656,12 @@ func build(coord: Vector2i, noise: SeaNoise, height_override: Callable = Callabl
                     var t := clampf((PLAZA_BLEND_R - d) / (PLAZA_BLEND_R - PLAZA_FLAT_R), 0.0, 1.0)
                     t = t * t * (3.0 - 2.0 * t)
                     h = lerpf(h, PLAZA_HEIGHT, t)
+            if _settle_pad_on:
+                var dp := Vector2(wx - plaza_centre.x, wz - plaza_centre.y).length()
+                if dp < SETTLE_PAD_BLEND_R:
+                    var tp := clampf((SETTLE_PAD_BLEND_R - dp) / (SETTLE_PAD_BLEND_R - SETTLE_PAD_FLAT_R), 0.0, 1.0)
+                    tp = tp * tp * (3.0 - 2.0 * tp)
+                    h = lerpf(h, _settle_pad_h, tp)
             heights[zi * n + xi] = h
     _hgrid = heights
     _hcell = cell
@@ -1194,24 +1223,39 @@ static func _path_sample(points: Array, cum: Array, dist: float) -> Dictionary:
     return {"p": a.lerp(b, t), "t": tangent}
 
 
-static func _nearest_road_face(p: Vector2, road_pts: Array, centre: Vector2) -> Vector2:
-    var best: Vector2 = centre
+static func _nearest_road_face(p: Vector2, ctx: Dictionary, centre: Vector2) -> Vector2:
+    # Face the nearest street at right angles (segment-exact), so
+    # fill houses line up with the road they front; deep blocks
+    # turn toward the centre instead.
+    var seg_a: Array = ctx["seg_a"]
+    var seg_b: Array = ctx["seg_b"]
+    var seg_mid: Array = ctx["seg_mid"]
     var best_d := 1.0e18
-    var i := 0
-    while i < road_pts.size():
-        var rp: Vector2 = road_pts[i]
-        var dd := p.distance_squared_to(rp)
+    var best_pt: Vector2 = centre
+    var best_dir := Vector2.RIGHT
+    for i in seg_a.size():
+        var mid: Vector2 = seg_mid[i]
+        if p.distance_squared_to(mid) > best_d + 400.0:
+            continue
+        var a: Vector2 = seg_a[i]
+        var b: Vector2 = seg_b[i]
+        var ab := b - a
+        var denom := ab.length_squared()
+        var t := 0.0
+        if denom > 0.000001:
+            t = clampf((p - a).dot(ab) / denom, 0.0, 1.0)
+        var qp := a + ab * t
+        var dd := p.distance_squared_to(qp)
         if dd < best_d:
             best_d = dd
-            best = rp
-        i += 4
-    if sqrt(best_d) > 20.0:
+            best_pt = qp
+            best_dir = ab
+    if best_d > 400.0 or best_dir.length_squared() < 0.000001:
         return (centre - p).normalized()
-    var f := best - p
-    if f.length_squared() < 0.0001:
-        return (centre - p).normalized()
-    return f.normalized()
-
+    var nrm := Vector2(-best_dir.y, best_dir.x).normalized()
+    if (p - best_pt).dot(nrm) < 0.0:
+        nrm = -nrm
+    return -nrm
 
 func _pick_building(rng: RandomNumberGenerator, tier: String, civ: int, counter: int, seed_tag: int) -> Dictionary:
     var cycles := _tier_cycles()
@@ -1238,12 +1282,19 @@ func _pick_building(rng: RandomNumberGenerator, tier: String, civ: int, counter:
     var pool := _shell_pool(type, civ)
     var shell: int = int(pool[rng.randi_range(0, pool.size() - 1)])
     var scale := 1.0
+    var fw := w
+    var fd := d
     if shell >= 0 and shell < _house_aabbs.size():
         var ab: AABB = _house_aabbs[shell]
         if ab.size.x > 0.1 and ab.size.z > 0.1:
             scale = sqrt((w / ab.size.x) * (d / ab.size.z))
-            scale = clampf(scale, 0.6, 2.4)
-    return {"type": type, "w": w, "d": d, "shell": shell, "scale": scale}
+            scale = clampf(scale, 0.65, 2.0)
+            # Placement validates against the shell's ACTUAL scaled
+            # footprint, so rows neither overlap nor gap oddly when
+            # the shell's aspect differs from the type dims.
+            fw = ab.size.x * scale
+            fd = ab.size.z * scale
+    return {"type": type, "w": w, "d": d, "fw": fw, "fd": fd, "shell": shell, "scale": scale}
 
 
 func _settle_terrain_ok(noise: SeaNoise, origin: Vector2) -> bool:
@@ -1333,8 +1384,8 @@ func _settle_fits(noise: SeaNoise, origin: Vector2, centre: Vector2, w: float, d
 
 
 func _accept_building(noise: SeaNoise, origin: Vector2, ctx: Dictionary, buildings: Array, centre: Vector2, pick: Dictionary, yaw: float) -> bool:
-    var w: float = float(pick["w"])
-    var d: float = float(pick["d"])
+    var w: float = float(pick["fw"])
+    var d: float = float(pick["fd"])
     if not _settle_fits(noise, origin, centre, w, d, yaw, ctx):
         return false
     var rects: Array = ctx["rects"]
@@ -1360,7 +1411,7 @@ func _plan_settlement(rng: RandomNumberGenerator, tier: String, civ: int, target
     var path_pts_flat: Array = []
     for tpl_v in _road_templates():
         var tpl: Array = tpl_v
-        var half_w: float = float(tpl[0]) * PLAN_SCALE * 0.5
+        var half_w: float = maxf(float(tpl[0]) * PLAN_SCALE * SETTLE_ROAD_W, 2.2) * 0.5
         var raw_pts: Array = tpl[1]
         var warped: Array = []
         for p_v in raw_pts:
@@ -1387,7 +1438,7 @@ func _plan_settlement(rng: RandomNumberGenerator, tier: String, civ: int, target
             seg_hl.append(a.distance_to(b) * 0.5)
             seg_rh.append(half_w)
     var plazas: Array = [
-        {"c": centre, "r": 17.0 if is_capital else 4.2 * PLAN_SCALE},
+        {"c": centre, "r": 15.0 if is_capital else 4.2 * PLAN_SCALE},
         {"c": centre + Vector2(-10.0, 17.0) * PLAN_SCALE, "r": 2.2 * PLAN_SCALE},
     ]
     var rects: Array = []
@@ -1408,7 +1459,7 @@ func _plan_settlement(rng: RandomNumberGenerator, tier: String, civ: int, target
         rects.append(_make_rect(Vector2(SIZE * 0.5, SIZE * 0.5 + 20.0), 3.0, 3.0, 0.0))
         rects.append(_make_rect(Vector2(SIZE * 0.5, SIZE * 0.5 - 20.0), 3.0, 3.0, 0.0))
     # Plaza rings: golden-angle scan, fronts to the plaza centre.
-    var ring_specs := [[0, 8], [1, 4]]
+    var ring_specs := [[0, 12], [1, 4]] if is_capital else [[0, 8], [1, 4]]
     for spec_v in ring_specs:
         var spec: Array = spec_v
         var plaza: Dictionary = plazas[int(spec[0])]
@@ -1419,8 +1470,8 @@ func _plan_settlement(rng: RandomNumberGenerator, tier: String, civ: int, target
             if buildings.size() >= target:
                 break
             var pick := _pick_building(rng, tier, civ, buildings.size(), seed_tag)
-            var w: float = float(pick["w"])
-            var d: float = float(pick["d"])
+            var w: float = float(pick["fw"])
+            var d: float = float(pick["fd"])
             var circ: float = sqrt(w * w + d * d) * 0.5
             var ang := float(i) * 2.399963
             var rr := pr + circ + 0.97
@@ -1457,8 +1508,8 @@ func _plan_settlement(rng: RandomNumberGenerator, tier: String, civ: int, target
                 var accepted := false
                 for attempt in 8:
                     var pick2 := _pick_building(rng, tier, civ, buildings.size(), seed_tag)
-                    var w2: float = float(pick2["w"])
-                    var d2: float = float(pick2["d"])
+                    var w2: float = float(pick2["fw"])
+                    var d2: float = float(pick2["fd"])
                     var setback: float = (SETTLE_SETBACK + rng.randf_range(-0.2, 1.2)) * PLAN_SCALE
                     var cpos2 := sp + normal * (half_w2 + setback + d2 * 0.5)
                     var face2 := -normal
@@ -1476,10 +1527,11 @@ func _plan_settlement(rng: RandomNumberGenerator, tier: String, civ: int, target
     while buildings.size() < target and fill_tries < fill_max:
         fill_tries += 1
         var ang2 := rng.randf_range(0.0, TAU)
-        var rad2 := SETTLE_PLAN_R * sqrt(rng.randf_range(0.0, 1.0))
+        var fill_r := 56.0 if is_capital else SETTLE_PLAN_R
+        var rad2 := fill_r * sqrt(rng.randf_range(0.0, 1.0))
         var cpos3 := centre + Vector2(cos(ang2), sin(ang2)) * rad2
         var pick3 := _pick_building(rng, tier, civ, buildings.size(), seed_tag)
-        var face3 := _nearest_road_face(cpos3, path_pts_flat, centre)
+        var face3 := _nearest_road_face(cpos3, ctx, centre)
         var yaw3 := atan2(face3.x, face3.y)
         _accept_building(noise, origin, ctx, buildings, cpos3, pick3, yaw3)
     return {"roads": roads, "buildings": buildings, "plazas": plazas}
@@ -1504,56 +1556,67 @@ func _add_plaza_disc(local_c: Vector2, r: float, noise: SeaNoise, origin: Vector
 func _build_road_ribbon(noise: SeaNoise, origin: Vector2, pts: Array, half_w: float) -> ArrayMesh:
     var verts := PackedVector3Array()
     var normals := PackedVector3Array()
+    var colors := PackedColorArray()
     var indices := PackedInt32Array()
-    var count := pts.size()
-    if count < 2:
+    if pts.size() < 2:
         return null
-    for i in count:
-        var p: Vector2 = pts[i]
-        var tangent: Vector2
-        if i == 0:
-            var p_next: Vector2 = pts[1]
-            tangent = p_next - p
-        elif i == count - 1:
-            var p_prev: Vector2 = pts[count - 2]
-            tangent = p - p_prev
-        else:
-            var pa: Vector2 = pts[i - 1]
-            var pb: Vector2 = pts[i + 1]
-            tangent = pb - pa
-        if tangent.length_squared() < 0.000001:
-            tangent = Vector2.RIGHT
-        tangent = tangent.normalized()
+    # Resample to <= 2 m so the ribbon hugs curves and slopes
+    # instead of cutting chords through them.
+    var cum: Array = [0.0]
+    for i in pts.size() - 1:
+        var pa: Vector2 = pts[i]
+        var pb: Vector2 = pts[i + 1]
+        cum.append(float(cum[cum.size() - 1]) + pa.distance_to(pb))
+    var total: float = float(cum[cum.size() - 1])
+    var steps: int = maxi(int(total / 2.0), 1)
+    var edge_col := Color(0.47, 0.43, 0.36)
+    var mid_col := Color(0.61, 0.55, 0.45)
+    for s in steps + 1:
+        var sample := _path_sample(pts, cum, total * float(s) / float(steps))
+        var p: Vector2 = sample["p"]
+        var tangent: Vector2 = sample["t"]
         var nrm := Vector2(-tangent.y, tangent.x)
         var left := p + nrm * half_w
         var right := p - nrm * half_w
         var hl := _settle_ground(noise, origin, left)
         var hr := _settle_ground(noise, origin, right)
-        verts.append(Vector3(left.x, hl + 0.07, left.y))
-        verts.append(Vector3(right.x, hr + 0.07, right.y))
-        var dhdx: float = (_settle_ground(noise, origin, left + Vector2(1.5, 0.0)) - _settle_ground(noise, origin, left - Vector2(1.5, 0.0))) / 3.0
-        var dhdz: float = (_settle_ground(noise, origin, left + Vector2(0.0, 1.5)) - _settle_ground(noise, origin, left - Vector2(0.0, 1.5))) / 3.0
+        var hc := _settle_ground(noise, origin, p)
+        verts.append(Vector3(left.x, hl + 0.08, left.y))
+        verts.append(Vector3(p.x, hc + 0.13, p.y))
+        verts.append(Vector3(right.x, hr + 0.08, right.y))
+        var dhdx: float = (_settle_ground(noise, origin, p + Vector2(1.5, 0.0)) - _settle_ground(noise, origin, p - Vector2(1.5, 0.0))) / 3.0
+        var dhdz: float = (_settle_ground(noise, origin, p + Vector2(0.0, 1.5)) - _settle_ground(noise, origin, p - Vector2(0.0, 1.5))) / 3.0
         var gn := Vector3(-dhdx, 1.0, -dhdz).normalized()
         normals.append(gn)
         normals.append(gn)
-        if i > 0:
-            var b0 := i * 2 - 2
+        normals.append(gn)
+        colors.append(edge_col)
+        colors.append(mid_col)
+        colors.append(edge_col)
+        if s > 0:
+            var b0 := (s - 1) * 3
             indices.append(b0)
             indices.append(b0 + 1)
-            indices.append(b0 + 2)
-            indices.append(b0 + 1)
             indices.append(b0 + 3)
+            indices.append(b0 + 1)
+            indices.append(b0 + 4)
+            indices.append(b0 + 3)
+            indices.append(b0 + 1)
             indices.append(b0 + 2)
+            indices.append(b0 + 4)
+            indices.append(b0 + 2)
+            indices.append(b0 + 5)
+            indices.append(b0 + 4)
     var arrays := []
     arrays.resize(Mesh.ARRAY_MAX)
     arrays[Mesh.ARRAY_VERTEX] = verts
     arrays[Mesh.ARRAY_NORMAL] = normals
+    arrays[Mesh.ARRAY_COLOR] = colors
     arrays[Mesh.ARRAY_INDEX] = indices
     var mesh := ArrayMesh.new()
     mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
     mesh.surface_set_material(0, _road_mat)
     return mesh
-
 
 func _build_settlement(noise: SeaNoise, origin: Vector2, rng: RandomNumberGenerator, near_player: bool) -> void:
     var is_capital := _civ >= 0
@@ -1596,7 +1659,7 @@ func _build_settlement(noise: SeaNoise, origin: Vector2, rng: RandomNumberGenera
         var byaw: float = float(b["yaw"])
         var gy := _settle_ground(noise, origin, bp)
         var face := Vector2(sin(byaw), cos(byaw))
-        _place_house(int(b["shell"]), Vector3(bp.x, gy - 0.3, bp.y), face, float(b["scale"]), rng)
+        _place_house(int(b["shell"]), Vector3(bp.x, gy - 0.4, bp.y), face, float(b["scale"]), rng)
     # Villagers: capitals crowd the plaza; villages keep a few.
     var vcount := 10 if is_capital else (8 if target >= 30 else (6 if target >= 14 else 3))
     var vrad := 44.0 if is_capital else 34.0
@@ -1744,16 +1807,17 @@ static func _color_for_height(height: float, moisture: float, slope: float, curv
 
 
 func _ground_h(wx: float, wz: float, natural_h: float) -> float:
-    if _civ < 0:
-        return natural_h
     var origin := Vector2(chunk_coord.x * SIZE, chunk_coord.y * SIZE)
     var d := Vector2(wx - origin.x - SIZE * 0.5, wz - origin.y - SIZE * 0.5).length()
-    if d >= PLAZA_BLEND_R:
-        return natural_h
-    var t := clampf((PLAZA_BLEND_R - d) / (PLAZA_BLEND_R - PLAZA_FLAT_R), 0.0, 1.0)
-    t = t * t * (3.0 - 2.0 * t)
-    return lerpf(natural_h, PLAZA_HEIGHT, t)
-
+    if _civ >= 0 and d < PLAZA_BLEND_R:
+        var t := clampf((PLAZA_BLEND_R - d) / (PLAZA_BLEND_R - PLAZA_FLAT_R), 0.0, 1.0)
+        t = t * t * (3.0 - 2.0 * t)
+        return lerpf(natural_h, PLAZA_HEIGHT, t)
+    if _settle_pad_on and d < SETTLE_PAD_BLEND_R:
+        var t2 := clampf((SETTLE_PAD_BLEND_R - d) / (SETTLE_PAD_BLEND_R - SETTLE_PAD_FLAT_R), 0.0, 1.0)
+        t2 = t2 * t2 * (3.0 - 2.0 * t2)
+        return lerpf(natural_h, _settle_pad_h, t2)
+    return natural_h
 
 ## Bilinear height of the built terrain at a chunk-local (x, z).
 ## Includes capital-plaza flattening, unlike SeaNoise.height_at.
@@ -1920,11 +1984,9 @@ func _scatter(noise: SeaNoise, origin: Vector2, near_player: bool, with_env: boo
     rng.seed = absi(seed_basis)
 
     # Planned settlement (preview parity): hash-decided villages
-    # and cities get the organic road/plaza/frontage layout; the
-    # terrain gate can still veto a hash-picked tile on water or
-    # steep land. Capitals always build (roads even when far).
-    if _settled and _civ < 0 and not _house_scenes.is_empty():
-        _settled = _settle_terrain_ok(noise, origin)
+    # and cities get the organic road/plaza/frontage layout on a
+    # flattened pad (terrain gate applied in build()). Capitals
+    # always build (roads even when far).
     if _settled and not _house_scenes.is_empty() and (near_player or _civ >= 0):
         _build_settlement(noise, origin, rng, near_player)
 
