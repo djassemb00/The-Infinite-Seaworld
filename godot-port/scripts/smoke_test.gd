@@ -270,6 +270,44 @@ func _ready() -> void:
     print("capital roads: ", road_count)
     if road_count < 4:
         failures.append("capital roads missing: %d" % road_count)
+
+    # Planned settlements: the hash assignment is deterministic and
+    # a settled land tile grows frontage houses + settlement roads.
+    var sinfo_cap: Dictionary = TerrainChunk.settlement_info(Vector2i(1, 0))
+    if str(sinfo_cap.get("tier", "")) != "capital":
+        failures.append("settlement_info(1,0) tier not capital")
+    var settle_found := false
+    var settle_checked := 0
+    for pvx in range(-14, 15):
+        if settle_found or settle_checked >= 6:
+            break
+        for pvz in range(-14, 15):
+            if settle_found or settle_checked >= 6:
+                break
+            var pvcoord := Vector2i(pvx, pvz)
+            var sinfo_probe: Dictionary = TerrainChunk.settlement_info(pvcoord)
+            if not bool(sinfo_probe.get("settled", false)) or bool(sinfo_probe.get("capital", false)):
+                continue
+            settle_checked += 1
+            var pvchunk := TerrainChunk.new()
+            pvchunk.build(pvcoord, noise, Callable(), true, false)
+            add_child(pvchunk)
+            var pvhouses := 0
+            for pvhn in get_tree().get_nodes_in_group("houses"):
+                if pvchunk.is_ancestor_of(pvhn):
+                    pvhouses += 1
+            var pvroads := 0
+            for pvrn in get_tree().get_nodes_in_group("settlement_roads"):
+                if pvchunk.is_ancestor_of(pvrn):
+                    pvroads += 1
+            print("settlement probe ", pvcoord, " tier=", str(sinfo_probe.get("tier", "?")), " target=", int(sinfo_probe.get("target", 0)), " houses=", pvhouses, " roads=", pvroads)
+            if pvhouses >= 3 and pvroads >= 4:
+                settle_found = true
+            pvchunk.queue_free()
+            await get_tree().process_frame
+    print("settlement tiles checked: ", settle_checked, " found: ", settle_found)
+    if not settle_found:
+        failures.append("no planned settlement tile produced houses+roads")
     # Terrain visibility contract (regression guard for the
     # "transparent ground on device" report): Godot front faces
     # wind clockwise seen from above, so the visual mesh uses
